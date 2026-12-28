@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, reading, review, reviewAudio, user } from "@/db/schema";
 import { friendsOfMine } from "./friends";
 import { getBook, getShelf, householdIds, UserError, visibleTo } from "./library";
 import { cleanAnswers, scoreFrom } from "./review-score";
-import { sameWork } from "./title";
+import { groupWorks, sameWork } from "./title";
 
 /** O livro e os outros exemplares dele nas minhas casas. */
 export async function getCopies(db: Db, userId: string, target: { title: string; author: string }) {
@@ -57,6 +57,52 @@ export async function getMyReads(db: Db, userId: string) {
     db.select({ bookId: review.bookId, score: review.score }).from(review).where(eq(review.userId, userId)),
   ]);
   return [...reviews, ...reads.filter((r) => !reviews.some((x) => x.bookId === r.bookId)).map((r) => ({ ...r, score: null }))];
+}
+
+/** Uma linha por obra da estante, dizendo se já li. Quem avaliou leu. */
+export async function getReadShelf(db: Db, userId: string) {
+  const [shelf, readings, reviews] = await Promise.all([
+    getShelf(db, userId),
+    db.select({ bookId: reading.bookId, finishedAt: reading.finishedAt }).from(reading).where(eq(reading.userId, userId)),
+    db.select({ bookId: review.bookId }).from(review).where(eq(review.userId, userId)),
+  ]);
+  const finished = new Set(readings.filter((r) => r.finishedAt).map((r) => r.bookId));
+  const open = new Set(readings.filter((r) => !r.finishedAt).map((r) => r.bookId));
+  const reviewed = new Set(reviews.map((r) => r.bookId));
+  return groupWorks(shelf).map((copies) => {
+    const has = (ids: Set<string>) => copies.some((c) => ids.has(c.id));
+    const { id, title, author } = copies[0]!;
+    return {
+      id,
+      title,
+      author,
+      coverUrl: copies.find((c) => c.coverUrl)?.coverUrl ?? null,
+      read: has(finished) || has(reviewed),
+      reviewed: has(reviewed),
+      reading: has(open),
+    };
+  });
+}
+
+/** Marca e desmarca vários livros como lidos. Vale para a obra, em qualquer exemplar. */
+export async function setRead(db: Db, userId: string, read: string[], unread: string[]) {
+  const shelf = await getShelf(db, userId);
+  const copiesOf = (ids: string[]) => {
+    const picked = new Set(ids);
+    return groupWorks(shelf).filter((copies) => copies.some((c) => picked.has(c.id))).map((copies) => copies.map((c) => c.id));
+  };
+  const [done, undone] = [copiesOf(read), copiesOf(unread)];
+  const mine = (ids: string[]) => and(eq(reading.userId, userId), inArray(reading.bookId, ids));
+  await db.transaction(async (tx) => {
+    if (undone.length) await tx.delete(reading).where(and(mine(undone.flat()), isNotNull(reading.finishedAt)));
+    if (!done.length) return;
+    const now = new Date();
+    // O que estava lendo termina aqui, em vez de virar outra leitura.
+    await tx.update(reading).set({ finishedAt: now }).where(and(mine(done.flat()), isNull(reading.finishedAt)));
+    const before = new Set((await tx.select({ bookId: reading.bookId }).from(reading).where(mine(done.flat()))).map((r) => r.bookId));
+    const fresh = done.filter((copies) => !copies.some((id) => before.has(id)));
+    if (fresh.length) await tx.insert(reading).values(fresh.map(([bookId]) => ({ userId, bookId: bookId!, startedAt: now, finishedAt: now })));
+  });
 }
 
 // ---- Avaliações ----

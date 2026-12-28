@@ -67,6 +67,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
 
   const waiting = queue.filter((q) => q.id !== book.ownerId).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image }));
 
+  const coverPicker = <CoverPicker bookId={book.id} title={book.title} author={book.author} current={book.coverUrl} />;
+
   // Na página fica só o que se usa sempre. O resto mora aqui.
   const items: SheetItem[] = [
     ...(myReading
@@ -207,7 +209,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           </ActionForm>
         ),
       },
-      { label: "Trocar capa", panel: <CoverPicker bookId={book.id} title={book.title} author={book.author} current={book.coverUrl} /> },
+      { label: "Trocar capa", panel: coverPicker },
       {
         label: "Quem pode ver",
         hint: privacy.label,
@@ -265,7 +267,23 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       menu={<Sheet title={book.title} trigger={<Dots />} triggerLabel="Opções do livro" items={items} />}
     >
       <section className="book">
-        <Cover title={book.title} author={book.author} url={book.coverUrl} />
+        {book.isMine ? (
+          <Sheet
+            title="Escolher a capa"
+            triggerClass="cover-button"
+            triggerLabel="Escolher outra capa"
+            trigger={
+              <>
+                <Cover title={book.title} author={book.author} url={book.coverUrl} />
+                <span className="badge">Trocar capa</span>
+              </>
+            }
+          >
+            {coverPicker}
+          </Sheet>
+        ) : (
+          <Cover title={book.title} author={book.author} url={book.coverUrl} />
+        )}
         <h1>{book.title}</h1>
         {book.author && <p>{book.author}</p>}
         {(!book.isMine || book.house) && (

@@ -5,16 +5,25 @@ import { Cover } from "@/components/cover";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { getLists } from "@/lib/lists";
+import { getReadShelf } from "@/lib/reading";
 import { requireUser } from "@/lib/session";
 import { getWishList } from "@/lib/wishes";
 
 export default async function Listas() {
   const user = await requireUser("/listas");
-  const [own, wishes] = await Promise.all([getLists(getDb(), user.id), getWishList(getDb(), user.id)]);
-  // A primeira já vem pronta e junta o que foi salvo no marcador.
-  const lists = [{ id: "quero-ler", name: "Quero ler", books: wishes.map((w) => ({ ...w, id: w.key })) }, ...own];
+  const [own, wishes, shelf] = await Promise.all([
+    getLists(getDb(), user.id),
+    getWishList(getDb(), user.id),
+    getReadShelf(getDb(), user.id),
+  ]);
+  // As duas primeiras já vêm prontas: o que foi salvo no marcador e o que já foi lido.
+  const lists = [
+    { id: "quero-ler", name: "Quero ler", books: wishes.map((w) => ({ ...w, id: w.key })) },
+    { id: "ja-li", name: "Já li", books: shelf.filter((b) => b.read) },
+    ...own,
+  ];
   return (
-    <Screen block back="/" title="Listas" tagline="O que você salva no marcador vai para Quero ler. As outras, só você vê.">
+    <Screen block back="/" title="Listas" tagline="O que você salva no marcador vai para Quero ler. As listas que você cria, só você vê.">
       <ul className="lists">
         {lists.map((l) => (
           <li key={l.id}>

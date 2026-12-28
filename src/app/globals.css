@@ -228,7 +228,12 @@ button.row, label.row { cursor: pointer; }
 .halo::before { content: ""; position: absolute; inset: -22% -40%; border-radius: 50%; background: radial-gradient(closest-side, var(--halo), transparent); }
 .halo .cover { border-radius: 1rem; }
 .book { display: grid; justify-items: center; gap: .5rem; padding: 1rem 0 0; text-align: center; }
-.book > .cover { width: 11.5rem; border-radius: 1rem; box-shadow: 0 .2rem .5rem #14141626, 0 1.6rem 3.2rem #14141659; }
+.cover-button { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.cover-button > .cover { width: 100%; }
+.cover-button > .badge { position: absolute; right: .6rem; bottom: .6rem; padding: .35rem .8rem; border-radius: 2rem; background: #141416c9; color: #fff; font-size: .82rem; }
+.book > .cover-button { width: 11.5rem; }
+.book > .cover, .book > .cover-button > .cover { border-radius: 1rem; box-shadow: 0 .2rem .5rem #14141626, 0 1.6rem 3.2rem #14141659; }
+.book > .cover { width: 11.5rem; }
 .book h1 { margin-top: 1.4rem; font-size: 2.1rem; }
 .book > p { color: var(--soft); }
 .book .hint { color: inherit; opacity: .8; }
@@ -638,7 +643,8 @@ details.outside { width: 100%; text-align: left; }
   .screen:has(> .book) > .head { grid-column: 1 / -1; }
   .screen:has(> .book) { min-height: 38rem; }
   .book { position: relative; justify-items: start; padding-top: 1.5rem; text-align: left; }
-  .book > .cover { position: absolute; right: calc(100% + 4rem); top: 1rem; width: 20rem; border-radius: 1.4rem; }
+  .book > :is(.cover, .cover-button) { position: absolute; right: calc(100% + 4rem); top: 1rem; width: 20rem; }
+  .book > .cover, .book > .cover-button > .cover { border-radius: 1.4rem; }
   .book h1 { margin-top: 0; font-size: 3.2rem; }
   .book .chips { justify-content: flex-start; }
   .actions > :is(.button, .form) { flex: none; min-width: 11rem; width: auto; }
@@ -688,7 +694,7 @@ details.outside { width: 100%; text-align: left; }
   .graph-people .node { animation-delay: .15s; }
   .wires path { stroke-dasharray: 1; animation: trace .6s .1s ease-out backwards; }
   .picks > li { animation: fade .25s; }
-  .book > .cover { animation: deal .55s cubic-bezier(.2, 1.1, .4, 1) backwards; }
+  .book > :is(.cover, .cover-button) { animation: deal .55s cubic-bezier(.2, 1.1, .4, 1) backwards; }
   .bell b { animation: pop .4s .3s backwards; }
   .tabs a[aria-current] svg { animation: pop .35s cubic-bezier(.2, 1.4, .4, 1); }
   .tile, .genres button, .round, .toggle, .segments a { transition: scale .15s, background .2s; }
@@ -849,3 +855,7 @@ details.outside { width: 100%; text-align: left; }
 .shots li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: .8rem; align-items: center; }
 .shots span { display: grid; gap: .5rem; }
 .shots img { width: 3rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .5rem; }
+
+.reel > .more { display: inline-block; padding: .6rem 0; font-size: .92rem; color: var(--soft); text-decoration: underline; text-underline-offset: .2em; }
+.chooser > .toggle-all { justify-self: end; width: auto; }
+@media (min-width: 900px) { .chooser > .pair.sticky { justify-self: center; min-width: 20rem; } }

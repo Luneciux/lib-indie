@@ -227,3 +227,28 @@ test("toda porta de entrada leva à comparação: link e convite para a casa", a
   await mergeFamilies(db, "bia", { familyId: silva }, input(souza));
   expect((await lib.getFamilies(db, "ana")).map((f) => [f.members.length, f.houses.length])).toEqual([[2, 1]]);
 });
+
+test("marca e desmarca vários como lidos, uma vez por obra", async () => {
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  await lib.acceptInvite(db, "bia", await lib.createInvite(db, "ana", "familia", silva));
+  const duna = await add("ana", "Duna");
+  const copy = await add("bia", "Duna");
+  const iracema = await add("ana", "Iracema");
+  const vidas = await add("ana", "Vidas Secas");
+  const other = await add("duda", "Helena");
+  const state = async () =>
+    Object.fromEntries((await reads.getReadShelf(db, "ana")).map((b) => [b.title, [b.read, b.reading]]));
+  await reads.startReading(db, "ana", copy);
+  await reads.saveReview(db, "ana", vidas, { answers: { geral: 5 }, comment: "" });
+  expect(await state()).toEqual({ Duna: [false, true], Iracema: [false, false], "Vidas Secas": [true, false] });
+
+  await reads.setRead(db, "ana", [duna, iracema, other, "x"], []);
+  await reads.setRead(db, "ana", [duna, iracema], []);
+  expect(await state()).toEqual({ Duna: [true, false], Iracema: [true, false], "Vidas Secas": [true, false] });
+  const rows = await db.select().from(schema.reading);
+  expect(rows.map((r) => r.bookId).sort()).toEqual([copy, iracema].sort());
+
+  await reads.setRead(db, "ana", [], [duna, vidas]);
+  // Quem avaliou continua como lido.
+  expect(await state()).toEqual({ Duna: [false, false], Iracema: [true, false], "Vidas Secas": [true, false] });
+});

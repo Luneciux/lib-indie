@@ -35,7 +35,9 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
     fetch(`/api/covers?${new URLSearchParams({ book: bookId, ...(isbn && { isbn }) })}`, { signal: request.signal })
       .then((response) => response.json())
       .then((data: { covers?: string[]; exact?: boolean; error?: string }) => {
-        setCovers(data.covers ?? []);
+        const found = data.covers ?? [];
+        // A capa de agora fica na lista, para comparar com as outras.
+        setCovers(current && found.length && !isbn && !found.includes(current) ? [current, ...found] : found);
         setExact(data.exact === true);
         setError(data.error ?? "");
       })
@@ -43,7 +45,7 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
         if (!request.signal.aborted) setError("Sem conexão. Tente de novo.");
       });
     return () => request.abort();
-  }, [bookId, isbn]);
+  }, [bookId, isbn, current]);
 
   const sendPhoto = (file: Blob | undefined) => {
     if (!file) return;
@@ -108,7 +110,7 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
             : covers.length
               ? isbn && !exact
                 ? "Não achei a imagem desta edição. Veja se alguma destas é igual à sua."
-                : "Toque na capa igual à sua."
+                : covers.length > 1 && !isbn ? `Achei ${covers.length} capas. Toque na que você quer.` : "Toque na capa igual à sua."
               : (isbn ? "Nenhum catálogo tem a imagem desta edição. Procure no Google ou tire uma foto da capa." : "Não achei imagens deste livro. Procure no Google, tire uma foto da capa ou use o código de barras.")}
         </p>
       )}

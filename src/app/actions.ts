@@ -493,6 +493,11 @@ export async function finishReading(_: Result, form: FormData): Promise<Result> 
   redirect(`/livro/${bookId}/avaliar`);
 }
 
+/** Marca vários como lidos de uma vez, e desmarca os que saíram. */
+export async function setRead(read: string[], unread: string[]): Promise<Result> {
+  return run((userId) => reads.setRead(getDb(), userId, read.map(String), unread.map(String)));
+}
+
 export async function saveReview(form: FormData): Promise<Result> {
   const bookId = field(form, "bookId");
   const result = await run(async (userId) => {
