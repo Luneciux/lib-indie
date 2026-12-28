@@ -6,17 +6,18 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Gênero e tema**: saem dos assuntos do Open Library ou do prompt da foto (`src/lib/genres.ts`), e o dono pode mudar.
 - **Privacidade do livro**: aberto, bloqueado (só o dono empresta) ou escondido (só o dono vê).
 - **PDF**: fica só no aparelho, no IndexedDB, e abre no leitor do app (pdf.js). Nada vai para o servidor.
-- **Capas**: vêm do Open Library, grátis e sem chave. O app procura sozinho as que faltam e o dono pode escolher outra. `/capa/<id>` entrega a imagem com cache.
+- **Capas**: vêm do Open Library e, para edições brasileiras com ISBN, da BrasilAPI, grátis e sem chave. O Google Livros entra por último. O app procura sozinho as que faltam e o dono pode escolher outra. `/capa/<id>` entrega a imagem com cache.
 - **Empréstimos**: busca de quem pegou, entre a família, os amigos, qualquer pessoa com conta no app ou só um nome, para quem não tem conta.
 - **Histórico**: tudo que saiu e voltou, por pessoa e por livro.
 - **Listas**: agrupam livros da estante. Só quem criou vê.
 - **Casa e família**: cada pessoa cria a própria casa ao entrar e a leva junto quando entra em uma família. A mesma casa pode fazer parte de várias famílias: os livros de quem mora nela aparecem em todas, mas uma família não vê os livros, as casas nem as pessoas da outra. Quem já tem conta é achado pela busca e responde pelo sino de avisos; para os outros há um link. Na família, todos emprestam e dão baixa. Só o dono edita ou apaga um livro. Quem está em mais de uma família vê todas juntas em um grafo só, ligadas pelas casas em comum (`/familia/todas`).
 - **Exemplares**: livros com o mesmo título e autor viram um cartão só, e a página do livro mostra em qual casa está cada um.
+- **Juntar casas**: na página da família, duas casas que são a mesma viram uma. Se outras contas moram nas duas, quem mora na outra recebe um pedido.
 - **Juntar famílias**: quem tem família e recebe um convite para outra compara as duas (`/familia/juntar`) e diz quais casas, pessoas e livros são os mesmos. Quem mais estava na família antiga recebe um convite e decide.
 - **Lendo e avaliações**: o que cada um está lendo e, no fim, perguntas com peso (`src/lib/review-score.ts`) que viram uma nota de 0 a 10, com texto e áudio de até 2 minutos, guardado no banco. A nota da família é a média.
 - **Amigos e famílias amigas**: veem os livros e as avaliações uns dos outros, para pegar recomendações (`/amigos`). Nunca com quem está cada livro, nem casas e endereços.
 - **Foto da estante**: sem IA ligada, o app dá um prompt pronto. A pessoa manda o prompt e a foto para a IA que já usa (Gemini, ChatGPT, Claude), cola o JSON da resposta e confere a lista antes de salvar.
-- **IA (opcional)**: com `GROQ_API_KEY`, o app lê a foto sozinho e sugere a nota pelo áudio (`src/lib/ai.ts`), no plano grátis do Groq.
+- **IA (opcional)**: com `GROQ_API_KEY`, o app lê a foto sozinho e sugere a nota pelo áudio (`src/lib/ai.ts`), no plano grátis do Groq. Quando o limite acaba, `ai_pause` guarda até quando, a tela avisa e oferece o prompt para outra IA. A avaliação também tem o seu prompt (`src/lib/review-import.ts`).
 
 ## Rodar no computador
 

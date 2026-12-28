@@ -13,7 +13,7 @@ import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 
-export type Result = { error?: string; url?: string };
+export type Result = { error?: string; url?: string; info?: string };
 
 /** Roda a ação com o usuário logado e devolve erros conhecidos como texto. */
 async function run(work: (userId: string) => Promise<Result | void>): Promise<Result> {
@@ -203,6 +203,17 @@ export async function removeHouse(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.removeHouse(getDb(), userId, field(form, "familyId"), field(form, "houseId")));
 }
 
+export async function joinHouses(_: Result, form: FormData): Promise<Result> {
+  return run(async (userId) => {
+    const asked = await lib.joinHouses(getDb(), userId, {
+      houseId: field(form, "houseId"),
+      otherId: field(form, "otherId"),
+      name: field(form, "name"),
+    });
+    if (asked.length) return { info: `Pedido enviado para ${asked.join(" e ")}. As casas se juntam quando aceitarem.` };
+  });
+}
+
 export async function inviteToFamily(familyId: string, toUserId: string): Promise<Result> {
   return run((userId) => lib.inviteToFamily(getDb(), userId, String(familyId), String(toUserId)));
 }
@@ -212,7 +223,7 @@ export async function inviteToHouse(toUserId: string): Promise<Result> {
 }
 
 export async function acceptHouseInvite(_: Result, form: FormData): Promise<Result> {
-  const result = await run((userId) => lib.answerHouseInvite(getDb(), userId, field(form, "houseId"), true));
+  const result = await run((userId) => lib.answerHouseInvite(getDb(), userId, field(form, "houseId"), true, form.has("merge")));
   if (result.error) return result;
   redirect("/familia");
 }

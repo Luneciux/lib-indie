@@ -1,9 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { answersFrom, readShelfPhoto, transcribe } from "@/lib/ai";
+import { AiLimitError, answersFrom, readShelfPhoto, transcribe } from "@/lib/ai";
+import { formatReturn } from "@/lib/dates";
+import { parseReview, reviewPrompt } from "@/lib/review-import";
 import { parseShelf, SHELF_PROMPT } from "@/lib/shelf-import";
 
-const reply = (body: unknown, status = 200) => {
-  const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body), { status }));
+const reply = (body: unknown, status = 200, headers = {}) => {
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body), { status, headers }));
   vi.stubGlobal("fetch", fetch);
   return fetch;
 };
@@ -27,8 +29,30 @@ test("do áudio só valem respostas conhecidas, de 1 a 5", async () => {
   expect(await answersFrom("Vidas Secas", "Adorei")).toEqual({});
 });
 
-test("limite do plano grátis vira um aviso claro", async () => {
+test("limite do plano grátis diz qual parte parou e até quando", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  reply({}, 429);
-  await expect(transcribe(new File(["x"], "a", { type: "audio/webm" }))).rejects.toThrow("limite grátis");
+  reply({}, 429, { "retry-after": "600" });
+  const error = await transcribe(new File(["x"], "a", { type: "audio/webm" })).catch((e: unknown) => e);
+  if (!(error instanceof AiLimitError)) throw error;
+  expect(error.kind).toBe("voz");
+  expect(Math.round((error.until.getTime() - Date.now()) / 60_000)).toBe(10);
+});
+
+test("quando a IA volta, em palavras", () => {
+  const now = new Date("2026-12-28T15:00:00Z");
+  expect(formatReturn(new Date("2026-12-28T15:01:00Z"), now)).toBe("em instantes");
+  expect(formatReturn(new Date("2026-12-28T17:32:00Z"), now)).toBe("às 14:32");
+  expect(formatReturn(new Date("2026-12-29T12:00:00Z"), now)).toBe("em 29 de dez., às 09:00");
+});
+
+test("prompt da avaliação leva a opinião escrita, e a resposta de outra IA é lida com texto em volta", () => {
+  const book = { title: "Vidas Secas", author: "Graciliano Ramos" };
+  expect(reviewPrompt(book, " Achei lindo ")).toContain("<opiniao>\nAchei lindo\n</opiniao>");
+  expect(reviewPrompt(book, "")).toContain("só peça a minha opinião");
+  expect(parseReview('Claro!\n```json\n{“texto”: “Lindo”, “geral”: 5, “final”: null, “ritmo”: 8}\n```')).toEqual({
+    comment: "Lindo",
+    answers: { geral: 5 },
+  });
+  expect(parseReview("não sei")).toBeNull();
+  expect(parseReview('{"outra": 1}')).toBeNull();
 });

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { asIsbn, coverOptions, fromOpenLibrary, lookUp, sameBook, searchBooks } from "@/lib/book-search";
+import { asIsbn, coverOfIsbn, coverOptions, coversByIsbn, fromOpenLibrary, isbn13, lookUp, sameBook, searchBooks } from "@/lib/book-search";
 import { classify } from "@/lib/genres";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -79,4 +79,22 @@ test("gênero sai dos assuntos do catálogo", () => {
   expect(genre("Poverty", "Autobiography", "Biography")).toBe("Biografia e memórias");
   expect(genre("Magic realism (Literature)", "Fiction")).not.toBe("");
   expect(classify([])).toEqual({ genre: "", themes: [] });
+});
+
+test("BrasilAPI completa o livro e a capa pelo ISBN", async () => {
+  expect(isbn13("8522002657")).toBe("9788522002658");
+  const token = "https://brasilapi.com.br/api/isbn/v1/9786500000009";
+  const record = { title: "CAFÉ COM DEUS PAI", authors: ["ROSTIROLA, JUNIOR"], cover_url: "http://img.example.com/a.jpg" };
+  stub({
+    "openlibrary.org": () => Response.json({ docs: [] }),
+    "brasilapi.com.br": () => Response.json(record),
+    "www.googleapis.com": () => new Response("", { status: 429 }),
+  });
+  expect(await searchBooks("9786500000009")).toEqual([
+    { title: "Café Com Deus Pai", author: "Junior Rostirola", isbn: "9786500000009", coverUrl: token },
+  ]);
+  expect(await coversByIsbn("9786500000009")).toEqual([token]);
+  expect(await coverOfIsbn("9786500000009")).toBe("https://img.example.com/a.jpg");
+  record.cover_url = "https://127.0.0.1/a.jpg";
+  expect(await coverOfIsbn("9786500000009")).toBeNull();
 });

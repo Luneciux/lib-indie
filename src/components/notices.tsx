@@ -19,7 +19,9 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
       {notices.houses.map((h) => (
         <section key={h.id} className="card notice">
           <h2>
-            {h.fromName} disse que vocês moram juntos em {h.houseName}
+            {h.merge
+              ? `${h.fromName} quer juntar a sua casa com ${h.houseName}`
+              : `${h.fromName} disse que vocês moram juntos em ${h.houseName}`}
           </h2>
           <p className="hint">
             {h.fromEmail}. Se aceitar, essa passa a ser a sua casa e você entra nas famílias dela. Os livros continuam sendo
@@ -27,7 +29,17 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
           </p>
           <div className="answers">
             <ActionForm action={declineHouseInvite} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ houseId: h.id }} />
-            <ActionForm action={acceptHouseInvite} submit="Aceitar" pendingLabel="Entrando…" hidden={{ houseId: h.id }} />
+            <ActionForm action={acceptHouseInvite} submit="Aceitar" pendingLabel="Entrando…" hidden={{ houseId: h.id }}>
+              {notices.myHouse && (
+                <label className="check">
+                  <input type="checkbox" name="merge" defaultChecked={h.merge} />
+                  <span>
+                    É a mesma casa que {notices.myHouse.name}
+                    <small>As duas viram uma só, com quem está nela. Não dá para desfazer.</small>
+                  </span>
+                </label>
+              )}
+            </ActionForm>
           </div>
         </section>
       ))}

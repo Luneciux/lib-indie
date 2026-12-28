@@ -17,7 +17,7 @@ export function ActionForm({ action, submit, pendingLabel, tone = "main", hidden
   const close = useCloseSheet();
   const [state, formAction, pending] = useActionState(async (previous: Result, form: FormData) => {
     const result = await action(previous, form);
-    if (!result?.error) close?.();
+    if (!result?.error && !result?.info) close?.();
     return result ?? {};
   }, {});
   return (
@@ -31,6 +31,7 @@ export function ActionForm({ action, submit, pendingLabel, tone = "main", hidden
           {state.error}
         </p>
       )}
+      {state.info && <p role="status">{state.info}</p>}
       <button className={`button ${tone}`} disabled={pending}>
         {pending ? (pendingLabel ?? "Salvando…") : submit}
       </button>

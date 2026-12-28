@@ -57,6 +57,13 @@
       "when": 1798471307444,
       "tag": "0007_leitura_notas_familias_amigas",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798472364143,
+      "tag": "0008_juntar_casas_pausa_ia",
+      "breakpoints": true
     }
   ]
 }

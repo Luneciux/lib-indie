@@ -1,4 +1,6 @@
-import { AiError, aiEnabled, readShelfPhoto } from "@/lib/ai";
+import { getDb } from "@/db";
+import { AiError, aiEnabled, AiLimitError, readShelfPhoto } from "@/lib/ai";
+import { limitResponse, pausedUntil, rememberPause } from "@/lib/ai-pause";
 import { currentUser } from "@/lib/session";
 import { SHELF_PROMPT } from "@/lib/shelf-import";
 
@@ -12,10 +14,16 @@ export async function POST(request: Request) {
   const photo = await request.arrayBuffer();
   if (request.headers.get("content-type") !== "image/jpeg" || !photo.byteLength || photo.byteLength > MAX_PHOTO)
     return Response.json({ error: "Essa foto não funciona aqui. Tente outra." }, { status: 400 });
+  const paused = await pausedUntil(getDb(), ["texto"]);
+  if (paused) return limitResponse(paused);
   try {
     const answer = await readShelfPhoto(`data:image/jpeg;base64,${Buffer.from(photo).toString("base64")}`, SHELF_PROMPT);
     return Response.json({ answer });
   } catch (error) {
+    if (error instanceof AiLimitError) {
+      await rememberPause(getDb(), error);
+      return limitResponse(error.until);
+    }
     if (error instanceof AiError) return Response.json({ error: error.message }, { status: 502 });
     throw error;
   }

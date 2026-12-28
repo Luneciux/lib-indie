@@ -13,3 +13,12 @@ export const isLate = (dueOn: string | null) => dueOn !== null && dueOn < today(
 /** "dezembro de 2026" */
 export const formatMonth = (date: Date) =>
   date.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone });
+
+/** Quando algo volta: "em instantes", "às 14:32" ou "em 29 de dez., às 09:00". */
+export function formatReturn(until: Date, now = new Date()) {
+  if (until.getTime() - now.getTime() < 90_000) return "em instantes";
+  const day = (date: Date) => date.toLocaleDateString("en-CA", { timeZone });
+  const hour = `às ${until.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone })}`;
+  if (day(until) === day(now)) return hour;
+  return `em ${until.toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone })}, ${hour}`;
+}

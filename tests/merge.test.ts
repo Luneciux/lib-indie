@@ -165,3 +165,50 @@ test("família amiga vê livros e notas, e nada além disso", async () => {
   expect(await links.friendsOfMine(db, "ana")).toEqual([]);
   expect(await db.select().from(schema.familyLink).where(eq(schema.familyLink.familyA, silva))).toEqual([]);
 });
+
+test("junta duas casas repetidas; com outras contas nas duas, só depois do aceite", async () => {
+  await live("ana", "Nossa casa");
+  await live("bia", "Apê", "Rua A, 10");
+  await live("caio", "Casa do Caio");
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  for (const who of ["bia", "caio"]) {
+    await lib.inviteToFamily(db, "ana", silva, who);
+    await lib.answerFamilyInvite(db, who, (await lib.getNotices(db, who)).families[0]!.id, true);
+  }
+  const home = async (who: string) => (await lib.getMyHouse(db, who))!;
+  const [ana, bia, caio] = [await home("ana"), await home("bia"), await home("caio")];
+  await lib.addPerson(db, "ana", { name: "Vó", inFamily: true, familyId: silva, houseId: ana.id });
+
+  // Quem mora sozinho muda direto, com quem está na casa. O nome é o escolhido.
+  expect(await lib.joinHouses(db, "ana", { houseId: ana.id, otherId: bia.id, name: "Lar" })).toEqual([]);
+  expect(await home("ana")).toMatchObject({ id: bia.id, name: "Lar", address: "Rua A, 10" });
+  const houses = async () => (await lib.getFamilies(db, "ana"))[0]!.houses.map((h) => h.name);
+  expect(await houses()).toEqual(["Lar", "Casa do Caio"]);
+  expect((await lib.getPeople(db, "ana"))[0]).toMatchObject({ name: "Vó", houseId: bia.id });
+
+  // Ana mora com a Bia e quer juntar com a do Caio: ele precisa aceitar.
+  await lib.addPerson(db, "caio", { name: "Tia", inFamily: true, familyId: silva, houseId: caio.id });
+  expect(await lib.joinHouses(db, "ana", { houseId: caio.id, otherId: bia.id, name: "X" })).toEqual(["caio"]);
+  expect((await home("caio")).id).toBe(caio.id);
+  const notice = await lib.getNotices(db, "caio");
+  expect(notice).toMatchObject({ houses: [{ id: bia.id, merge: true }], myHouse: { id: caio.id } });
+  await lib.answerHouseInvite(db, "caio", bia.id, true, true);
+  expect(await houses()).toEqual(["Lar"]);
+  expect((await lib.getPeople(db, "caio")).map((p) => p.houseId)).toEqual([bia.id, bia.id]);
+});
+
+test("não junta casa de fora da família, nem as de outras pessoas sem elas", async () => {
+  await live("ana", "A");
+  await live("bia", "B");
+  await live("caio", "C");
+  await live("duda", "D");
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  const id = async (who: string) => (await lib.getMyHouse(db, who))!.id;
+  const join = async (x: string, y: string) => lib.joinHouses(db, "ana", { houseId: await id(x), otherId: await id(y), name: "N" });
+  await expect(join("ana", "duda")).rejects.toThrow("mesma família");
+  for (const who of ["bia", "caio"]) {
+    await lib.inviteToFamily(db, "ana", silva, who);
+    await lib.answerFamilyInvite(db, who, (await lib.getNotices(db, who)).families[0]!.id, true);
+  }
+  await expect(join("bia", "caio")).rejects.toThrow("mora em uma delas");
+});

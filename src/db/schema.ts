@@ -204,6 +204,8 @@ export const houseInvite = pgTable(
     toUserId: text("to_user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** Pedido para juntar as duas casas, e não só para mudar de casa. */
+    merge: boolean("merge").notNull().default(false),
     createdAt: now("created_at"),
   },
   (t) => [primaryKey({ columns: [t.houseId, t.toUserId] }), index("house_invite_to_idx").on(t.toUserId)],
@@ -445,3 +447,9 @@ export const reviewAudio = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.bookId] })],
 );
+
+/** Até quando cada parte da IA está parada, porque o limite grátis acabou. */
+export const aiPause = pgTable("ai_pause", {
+  kind: text("kind", { enum: ["texto", "voz"] }).primaryKey(),
+  until: when("until").notNull(),
+});

@@ -774,7 +774,7 @@ export async function inviteToHouse(db: Db, userId: string, toUserId: string) {
 }
 
 /** Quem aceita passa a morar na casa e entra nas famílias dela de que participa quem convidou. */
-export async function answerHouseInvite(db: Db, userId: string, houseId: string, accept: boolean) {
+export async function answerHouseInvite(db: Db, userId: string, houseId: string, accept: boolean, merge = false) {
   await db.transaction(async (tx) => {
     const [found] = isUuid(houseId)
       ? await tx
@@ -784,7 +784,9 @@ export async function answerHouseInvite(db: Db, userId: string, houseId: string,
       : [];
     if (!accept) return;
     if (!found) throw new UserError("Este convite foi cancelado.");
-    await moveTo(tx, userId, houseId);
+    const [before] = await tx.select().from(resident).where(eq(resident.userId, userId));
+    if (merge && before && before.houseId !== houseId) await absorbHouse(tx, userId, before.houseId, houseId);
+    else await moveTo(tx, userId, houseId);
     const families = await tx
       .select({ id: familyMember.familyId })
       .from(familyMember)
@@ -864,7 +866,7 @@ export async function getNotices(db: Db, userId: string) {
       .where(eq(friendRequest.toUserId, userId))
       .orderBy(asc(friendRequest.createdAt)),
     db
-      .select({ id: house.id, houseName: house.name, fromName: user.name, fromEmail: user.email })
+      .select({ id: house.id, houseName: house.name, merge: houseInvite.merge, fromName: user.name, fromEmail: user.email })
       .from(houseInvite)
       .innerJoin(house, eq(house.id, houseInvite.houseId))
       .innerJoin(user, eq(user.id, houseInvite.fromUserId))
@@ -888,7 +890,8 @@ export async function getNotices(db: Db, userId: string) {
           .where(eq(familyMember.userId, userId))
           .orderBy(asc(familyMember.joinedAt))
       : [];
-  return { families, friends, houses, links, mine, count: families.length + friends.length + houses.length + links.length };
+  const myHouse = houses.length ? await getMyHouse(db, userId) : null;
+  return { families, friends, houses, links, mine, myHouse, count: families.length + friends.length + houses.length + links.length };
 }
 
 // ---- Casas ----
@@ -935,6 +938,72 @@ export async function getMyHouse(db: Db, userId: string) {
 export async function updateHouse(db: Db, userId: string, houseId: string, input: { name: string; address: string }) {
   await checkHouse(db, userId, houseId);
   await db.update(house).set(houseValues(input)).where(eq(house.id, houseId));
+}
+
+/**
+ * A casa antiga vira a outra: quem está nela sem conta vai junto, e ela sai das minhas famílias.
+ * Onde ainda houver alguém com conta morando nela, ela continua como está.
+ */
+async function absorbHouse(tx: Tx, userId: string, old: string, into: string) {
+  const [before] = await tx.select().from(house).where(eq(house.id, old));
+  await tx
+    .update(person)
+    .set({ houseId: into })
+    .where(and(eq(person.ownerId, userId), isNull(person.familyId), eq(person.houseId, old)));
+  const [mine] = await tx.select().from(resident).where(eq(resident.userId, userId));
+  if (mine?.houseId === old) await moveTo(tx, userId, into);
+
+  const linked = await tx
+    .select({ familyId: familyHouse.familyId, houseId: familyHouse.houseId })
+    .from(familyHouse)
+    .innerJoin(familyMember, and(eq(familyMember.familyId, familyHouse.familyId), eq(familyMember.userId, userId)))
+    .where(inArray(familyHouse.houseId, [old, into]));
+  const has = (familyId: string, houseId: string) => linked.some((l) => l.familyId === familyId && l.houseId === houseId);
+  for (const familyId of new Set(linked.map((l) => l.familyId))) {
+    if (!has(familyId, old) || !has(familyId, into)) continue;
+    const left = await tx
+      .select({ id: resident.userId })
+      .from(resident)
+      .innerJoin(familyMember, and(eq(familyMember.userId, resident.userId), eq(familyMember.familyId, familyId)))
+      .where(eq(resident.houseId, old));
+    if (left.length) continue;
+    await tx.update(person).set({ houseId: into }).where(and(eq(person.familyId, familyId), eq(person.houseId, old)));
+    await tx.delete(familyHouse).where(and(eq(familyHouse.familyId, familyId), eq(familyHouse.houseId, old)));
+  }
+  if (before?.address)
+    await tx.update(house).set({ address: before.address }).where(and(eq(house.id, into), eq(house.address, "")));
+  await dropEmptyHouses(tx, [old]);
+}
+
+/**
+ * Junta duas casas da mesma família. Ninguém com conta muda de casa sem querer: se outras pessoas
+ * moram nas duas, quem mora na outra recebe um pedido. Devolve os nomes de quem precisa aceitar.
+ */
+export async function joinHouses(db: Db, userId: string, input: { houseId: string; otherId: string; name: string }) {
+  const { families, members } = await getHousehold(db, userId);
+  let [keep, drop] = [input.houseId, input.otherId];
+  const together = families.some((f) => [keep, drop].every((id) => f.houses.some((h) => h.id === id)));
+  if (keep === drop || !together) throw new UserError("Escolha duas casas da mesma família.");
+  const { name } = houseValues({ name: input.name, address: "" });
+  const others = (id: string) => members.filter((m) => m.houseId === id && m.id !== userId);
+  if (others(drop).length && !others(keep).length) [keep, drop] = [drop, keep];
+
+  const guests = others(drop);
+  if (guests.length) {
+    const home = members.find((m) => m.id === userId)?.houseId;
+    if (home !== keep && home !== drop) throw new UserError("Peça para alguém que mora em uma delas juntar as duas.");
+    const asked = home === keep ? guests : others(keep);
+    await db
+      .insert(houseInvite)
+      .values(asked.map((m) => ({ houseId: home, fromUserId: userId, toUserId: m.id, merge: true })))
+      .onConflictDoUpdate({ target: [houseInvite.houseId, houseInvite.toUserId], set: { fromUserId: userId, merge: true } });
+    return asked.map((m) => m.name);
+  }
+  await db.transaction(async (tx) => {
+    await absorbHouse(tx, userId, drop, keep);
+    await tx.update(house).set({ name }).where(eq(house.id, keep));
+  });
+  return [];
 }
 
 /** Tira a casa desta família. Quem morava nela continua na família, sem casa definida. */

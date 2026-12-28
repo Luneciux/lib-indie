@@ -13,7 +13,25 @@ export const aiEnabled = () => key().startsWith("gsk_");
 /** Erro com texto pronto para a tela. */
 export class AiError extends Error {}
 
-async function call(path: string, init: RequestInit) {
+/** A leitura da foto e das respostas usa um modelo, e a do áudio outro. Cada um tem o seu limite. */
+export type AiKind = "texto" | "voz";
+
+export class AiLimitError extends AiError {
+  constructor(
+    readonly kind: AiKind,
+    readonly until: Date,
+  ) {
+    super("O limite grátis da IA acabou por agora.");
+  }
+}
+
+/** O Groq diz em segundos quanto falta para o limite voltar. */
+function limitEnd(response: Response) {
+  const seconds = Number(response.headers.get("retry-after"));
+  return new Date(Date.now() + Math.min(seconds > 0 ? seconds : 60, 86_400) * 1000);
+}
+
+async function call(kind: AiKind, path: string, init: RequestInit) {
   const response = await fetch(`${API}${path}`, {
     ...init,
     method: "POST",
@@ -22,9 +40,14 @@ async function call(path: string, init: RequestInit) {
   }).catch(() => {
     throw new AiError("A IA demorou demais. Tente de novo.");
   });
-  if (response.ok) return response;
+  if (response.ok) {
+    // No plano grátis são 100 por dia. Um número maior no log quer dizer que a conta virou paga.
+    const left = ["remaining", "limit"].map((n) => response.headers.get(`x-ratelimit-${n}-requests`));
+    console.info(`Groq (${kind}): restam ${left.join(" de ")} pedidos hoje`);
+    return response;
+  }
   console.warn("Groq:", response.status, (await response.text()).slice(0, 300));
-  if (response.status === 429) throw new AiError("O limite grátis da IA acabou por agora. Espere um minuto ou tente amanhã.");
+  if (response.status === 429) throw new AiLimitError(kind, limitEnd(response));
   if (response.status === 401) throw new AiError("A chave da IA não está valendo.");
   throw new AiError("A IA não conseguiu responder agora.");
 }
@@ -32,7 +55,7 @@ async function call(path: string, init: RequestInit) {
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
 async function chat(content: Part[], maxTokens: number): Promise<string> {
-  const response = await call("/chat/completions", {
+  const response = await call("texto", "/chat/completions", {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model: VISION,
@@ -62,7 +85,7 @@ export async function transcribe(audio: File): Promise<string> {
   form.set("model", SPEECH);
   form.set("language", "pt");
   form.set("response_format", "json");
-  const data = (await (await call("/audio/transcriptions", { body: form })).json()) as { text?: string };
+  const data = (await (await call("voz", "/audio/transcriptions", { body: form })).json()) as { text?: string };
   return (data.text ?? "").trim().slice(0, 4000);
 }
 

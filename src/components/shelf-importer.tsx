@@ -5,22 +5,19 @@ import { addScannedBooks } from "@/app/actions";
 import { ImportError, parseShelf, SHELF_PROMPT, type ImportedBook } from "@/lib/shelf-import";
 import { shrinkPhoto } from "@/lib/photo";
 import { titleKey } from "@/lib/title";
+import { AiPaused, Assistants, CopyPrompt, useAiPause } from "./outside-ai";
 import { SwipeReview, type ReviewItem } from "./swipe-review";
 
 type Item = ImportedBook & ReviewItem;
 
-const ASSISTANTS = [
-  { name: "Gemini", url: "https://gemini.google.com/app" },
-  { name: "ChatGPT", url: "https://chatgpt.com/" },
-  { name: "Claude", url: "https://claude.ai/new" },
-];
-
-export function ShelfImporter({ ownedKeys, ai }: { ownedKeys: string[]; ai: boolean }) {
+export function ShelfImporter({ ownedKeys, ai, paused = null }: { ownedKeys: string[]; ai: boolean; paused?: string | null }) {
   const [items, setItems] = useState<Item[] | null>(null);
   /** Primeiro um por um, depois a lista inteira para conferir antes de guardar. */
   const [swiping, setSwiping] = useState(true);
   const [answer, setAnswer] = useState("");
-  const [copied, setCopied] = useState<"" | "ok" | "fail">("");
+  const [until, setUntil] = useAiPause(paused);
+  /** Se a IA do app falhar, o jeito manual já aparece aberto. */
+  const [manual, setManual] = useState(false);
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -30,15 +27,6 @@ export function ShelfImporter({ ownedKeys, ai }: { ownedKeys: string[]; ai: bool
       setItems((all) => all?.map((item, i) => (i === index ? { ...item, ...patch } : item)) ?? null),
     [],
   );
-
-  const copyPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(SHELF_PROMPT);
-      setCopied("ok");
-    } catch {
-      setCopied("fail");
-    }
-  };
 
   const show = (text: string) => {
     setError("");
@@ -56,6 +44,11 @@ export function ShelfImporter({ ownedKeys, ai }: { ownedKeys: string[]; ai: bool
     }
   };
 
+  const fail = (message: string) => {
+    setError(message);
+    setManual(true);
+  };
+
   const sendPhoto = async (file: File | undefined) => {
     if (!file) return;
     setError("");
@@ -66,11 +59,12 @@ export function ShelfImporter({ ownedKeys, ai }: { ownedKeys: string[]; ai: bool
         headers: { "content-type": "image/jpeg" },
         body: await shrinkPhoto(file),
       });
-      const data = (await response.json()) as { answer?: string; error?: string };
+      const data = (await response.json()) as { answer?: string; error?: string; until?: string };
       if (response.ok) show(data.answer ?? "");
-      else setError(data.error ?? "A IA não conseguiu ler a foto.");
+      else if (data.until) setUntil(data.until);
+      else fail(data.error ?? "A IA não conseguiu ler a foto.");
     } catch {
-      setError("Não deu para ler a foto agora. Tente de novo, ou use o prompt.");
+      fail("Não deu para ler a foto agora. Tente de novo, ou use a sua própria IA.");
     }
     setReading(false);
   };
@@ -165,25 +159,12 @@ export function ShelfImporter({ ownedKeys, ai }: { ownedKeys: string[]; ai: bool
       </li>
       <li className="card">
         <h2>Copie o prompt</h2>
-        <button className="button main" onClick={copyPrompt}>
-          {copied === "ok" ? "Prompt copiado" : "Copiar prompt"}
-        </button>
-        {copied === "fail" && <p role="status">Não deu para copiar. Abra o texto abaixo e copie à mão.</p>}
-        <details>
-          <summary>Ver o prompt</summary>
-          <pre>{SHELF_PROMPT}</pre>
-        </details>
+        <CopyPrompt prompt={SHELF_PROMPT} />
       </li>
       <li className="card">
         <h2>Mande a foto e o prompt para uma IA</h2>
         <p>Use a que você já tem, na mesma mensagem.</p>
-        <div className="chips wrap">
-          {ASSISTANTS.map((a) => (
-            <a key={a.name} href={a.url} target="_blank" rel="noreferrer">
-              {a.name}
-            </a>
-          ))}
-        </div>
+        <Assistants />
       </li>
       <li className="card">
         <h2>Cole a resposta</h2>
@@ -211,6 +192,13 @@ export function ShelfImporter({ ownedKeys, ai }: { ownedKeys: string[]; ai: bool
   );
 
   if (!ai) return byHand;
+  if (until)
+    return (
+      <section className="scanner">
+        <AiPaused until={until}>Enquanto isso, dá para usar a sua própria IA, aqui embaixo.</AiPaused>
+        {byHand}
+      </section>
+    );
   return (
     <section className="scanner">
       <div className="card">
@@ -222,7 +210,7 @@ export function ShelfImporter({ ownedKeys, ai }: { ownedKeys: string[]; ai: bool
         </label>
         {problem}
       </div>
-      <details>
+      <details open={manual} onToggle={(e) => setManual(e.currentTarget.open)}>
         <summary>Prefiro usar a minha própria IA</summary>
         {byHand}
       </details>

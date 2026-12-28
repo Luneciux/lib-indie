@@ -202,6 +202,8 @@ input.search { border-radius: 2rem; padding-inline: 1.25rem; }
 .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.25rem; background: var(--glass); border: 1px solid var(--line); border-radius: 1.5rem; text-decoration: none; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
 .notice { border-color: var(--ink); }
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; align-items: end; }
+.answers:has(.check) { grid-template-columns: minmax(0, 1fr); }
+.answers:has(.check) > :last-child { order: -1; }
 .group { display: grid; gap: .75rem; }
 .group + .group { margin-top: .75rem; }
 .group > h2 { color: var(--soft); font-size: 1rem; }
@@ -587,6 +589,8 @@ audio { width: 100%; height: 3rem; }
 .diff.same { --mark: var(--yellow); }
 .diff.drop { --mark: var(--red); }
 .diff.drop > div > b, .diff.drop .twin b { text-decoration: line-through; }
+.paused { display: grid; gap: .2rem; margin: 0; padding: .9rem 1rem; border-radius: 1rem; text-align: left; background: color-mix(in srgb, var(--yellow) 22%, var(--card)); }
+.outside { width: 100%; text-align: left; }
 .diff-key { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; font-size: .88rem; }
 .diff-key .diff { display: flex; gap: .4rem; padding: .25rem .8rem; }
 .twin { display: grid; grid-template-columns: auto 2.6rem minmax(0, 1fr); align-items: center; gap: .8rem; cursor: pointer; }

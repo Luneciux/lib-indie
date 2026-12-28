@@ -18,6 +18,7 @@ import {
 } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { FamilyTabs } from "@/components/family-tabs";
+import { HouseJoiner } from "@/components/house-joiner";
 import { Notices } from "@/components/notices";
 import { PeopleInviter } from "@/components/people-inviter";
 import { PersonFields } from "@/components/person-fields";
@@ -71,7 +72,7 @@ export default async function Familia({ searchParams }: Props) {
   const user = await requireUser("/familia");
   const db = getDb();
   if (!(await getMyHouse(db, user.id))) redirect("/casa?next=/familia");
-  const [{ f }, { families, houses: allHouses }, friends, everyone, shelf, notices, asked, toHouse] = await Promise.all([
+  const [{ f }, { families, houses: allHouses, members: household }, friends, everyone, shelf, notices, asked, toHouse] = await Promise.all([
     searchParams,
     getHousehold(db, user.id),
     getFriends(db, user.id),
@@ -217,6 +218,13 @@ export default async function Familia({ searchParams }: Props) {
     </ActionForm>
   );
 
+  const side = (h: (typeof houses)[number]) => ({
+    id: h.id,
+    name: h.name,
+    mine: h.id === myHouseId,
+    accounts: household.filter((m) => m.houseId === h.id && m.id !== user.id).map((m) => m.name),
+    saved: people.filter((p) => p.houseId === h.id).map((p) => p.name),
+  });
   const house = (h: (typeof houses)[number]) => {
     const leaves = residents(h.id);
     const elsewhere = families.filter((x) => x.id !== family?.id && x.houses.some((y) => y.id === h.id)).map((x) => x.name);
@@ -240,6 +248,13 @@ export default async function Familia({ searchParams }: Props) {
         ),
       },
     ];
+    const others = houses.filter((x) => x.id !== h.id);
+    if (family && others.length)
+      items.push({
+        label: "Juntar com outra casa",
+        hint: "Quando a mesma casa foi criada duas vezes",
+        panel: <HouseJoiner house={side(h)} others={others.map(side)} />,
+      });
     // A casa de quem tem conta entra e sai da família junto com a pessoa.
     if (family && !leaves.some((l) => l.kind === "account"))
       items.push({

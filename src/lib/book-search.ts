@@ -1,4 +1,4 @@
-import { cleanCoverUrl, openLibraryCover } from "./covers";
+import { brasilCover, cleanCoverUrl, openLibraryCover } from "./covers";
 import { classify } from "./genres";
 import { sameAuthor, titleKey } from "./title";
 
@@ -9,7 +9,7 @@ export type FoundBook = {
   coverUrl: string | null;
 };
 
-type Edition = { title?: string; cover_i?: number };
+type Edition = { title?: string; cover_i?: number; isbn?: string[] };
 type OpenLibraryDoc = {
   key?: string;
   title?: string;
@@ -71,7 +71,7 @@ async function openLibraryDocs(query: string, limit: number) {
   const isbn = asIsbn(query);
   const params = new URLSearchParams({
     ...(isbn ? { isbn } : { q: query }),
-    fields: "key,title,author_name,cover_i,subject,editions,editions.title,editions.cover_i",
+    fields: "key,title,author_name,cover_i,subject,editions,editions.title,editions.cover_i,editions.isbn",
     lang: "pt",
     limit: String(limit),
   });
@@ -81,17 +81,72 @@ async function openLibraryDocs(query: string, limit: number) {
 const openLibrary = async (query: string, limit: number) =>
   fromOpenLibrary(await openLibraryDocs(query, limit), asIsbn(query));
 
+const googleKey = () => (process.env.GOOGLE_BOOKS_API_KEY ?? "").trim();
+
 async function googleBooks(query: string, limit: number) {
   const isbn = asIsbn(query);
   const params = new URLSearchParams({ q: isbn ? `isbn:${isbn}` : query, maxResults: String(limit) });
-  if (process.env.GOOGLE_BOOKS_API_KEY) params.set("key", process.env.GOOGLE_BOOKS_API_KEY);
+  if (googleKey()) params.set("key", googleKey());
   const data = await getJson<{ items?: GoogleVolume[] }>(`https://www.googleapis.com/books/v1/volumes?${params}`);
   return fromGoogle(data.items ?? []);
 }
 
-/** Tenta os dois catálogos em ordem. Só falha se nenhum dos dois responder. */
+/** ISBN-10 vira ISBN-13, que é o formato de todos os catálogos. */
+export function isbn13(isbn: string): string {
+  if (isbn.length === 13) return isbn;
+  const digits = `978${isbn.slice(0, 9)}`;
+  const sum = [...digits].reduce((total, d, i) => total + Number(d) * (i % 2 ? 3 : 1), 0);
+  return `${digits}${(10 - (sum % 10)) % 10}`;
+}
+
+type BrasilBook = { title?: string | null; subtitle?: string | null; authors?: string[] | null; cover_url?: string | null };
+
+/** A CBL guarda "SOBRENOME, NOME" e títulos em maiúsculas. */
+const calm = (text: string) =>
+  text === text.toUpperCase() ? text.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, gap, letter) => gap + letter.toUpperCase()) : text;
+const authorName = (name: string) => calm(name.trim()).split(/,\s*/).reverse().join(" ");
+
+const brasilRecord = (isbn: string) => getJson<BrasilBook>(brasilCover(isbn13(isbn)));
+
+/** Catálogo brasileiro (CBL e Mercado Editorial), só por ISBN. */
+async function brasilApi(query: string): Promise<FoundBook[]> {
+  const isbn = asIsbn(query);
+  if (!isbn) return [];
+  const found = await brasilRecord(isbn);
+  if (!found.title) return [];
+  return [
+    {
+      title: calm(found.title),
+      author: found.authors?.slice(0, 3).map(authorName).join(", ") ?? "",
+      isbn: isbn13(isbn),
+      coverUrl: imageOf(found) ? brasilCover(isbn13(isbn)) : null,
+    },
+  ];
+}
+
+/** Só imagem pública por https, em um site com nome. */
+function imageOf({ cover_url: url }: BrasilBook): string | null {
+  const secure = url?.replace(/^http:/, "https:");
+  if (!secure || !URL.canParse(secure)) return null;
+  const { protocol, hostname, port } = new URL(secure);
+  return protocol === "https:" && !port && /\.[a-z]{2,}$/i.test(hostname) ? secure : null;
+}
+
+export const coverOfIsbn = async (isbn: string) => imageOf(await brasilRecord(isbn));
+
+/** Capas da edição exata, pelo número da contracapa. */
+export async function coversByIsbn(isbn: string): Promise<string[]> {
+  const found = await Promise.allSettled([openLibrary(isbn, 3), brasilApi(isbn), googleBooks(isbn, 3)]);
+  // A BrasilAPI responde erro quando não conhece o ISBN: só é falha se nenhum catálogo respondeu.
+  if (found.every((f) => f.status === "rejected")) throw new Error("Nenhum catálogo de livros respondeu.");
+  const covers = found.flatMap((f) => (f.status === "fulfilled" ? f.value : [])).map((b) => b.coverUrl);
+  return [...new Set(covers.filter((c) => c !== null))];
+}
+
+/** Tenta os catálogos em ordem. Só falha se nenhum responder. */
 export async function searchBooks(query: string, limit = 8): Promise<FoundBook[]> {
-  const sources = process.env.GOOGLE_BOOKS_API_KEY ? [googleBooks, openLibrary] : [openLibrary, googleBooks];
+  const sources = googleKey() ? [googleBooks, openLibrary] : [openLibrary, googleBooks];
+  if (asIsbn(query)) sources.splice(1, 0, brasilApi);
   let answered = false;
   for (const source of sources) {
     try {
@@ -140,9 +195,14 @@ export async function lookUp(book: Wanted): Promise<{ coverUrl: string | null; g
   const matches = (docs ?? []).flatMap((doc) =>
     fromOpenLibrary([doc], null)
       .filter((f) => sameBook(book, f))
-      .map((f) => ({ ...f, subjects: doc.subject ?? [] })),
+      .map((f) => ({ ...f, subjects: doc.subject ?? [], isbns: doc.editions?.docs?.[0]?.isbn ?? [] })),
   );
   let coverUrl = matches.find((m) => m.coverUrl)?.coverUrl ?? null;
+  if (!coverUrl) {
+    // O Open Library às vezes conhece a edição brasileira sem ter a imagem dela.
+    const isbn = matches.flatMap((m) => m.isbns).find((n) => /^(97[89])?(85|65)/.test(n));
+    if (isbn && (await coverOfIsbn(isbn).catch(() => null))) coverUrl = brasilCover(isbn13(isbn));
+  }
   if (!coverUrl) {
     const google = await googleBooks(queryFor(book), 5).catch(() => null);
     if (!docs && !google) throw new Error("Nenhum catálogo de livros respondeu.");
@@ -168,5 +228,7 @@ export async function coverOptions(book: Wanted, limit = 18): Promise<string[]> 
   const rank = (e: EditionRecord) => (e.languages?.some((l) => l.key.endsWith("/por")) ? 0 : 1);
   const rest = editions.flat().sort((a, b) => rank(a) - rank(b)).map((e) => e.covers?.[0]);
   const ids = new Set([...main, ...rest].filter((id): id is number => typeof id === "number" && id > 0));
-  return [...ids].slice(0, limit).map(openLibraryCover);
+  if (ids.size) return [...ids].slice(0, limit).map(openLibraryCover);
+  const google = await googleBooks(queryFor(book), 5).catch(() => []);
+  return google.filter((f) => sameBook(book, f)).flatMap((f) => f.coverUrl ?? []);
 }

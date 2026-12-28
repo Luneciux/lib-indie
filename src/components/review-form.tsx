@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveReview } from "@/app/actions";
 import { ANSWERS, formatScore, QUESTIONS, scoreFrom, type Answers } from "@/lib/review-score";
+import { parseReview, reviewPrompt } from "@/lib/review-import";
 import { Cover } from "./cover";
+import { AiPaused, Assistants, CopyPrompt, useAiPause } from "./outside-ai";
 
 const LIMIT = 120;
 const FORMATS = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
@@ -14,9 +16,11 @@ type Props = {
   before?: { answers: Answers; score: number; comment: string; hasAudio: boolean };
   /** Com IA, o áudio vira texto e respostas. */
   ai: boolean;
+  /** Até quando ela está parada pelo limite grátis. */
+  paused: string | null;
 };
 
-export function ReviewForm({ book, before, ai }: Props) {
+export function ReviewForm({ book, before, ai, paused }: Props) {
   /** 0 é falar ou escrever, depois uma tela por pergunta, e no fim a nota. */
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(before?.answers ?? {});
@@ -33,7 +37,11 @@ export function ReviewForm({ book, before, ai }: Props) {
   const [heard, setHeard] = useState(false);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
+  const [until, setUntil] = useAiPause(paused);
+  const [outside, setOutside] = useState(false);
+  const [reply, setReply] = useState("");
   const [pending, start] = useTransition();
+  const listens = ai && !until && audio && !recorder;
   const last = QUESTIONS.length + 1;
   const score = adjusted ?? scoreFrom(answers);
 
@@ -81,6 +89,16 @@ export function ReviewForm({ book, before, ai }: Props) {
     setRecorder(created);
   };
 
+  /** Preenche com o que uma IA entendeu e pula para a primeira pergunta sem resposta. */
+  const fill = (text: string, given: Answers) => {
+    setComment(text || comment);
+    setAnswers(given);
+    setAdjusted(null);
+    setHeard(true);
+    const missing = QUESTIONS.findIndex((q) => !given[q.id]);
+    setStep(missing < 0 ? last : missing + 1);
+  };
+
   const listen = async () => {
     if (!audio) return;
     setListening(true);
@@ -90,18 +108,25 @@ export function ReviewForm({ book, before, ai }: Props) {
     form.set("title", book.title);
     try {
       const response = await fetch("/api/avaliacao/ouvir", { method: "POST", body: form });
-      const data = (await response.json()) as { error?: string; text?: string; answers?: Answers };
-      if (!response.ok) throw new Error(data.error);
-      setComment(data.text ?? "");
-      setAnswers(data.answers ?? {});
-      setAdjusted(null);
-      setHeard(true);
-      const missing = QUESTIONS.findIndex((q) => !data.answers?.[q.id]);
-      setStep(missing < 0 ? last : missing + 1);
+      const data = (await response.json()) as { error?: string; text?: string; answers?: Answers; until?: string };
+      if (data.text) setComment(data.text);
+      if (data.until) {
+        setUntil(data.until);
+        setOutside(true);
+      } else if (!response.ok || data.error) throw new Error(data.error);
+      else fill(data.text ?? "", data.answers ?? {});
     } catch (failure) {
       setError((failure instanceof Error && failure.message) || "Não deu para ouvir o áudio agora.");
+      setOutside(true);
     }
     setListening(false);
+  };
+
+  const takeReply = () => {
+    const read = parseReview(reply);
+    if (!read) return setError("Não achei a avaliação nesse texto. Copie a resposta inteira da IA e cole de novo.");
+    setError("");
+    fill(read.comment, read.answers);
   };
 
   const answer = (id: string, value: number | undefined) => {
@@ -171,7 +196,8 @@ export function ReviewForm({ book, before, ai }: Props) {
               Tirar o áudio
             </button>
           )}
-          {ai && audio && !recorder && (
+          {ai && until && <AiPaused until={until}>Você pode responder às perguntas à mão ou usar a sua própria IA.</AiPaused>}
+          {listens && (
             <button type="button" className="button main" onClick={listen} disabled={listening}>
               {listening ? "Ouvindo…" : "Gerar a nota pelo áudio"}
             </button>
@@ -184,10 +210,44 @@ export function ReviewForm({ book, before, ai }: Props) {
             placeholder="Ou escreva aqui"
             aria-label="O que você achou"
           />
-          {problem}
-          <button type="button" className={`button ${ai && audio ? "quiet" : "main"}`} disabled={Boolean(recorder) || listening} onClick={() => setStep(1)}>
+          {!reply && problem}
+          <button type="button" className={`button ${listens ? "quiet" : "main"}`} disabled={Boolean(recorder) || listening} onClick={() => setStep(1)}>
             {audio || keepOld || comment.trim() ? "Continuar" : "Pular para as perguntas"}
           </button>
+          <details className="outside" open={outside} onToggle={(e) => setOutside(e.currentTarget.open)}>
+            <summary>Gerar a nota com outra IA</summary>
+            <ol className="steps">
+              <li className="card">
+                <h2>Copie o prompt</h2>
+                <CopyPrompt prompt={reviewPrompt(book, comment)} />
+              </li>
+              <li className="card">
+                <h2>Mande para uma IA</h2>
+                <p>{comment.trim() ? "A sua opinião escrita já vai no prompt." : "Mande junto o áudio, ou conte lá mesmo o que achou."}</p>
+                {preview && (
+                  <a className="link" href={preview} download={`opiniao.${audio?.type.includes("mp4") ? "m4a" : audio?.type.includes("ogg") ? "ogg" : "webm"}`}>
+                    Baixar o áudio que gravei
+                  </a>
+                )}
+                <Assistants />
+              </li>
+              <li className="card">
+                <h2>Cole a resposta</h2>
+                <textarea
+                  rows={4}
+                  value={reply}
+                  spellCheck={false}
+                  onChange={(e) => setReply(e.target.value)}
+                  aria-label="Resposta da IA"
+                  placeholder='{"texto": "Gostei muito…'
+                />
+                <button type="button" className="button main" disabled={!reply.trim() || Boolean(recorder)} onClick={takeReply}>
+                  Usar a resposta
+                </button>
+                {reply && problem}
+              </li>
+            </ol>
+          </details>
         </div>
       )}
       {question && (

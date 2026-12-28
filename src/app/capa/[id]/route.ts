@@ -1,17 +1,23 @@
+import { coverOfIsbn } from "@/lib/book-search";
 import { openLibraryCover } from "@/lib/covers";
 
-/** Entrega a capa do Open Library com cache longo. Um id sempre aponta para a mesma imagem. */
+const MAX_IMAGE = 5_000_000;
+
+/** Entrega a capa com cache longo: do Open Library pelo id dela, ou da BrasilAPI pelo ISBN de 13 dígitos. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!/^[1-9]\d{0,9}$/.test(id)) return new Response(null, { status: 404 });
+  const isbn = /^97[89]\d{10}$/.test(id);
+  if (!isbn && !/^[1-9]\d{0,9}$/.test(id)) return new Response(null, { status: 404 });
   try {
-    const image = await fetch(openLibraryCover(Number(id)), {
-      signal: AbortSignal.timeout(8000),
-      headers: { "user-agent": "estante-app/1.0" },
-    });
+    const source = isbn ? await coverOfIsbn(id) : openLibraryCover(Number(id));
+    if (!source) throw new Error(`capa ${id}: sem imagem`);
+    const image = await fetch(source, { signal: AbortSignal.timeout(8000), headers: { "user-agent": "estante-app/1.0" } });
     const type = image.headers.get("content-type") ?? "";
-    if (!image.ok || !type.startsWith("image/")) throw new Error(`capa ${id}: ${image.status} ${type}`);
-    return new Response(await image.arrayBuffer(), {
+    // SVG pode trazer script, e aqui a imagem sai no endereço do app.
+    if (!image.ok || !/^image\/(jpeg|png|webp|gif|avif)\b/.test(type)) throw new Error(`capa ${id}: ${image.status} ${type}`);
+    const body = await image.arrayBuffer();
+    if (body.byteLength > MAX_IMAGE) throw new Error(`capa ${id}: grande demais`);
+    return new Response(body, {
       headers: {
         "content-type": type,
         "x-content-type-options": "nosniff",

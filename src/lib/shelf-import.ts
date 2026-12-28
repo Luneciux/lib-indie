@@ -1,3 +1,4 @@
+import { parseLoose } from "./ai-json";
 import { cleanGenre, cleanThemes, GENRES, THEMES } from "./genres";
 
 export type ImportedBook = { title: string; author: string; sure: boolean; genre: string; themes: string[] };
@@ -42,25 +43,12 @@ function toBook(item: unknown): ImportedBook | null {
   };
 }
 
-function parseJson(source: string): unknown {
-  try {
-    return JSON.parse(source);
-  } catch {
-    // Alguns apps trocam as aspas retas por curvas ao copiar.
-    try {
-      return JSON.parse(source.replace(/[“”]/g, '"'));
-    } catch {
-      return undefined;
-    }
-  }
-}
-
 /** Lê a resposta da IA mesmo que venha com texto ou marcação em volta do JSON. */
 export function parseShelf(answer: string): ImportedBook[] {
   const start = answer.search(/\[\s*[\]{"“]/);
   if (start < 0) throw new ImportError("Não achei a lista de livros nesse texto. Copie a resposta inteira da IA e cole aqui.");
   const end = answer.lastIndexOf("]");
-  const data = end > start ? parseJson(answer.slice(start, end + 1)) : undefined;
+  const data = end > start ? parseLoose(answer.slice(start, end + 1)) : undefined;
   if (!Array.isArray(data))
     throw new ImportError("A lista veio cortada ou com erro. Peça para a IA responder de novo, só com o JSON completo.");
   const books = data.map(toBook).filter((b) => b !== null);
