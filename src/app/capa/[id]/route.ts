@@ -30,7 +30,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     const source = isbn ? await coverOfIsbn(id) : openLibraryCover(Number(id));
     if (!source) throw new Error(`capa ${id}: sem imagem`);
-    const image = await fetch(source, { signal: AbortSignal.timeout(8000), headers: { "user-agent": "estante-app/1.0" } });
+    const image = await fetch(source, {
+      signal: AbortSignal.timeout(20_000),
+      headers: { "user-agent": "estante-app/1.0" },
+      // O cache da rede é limpo a cada versão publicada. Este continua, e poupa o site de origem, que é lento.
+      cache: "force-cache",
+    });
     const type = image.headers.get("content-type") ?? "";
     // SVG pode trazer script, e aqui a imagem sai no endereço do app.
     if (!image.ok || !/^image\/(jpeg|png|webp|gif|avif)\b/.test(type)) throw new Error(`capa ${id}: ${image.status} ${type}`);
@@ -45,6 +50,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     });
   } catch (error) {
     console.warn("Capa:", error instanceof Error ? error.message : error);
-    return new Response(null, { status: 404, headers: { "cache-control": "public, max-age=300" } });
+    return new Response(null, { status: 404, headers: { "cache-control": "public, max-age=30" } });
   }
 }
