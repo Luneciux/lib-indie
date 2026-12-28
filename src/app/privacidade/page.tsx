@@ -24,12 +24,13 @@ export default function Privacidade() {
 
       <h2>Quem vê o quê</h2>
       <ul>
-        <li>Sua família no app vê seus livros, as anotações, os empréstimos, as casas e as pessoas que você cadastrou.</li>
+        <li>Sua família no app vê seus livros, as anotações, os empréstimos, as casas e as pessoas que você cadastrou. Se você participa de mais de uma, seus livros e a sua casa aparecem em todas, mas uma não vê as casas, os livros nem os contatos da outra.</li>
+        <li>Quem tem conta no app pode achar você pelo nome, pela foto e por parte do e-mail, ou pelo e-mail completo, para convidar ou emprestar um livro.</li>
         <li>Suas listas, só você vê.</li>
         <li>Um livro que você marca como escondido, só você vê.</li>
         <li>Seus amigos no app veem seus livros e se estão livres, mas não com quem estão.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
-        <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. Se o convite for pelo e-mail, a pessoa também vê o seu e-mail, e a sua família vê o dela até ela responder.</li>
+        <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. Se você convidar uma conta pela busca, ela também vê o seu e-mail.</li>
         <li>Quem administra o app tem acesso ao banco de dados para fazer manutenção.</li>
       </ul>
       <p>Seus dados não são vendidos nem usados para publicidade.</p>

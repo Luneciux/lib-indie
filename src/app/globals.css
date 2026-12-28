@@ -1,20 +1,20 @@
 :root {
   color-scheme: light;
-  --bg: #fffaf1;
+  --bg: #fafafa;
   --card: #fff;
-  --ink: #1d1a33;
+  --ink: #17171a;
   --on-ink: #fff;
-  --soft: #665f74;
-  --line: #efe6d6;
-  --field: #958da3;
-  --wash: #f6ecdb;
+  --soft: #64646b;
+  --line: #e5e5e7;
+  --field: #93939b;
+  --wash: #eeeef0;
   --red: #b8351f;
-  --halo: #ffe6a3;
+  --halo: #e4e4e8;
   --glass: #ffffffa8;
   --glass-line: #ffffffb3;
-  --lift: 0 .1rem .3rem #1d1a3312, 0 .6rem 1.6rem #1d1a3314;
-  /* Blocos de cor. O texto em cima deles é sempre --on-block. */
-  --on-block: #1d1a33;
+  --lift: 0 .1rem .3rem #17171a12, 0 .6rem 1.6rem #17171a14;
+  /* A base é cinza, preto e branco. A cor fica nos destaques, e o texto em cima dela é --on-block. */
+  --on-block: #17171a;
   --yellow: #ffc629;
   --sky: #5cc8ff;
   --coral: #ff8a5c;
@@ -22,33 +22,33 @@
   --pink: #ff9ec4;
   --lilac: #c9a2ff;
   --main: #ff5a36;
-  --on-main: #1d1a33;
+  --on-main: #17171a;
   --blue: #1f5eff;
 }
 :root[data-theme=escuro] {
   color-scheme: dark;
-  --bg: #14121f;
-  --card: #201d30;
-  --ink: #f8f4ec;
-  --on-ink: #14121f;
-  --soft: #aea7bd;
-  --line: #353048;
-  --field: #7f7892;
-  --wash: #2a263c;
+  --bg: #0f0f11;
+  --card: #1b1b1e;
+  --ink: #f5f5f6;
+  --on-ink: #0f0f11;
+  --soft: #a5a5ad;
+  --line: #2e2e33;
+  --field: #74747d;
+  --wash: #26262a;
   --red: #ff8a73;
-  --halo: #57430a;
-  --glass: #201d30a6;
+  --halo: #2c2c31;
+  --glass: #1d1d21a6;
   --glass-line: #ffffff24;
   --lift: 0 .1rem .3rem #00000059, 0 .7rem 1.8rem #00000073;
   --on-block: #fff;
-  --yellow: #7a5600;
-  --sky: #0d5580;
-  --coral: #94401b;
-  --leaf: #2a6a2c;
-  --pink: #8a2b57;
-  --lilac: #5b379b;
+  --yellow: #b88a14;
+  --sky: #1f7fb5;
+  --coral: #c25a2c;
+  --leaf: #3c8f3f;
+  --pink: #b8407a;
+  --lilac: #7a50c4;
   --main: #ff7350;
-  --on-main: #14121f;
+  --on-main: #0f0f11;
   --blue: #3f74ff;
 }
 * { box-sizing: border-box; }
@@ -85,21 +85,12 @@ svg { width: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.6; strok
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
-/* O topo de cada tela é um bloco da cor dela. */
+/* O topo de cada tela é um bloco cinza. */
 .head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; margin-bottom: .5rem; }
 .head.block { position: relative; }
-.head.block::before { content: ""; position: absolute; inset: -20rem calc(50% - 50vw) 0; z-index: -1; border-radius: 0 0 2.5rem 2.5rem; background: var(--tone); }
+.head.block::before { content: ""; position: absolute; inset: -20rem calc(50% - 50vw) 0; z-index: -1; border-radius: 0 0 2.5rem 2.5rem; background: var(--wash); }
 .head.block:has(.showcase)::before { bottom: 8.6rem; }
-.head.block:not(:has(.showcase)) { color: var(--on-block); }
 .head.block:not(:has(.showcase)) .headline { padding-bottom: 1.6rem; }
-.head.block:not(:has(.showcase)) .headline p { color: inherit; }
-.head.block .mark { color: var(--on-block); }
-.yellow { --tone: var(--yellow); }
-.sky { --tone: var(--sky); }
-.coral { --tone: var(--coral); }
-.leaf { --tone: var(--leaf); }
-.pink { --tone: var(--pink); }
-.lilac { --tone: var(--lilac); }
 .top { position: relative; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 2.75rem; }
 .top > :last-child, .top > button { justify-self: end; }
 .round { width: 2.75rem; height: 2.75rem; padding: 0; display: grid; place-items: center; border: 1px solid var(--glass-line); border-radius: 50%; background: var(--glass); color: var(--ink); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); cursor: pointer; }
@@ -266,7 +257,6 @@ details summary:not(.button) { min-height: 2.75rem; display: flex; align-items: 
 summary::-webkit-details-marker { display: none; }
 details[open] { display: grid; gap: .9rem; }
 .more { display: grid; padding: 0 .25rem; }
-.form:has([name=inFamily]:not(:checked)) .house-field { display: none; }
 .invite { display: grid; gap: .6rem; }
 .account { overflow-wrap: anywhere; text-align: center; }
 
@@ -329,7 +319,7 @@ details[open] { display: grid; gap: .9rem; }
 
 .welcome { max-width: 26rem; min-height: 100dvh; margin: 0 auto; padding: 1.25rem 1.25rem 2.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-content: center; text-align: center; }
 .welcome h1 { font-size: 2.4rem; }
-body:has(.welcome) { background: linear-gradient(var(--yellow) 42dvh, var(--bg) 42dvh); }
+body:has(.welcome) { background: linear-gradient(var(--wash) 42dvh, var(--bg) 42dvh); }
 .welcome > p { color: var(--soft); text-wrap: balance; }
 .welcome label { text-align: left; }
 .signin { display: grid; gap: .8rem; }
@@ -401,34 +391,59 @@ progress::-moz-progress-bar { background: var(--blue); }
 .lists .card { background: color-mix(in srgb, var(--tone) 45%, var(--card)); border-color: transparent; }
 .genres button[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* Árvore da família */
-.tree-scroll { margin: 0 -1.25rem; overflow-x: auto; }
-.tree { position: relative; margin-bottom: 1.5rem !important; aspect-ratio: 1; margin: 0 auto; }
-.tree > svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: var(--field); stroke-width: 1.5; }
-.tree .outside line { stroke-dasharray: 5 6; }
-.node { position: absolute; translate: -50% -1.35rem; }
-.node > button { position: relative; display: grid; justify-items: center; gap: .2rem; width: 4.2rem; padding: 0; border: 0; background: none; font-size: .78rem; line-height: 1.15; cursor: pointer; }
-.node > button i { width: 2.7rem; height: 2.7rem; display: grid; place-items: center; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--bg); font-size: 1rem; font-style: normal; }
-.node > button > span { max-width: 100%; padding: 0 .25rem; border-radius: .4rem; background: var(--bg); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.node.account > button i { background: var(--main); border-color: var(--main); color: var(--on-main); }
-.node.saved > button i { background: var(--yellow); border-color: var(--yellow); color: var(--on-block); }
-.node.outside > button i { border-style: dashed; border-color: var(--field); background: color-mix(in srgb, var(--lilac) 35%, var(--bg)); }
-.node.group > button i { border-radius: 1rem; border-color: var(--sky); background: var(--sky); color: var(--on-block); box-shadow: var(--lift); }
-.node.group > button svg { width: 1.3rem; }
-.node.group.outside > button i, .node.group.loose > button i { border: 1.5px dashed var(--field); background: var(--bg); color: var(--ink); box-shadow: none; }
-.node > button em { position: absolute; top: -.3rem; right: .45rem; min-width: 1.3rem; padding: 0 .3rem; border-radius: 1rem; background: #b8351f; color: #fff; font-size: .75rem; font-style: normal; line-height: 1.3rem; }
-.node.up { translate: -50% calc(-100% + 1.35rem); }
-.node.up > button > i { order: 1; }
-.node.root { translate: -50% -50%; }
-.node.root > button { width: 5rem; height: 5rem; place-items: center; padding: .4rem; border: 1px solid var(--glass-line); border-radius: 50%; background: var(--blue); color: #fff; font-size: .95rem; overflow: hidden; overflow-wrap: anywhere; }
-.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1rem; font-size: .85rem; color: var(--soft); }
-.legend li { display: flex; align-items: center; gap: .4rem; }
-.legend li::before { content: ""; width: .8rem; height: .8rem; border: 1.5px solid var(--ink); border-radius: 50%; }
-.legend .account::before { background: var(--main); border-color: var(--main); }
-.legend .saved::before { background: var(--yellow); border-color: var(--yellow); }
-.legend .outside::before { border: 1.5px dashed var(--field); background: color-mix(in srgb, var(--lilac) 35%, var(--bg)); }
-.legend .count::before { border-color: #b8351f; background: #b8351f; }
+/* Árvore da família: a família em cima, as casas embaixo dela e as pessoas embaixo de cada casa. */
+.avatar { flex: none; width: 3.4rem; height: 3.4rem; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--main); color: var(--on-main); font-size: 1.25rem; font-style: normal; font-weight: 700; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar.saved { background: var(--yellow); color: var(--on-block); }
+.avatar.outside { background: var(--lilac); color: var(--on-block); }
+.avatar.add { border: 2px dashed var(--field); background: var(--bg); color: var(--soft); }
+.node { position: relative; display: grid; justify-items: center; gap: .35rem; width: 5.2rem; padding: 0; border: 0; background: none; font-size: .88rem; line-height: 1.2; text-align: center; cursor: pointer; }
+.node > :is(span, b, small) { max-width: 100%; overflow-wrap: anywhere; }
+.node > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.node > small { font-size: .75rem; }
+.node em { position: absolute; top: -.3rem; left: calc(50% + .8rem); min-width: 1.45rem; padding: 0 .35rem; border: 2px solid var(--bg); border-radius: 1rem; background: #b8351f; color: #fff; font-size: .78rem; font-style: normal; font-weight: 650; line-height: 1.3rem; }
+.node.root { width: auto; max-width: 16rem; min-height: 3.4rem; align-content: center; padding: .5rem 1.6rem; border-radius: 2rem; background: var(--blue); color: #fff; font-size: 1.1rem; }
+.node.house .avatar { width: 4rem; height: 4rem; border-radius: 1.4rem; background: var(--sky); color: var(--on-block); }
+.node.house .avatar svg { width: 1.9rem; }
+.node.house .avatar.add, .node.none .avatar { border: 2px dashed var(--field); background: var(--bg); color: var(--soft); }
+.node.none { cursor: default; }
+.mine > .node.house .avatar { background: var(--leaf); }
+.tree-scroll { margin: 0 -1.25rem; overflow-x: auto; scrollbar-width: none; }
+.tree { --wire: 2px solid var(--field); width: max-content; min-width: 100%; display: grid; justify-items: center; padding: .25rem 1.25rem .5rem; }
+.branches { display: flex; justify-content: center; }
+.branches > li { position: relative; display: grid; align-content: start; justify-items: center; padding: 2.4rem .1rem 0; }
+/* O fio desce da família, corre na horizontal até cada casa e entra nela com o canto arredondado. */
+.branches > li::before, .branches > li::after { content: ""; position: absolute; top: 1.2rem; height: 1.2rem; width: 50%; border-top: var(--wire); }
+.branches > li::before { right: 50%; }
+.branches > li::after { left: 50%; border-left: var(--wire); }
+.branches > li:first-child::before { display: none; }
+.branches > li:last-child::after { border-top: 0; }
+.branches > li:first-child:not(:last-child)::after { border-top-left-radius: 1rem; }
+.branches > li:last-child:not(:first-child)::after { display: none; }
+.branches > li:last-child:not(:first-child)::before { width: calc(50% + 1px); right: calc(50% - 1px); border-right: var(--wire); border-top-right-radius: 1rem; }
+.node.root::after { content: ""; position: absolute; top: 100%; left: calc(50% - 1px); height: 1.25rem; border-left: var(--wire); }
+.branches.rootless > li { padding-top: 0; }
+.branches.rootless > li::before, .branches.rootless > li::after { display: none; }
+.leaves > li { position: relative; padding-top: 1.5rem; }
+.leaves > li::before { content: ""; position: absolute; top: .3rem; left: calc(50% - 1px); height: .95rem; border-left: var(--wire); }
+.families { justify-content: safe center; }
+.families a[aria-current] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.outsiders { border: 2px dashed var(--field); }
+.outsiders > ul:not(.people) { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: 1rem .3rem; }
+.outsiders .node { width: 100%; }
 .pair > .button { flex: 1; width: auto; }
+
+/* Buscar pessoas */
+.people-search { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+.people-search > .hint:empty { display: none; }
+.picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: .1rem; max-height: 46dvh; margin: 0 -.5rem; overflow-y: auto; }
+.picks > .hint { padding: .5rem; }
+.pick { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 3.6rem; padding: .4rem .5rem; border: 0; border-radius: 1.2rem; background: none; text-align: left; }
+button.pick { cursor: pointer; }
+.pick .avatar { width: 2.7rem; height: 2.7rem; font-size: 1.05rem; }
+.pick > span { flex: 1; min-width: 0; display: grid; line-height: 1.3; overflow-wrap: anywhere; }
+.pick.chosen { padding: .7rem .9rem; background: color-mix(in srgb, var(--sky) 35%, var(--card)); }
+.pick u { font-size: .9rem; text-underline-offset: .2em; }
 
 /* Leitor de PDF */
 .reader { min-height: 100dvh; background: var(--wash); }
@@ -457,10 +472,11 @@ progress::-moz-progress-bar { background: var(--blue); }
   .shelf li { animation: rise .4s cubic-bezier(.2, .8, .3, 1) backwards; }
   .shelf li:nth-child(3n + 2) { animation-delay: .05s; }
   .shelf li:nth-child(3n) { animation-delay: .1s; }
-  .node { animation: pop .45s cubic-bezier(.2, 1.3, .4, 1) backwards; }
-  .node.group { animation-delay: .1s; }
-  .node:not(.group, .root) { animation-delay: .2s; }
-  .tree > svg { animation: fade .5s .15s backwards; }
+  .tree .node { animation: pop .45s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+  .branches > li > .node { animation-delay: .1s; }
+  .leaves .node { animation-delay: .2s; }
+  .branches > li::before, .branches > li::after, .leaves > li::before { animation: fade .5s .15s backwards; }
+  .picks > li { animation: fade .25s; }
   .book > .cover { animation: deal .55s cubic-bezier(.2, 1.1, .4, 1) backwards; }
   .bell b { animation: pop .4s .3s backwards; }
   .tabs a[aria-current] svg { animation: pop .35s cubic-bezier(.2, 1.4, .4, 1); }

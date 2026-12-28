@@ -87,19 +87,16 @@ export const family = pgTable("family", {
   createdAt: now("created_at"),
 });
 
-/**
- * Uma família pode ter várias casas, e todas dividem a mesma estante.
- * Quem ainda não tem família é dono da própria casa e a leva junto quando entra em uma.
- */
+/** Uma família pode ter várias casas, e uma casa pode fazer parte de várias famílias (family_house). */
 export const house = pgTable(
   "house",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    familyId: uuid("family_id").references(() => family.id, { onDelete: "cascade" }),
-    /** Só enquanto a casa não é de uma família. */
+    /** Sem uso desde a migração 0005, que copiou os dois para family_house e resident. */
+    familyId: uuid("family_id").references(() => family.id, { onDelete: "set null" }),
     ownerId: text("owner_id")
       .unique()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => user.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     address: text("address").notNull().default(""),
     createdAt: now("created_at"),
@@ -107,20 +104,64 @@ export const house = pgTable(
   (t) => [index("house_family_idx").on(t.familyId)],
 );
 
-/** Cada pessoa participa de no máximo uma família. */
-export const familyMember = pgTable(
-  "family_member",
+export const familyHouse = pgTable(
+  "family_house",
+  {
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => family.id, { onDelete: "cascade" }),
+    houseId: uuid("house_id")
+      .notNull()
+      .references(() => house.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.familyId, t.houseId] }), index("family_house_house_idx").on(t.houseId)],
+);
+
+/** Onde mora quem tem conta: uma casa por pessoa. */
+export const resident = pgTable(
+  "resident",
   {
     userId: text("user_id")
       .primaryKey()
       .references(() => user.id, { onDelete: "cascade" }),
+    houseId: uuid("house_id")
+      .notNull()
+      .references(() => house.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("resident_house_idx").on(t.houseId)],
+);
+
+/** Uma pessoa pode participar de várias famílias. Os livros dela aparecem em todas. */
+export const familyMember = pgTable(
+  "family_member",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     familyId: uuid("family_id")
       .notNull()
       .references(() => family.id, { onDelete: "cascade" }),
+    /** Sem uso desde a migração 0005: a casa de cada pessoa está em resident. */
     houseId: uuid("house_id").references(() => house.id, { onDelete: "set null" }),
     joinedAt: now("joined_at"),
   },
-  (t) => [index("family_member_family_idx").on(t.familyId)],
+  (t) => [primaryKey({ columns: [t.userId, t.familyId] }), index("family_member_family_idx").on(t.familyId)],
+);
+
+/** Pedido de amizade que a outra pessoa ainda não respondeu. */
+export const friendRequest = pgTable(
+  "friend_request",
+  {
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.fromUserId, t.toUserId] }), index("friend_request_to_idx").on(t.toUserId)],
 );
 
 /** Uma linha por amizade, sempre com userA < userB. */
@@ -185,6 +226,8 @@ export const person = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     inFamily: boolean("in_family").notNull().default(false),
+    /** De qual família a pessoa é. Vazio enquanto quem cadastrou não tem família. */
+    familyId: uuid("family_id").references(() => family.id, { onDelete: "set null" }),
     houseId: uuid("house_id").references(() => house.id, { onDelete: "set null" }),
     contact: text("contact").notNull().default(""),
     address: text("address").notNull().default(""),

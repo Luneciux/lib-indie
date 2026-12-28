@@ -6,7 +6,7 @@ import type { ShelfItem } from "./shelf-filter";
 
 /** A estante pronta para as telas de início e busca. */
 export async function getShelfItems(db: Db, userId: string) {
-  const [books, { members, houses }, lists] = await Promise.all([
+  const [books, { families, members, houses }, lists] = await Promise.all([
     getShelf(db, userId),
     getHousehold(db, userId),
     getLists(db, userId),
@@ -28,5 +28,5 @@ export async function getShelfItems(db: Db, userId: string) {
     late: isLate(b.loan?.dueOn ?? null),
     lists: lists.filter((l) => l.books.some((x) => x.id === b.id)).map((l) => l.id),
   }));
-  return { items, members, houses, lists };
+  return { items, families, members, houses, lists };
 }

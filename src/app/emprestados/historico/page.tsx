@@ -34,7 +34,7 @@ export default async function Historico({ searchParams }: Props) {
   });
 
   return (
-    <Screen tone="leaf" title="Histórico" tagline="Quem pegou cada livro, e quando voltou">
+    <Screen block title="Histórico" tagline="Quem pegou cada livro, e quando voltou">
       <LoanTabs current="historico" />
       {items.length === 0 ? (
         <p className="empty">Os empréstimos vão aparecer aqui, inclusive depois que o livro voltar.</p>

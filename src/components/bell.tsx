@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { getDb } from "@/db";
-import { getFamilyInvites } from "@/lib/library";
+import { getNotices } from "@/lib/library";
 import { currentUser } from "@/lib/session";
 
 export async function Bell() {
   const user = await currentUser();
   if (!user) return null;
-  const count = (await getFamilyInvites(getDb(), user.id)).length;
+  const { families, friends } = await getNotices(getDb(), user.id);
+  const count = families.length + friends.length;
   return (
     <Link href="/avisos" className="round bell" aria-label={count ? `Avisos, ${count} para responder` : "Avisos"}>
       <svg viewBox="0 0 24 24" aria-hidden>

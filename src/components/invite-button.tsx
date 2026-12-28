@@ -3,14 +3,14 @@
 import { useState, useTransition } from "react";
 import { createInvite } from "@/app/actions";
 
-export function InviteButton({ kind, label }: { kind: "amigo" | "familia"; label: string }) {
+export function InviteButton({ kind, familyId, label }: { kind: "amigo" | "familia"; familyId?: string; label: string }) {
   const [pending, start] = useTransition();
   const [url, setUrl] = useState("");
   const [message, setMessage] = useState("");
 
   const create = () =>
     start(async () => {
-      const result = await createInvite(kind);
+      const result = await createInvite(kind, familyId);
       setMessage(result.error ?? "");
       setUrl(result.url ?? "");
     });

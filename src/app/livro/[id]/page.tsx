@@ -13,7 +13,7 @@ import { Dots, Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
 import { formatDate, formatDay, isLate } from "@/lib/dates";
 import { GENRES, THEMES } from "@/lib/genres";
-import { getBook, getBorrowers, getHousehold } from "@/lib/library";
+import { familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 
@@ -28,7 +28,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { houses }] = await Promise.all([
+  const [borrowers, lists, { families, houses }] = await Promise.all([
     getBorrowers(getDb(), user.id, book.ownerId),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
@@ -153,7 +153,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       <div className="actions">
         {!loan && !blocked && (
           <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
-            <LendForm bookId={book.id} groups={borrowers} houses={houses} />
+            <LendForm bookId={book.id} ownerId={book.ownerId} groups={borrowers} families={familyChoices(families, houses)} />
           </Sheet>
         )}
         <PdfButton bookId={book.id} />

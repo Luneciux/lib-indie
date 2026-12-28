@@ -28,9 +28,12 @@ const to = (name: string, extra: Partial<lib.PersonInput> = {}): lib.LoanInput =
 const befriend = async (a: string, b: string) =>
   lib.acceptInvite(db, b, await lib.createInvite(db, a, "amigo"));
 const makeFamily = async (a: string, b: string) => {
-  await lib.createFamily(db, a, "Silva");
-  await lib.acceptInvite(db, b, await lib.createInvite(db, a, "familia"));
+  const id = await lib.createFamily(db, a, "Silva");
+  await lib.acceptInvite(db, b, await lib.createInvite(db, a, "familia", id));
+  return id;
 };
+const live = (who: string, name: string, address = "") => lib.setMyHouse(db, who, "", { name, address });
+const familyOf = async (who: string) => (await lib.getFamily(db, who))!;
 
 test("empresta, mostra com quem está e volta para a estante", async () => {
   const id = await addOne("ana");
@@ -64,13 +67,13 @@ test("estranho não vê, não empresta, não dá baixa, não edita nem apaga", a
 });
 
 test("família compartilha a estante e dá baixa, mas só o dono apaga", async () => {
-  await makeFamily("ana", "bia");
+  const fam = await makeFamily("ana", "bia");
   const id = await addOne("ana");
   expect((await lib.getShelf(db, "bia")).map((b) => b.id)).toEqual([id]);
   await lib.lendBook(db, "bia", id, to("Zé"));
   await lib.returnBook(db, "bia", id);
   await expect(lib.deleteBook(db, "bia", id)).rejects.toThrow("Só o dono");
-  await lib.leaveFamily(db, "bia");
+  await lib.leaveFamily(db, "bia", fam);
   expect(await lib.getShelf(db, "bia")).toEqual([]);
 });
 
@@ -84,12 +87,14 @@ test("amigo vê a estante sem saber com quem está o livro", async () => {
   expect(await lib.getBook(db, "caio", id)).toBeNull();
 });
 
-test("empréstimo pela conta aparece para quem pegou, e só vale para contatos", async () => {
-  await befriend("ana", "caio");
+test("empréstimo pela conta aparece para quem pegou, mesmo sem ser amigo", async () => {
   const id = await addOne("ana");
-  await expect(lib.lendBook(db, "ana", id, { borrower: "user:duda" })).rejects.toThrow("não está nos seus amigos");
+  await expect(lib.lendBook(db, "ana", id, { borrower: "user:ninguem" })).rejects.toThrow("não existe mais");
+  await expect(lib.lendBook(db, "ana", id, { borrower: "user:ana" })).rejects.toThrow("já é dessa pessoa");
   await lib.lendBook(db, "ana", id, { borrower: "user:caio" });
   expect((await lib.getBorrowed(db, "caio"))[0]).toMatchObject({ title: "Dom Casmurro", ownerName: "ana" });
+  expect((await lib.getShelf(db, "ana"))[0]!.loan!.outside).toBe(true);
+  expect(await lib.getBook(db, "caio", id)).toBeNull();
 });
 
 test("convite vale uma vez, não serve para quem criou e vence", async () => {
@@ -103,13 +108,54 @@ test("convite vale uma vez, não serve para quem criou e vence", async () => {
   await expect(lib.acceptInvite(db, "caio", old)).rejects.toThrow("venceu");
 });
 
-test("quem já tem família não entra em outra, e o convite continua valendo", async () => {
-  await makeFamily("ana", "bia");
-  await lib.createFamily(db, "caio", "Souza");
-  const code = await lib.createInvite(db, "caio", "familia");
-  await expect(lib.acceptInvite(db, "bia", code)).rejects.toThrow("já está em uma família");
-  await lib.acceptInvite(db, "duda", code);
-  expect((await lib.getFamily(db, "caio"))!.members).toHaveLength(2);
+test("duas famílias: a casa e os livros aparecem nas duas, e uma não vê nada da outra", async () => {
+  await live("ana", "Casa da Ana", "Rua A, 1");
+  await live("bia", "Casa da Bia", "Rua B, 2");
+  const silva = await makeFamily("ana", "bia");
+  const souza = await lib.createFamily(db, "caio", "Souza");
+  await lib.acceptInvite(db, "ana", await lib.createInvite(db, "caio", "familia", souza));
+  await expect(lib.acceptInvite(db, "ana", await lib.createInvite(db, "caio", "familia"))).rejects.toThrow("já está nessa");
+
+  const [mine, bias, caios] = [await addOne("ana", "A"), await addOne("bia", "B"), await addOne("caio", "C")];
+  const titles = async (who: string) => (await lib.getShelf(db, who)).map((b) => b.title);
+  expect(await titles("ana")).toEqual(["A", "B", "C"]);
+  expect(await titles("bia")).toEqual(["A", "B"]);
+  expect(await titles("caio")).toEqual(["A", "C"]);
+  expect(await lib.getBook(db, "bia", caios)).toBeNull();
+  expect(await lib.getBook(db, "caio", bias)).toBeNull();
+  expect((await lib.getFamilies(db, "ana")).map((f) => [f.name, f.houses.map((h) => h.name)])).toEqual([
+    ["Silva", ["Casa da Ana", "Casa da Bia"]],
+    ["Souza", ["Casa da Ana"]],
+  ]);
+  expect((await lib.getHousehold(db, "caio")).houses.map((h) => h.name)).toEqual(["Casa da Ana"]);
+
+  // Pessoa de uma família não aparece na outra, nem o contato dela em um livro que as duas veem.
+  await lib.addPerson(db, "ana", { name: "Vó Lu", inFamily: true, familyId: silva, contact: "123", address: "Rua Secreta" });
+  const lu = (await lib.getPeople(db, "bia"))[0]!;
+  expect(await lib.getPeople(db, "caio")).toEqual([]);
+  await expect(lib.updatePerson(db, "caio", lu.id, { name: "X" })).rejects.toThrow("não encontrada");
+  await lib.lendBook(db, "ana", mine, { borrower: `person:${lu.id}` });
+  expect((await lib.getBook(db, "bia", mine))!.loan).toMatchObject({ borrowerName: "Vó Lu", contact: "123" });
+  expect((await lib.getBook(db, "caio", mine))!.loan).toMatchObject({ borrowerName: "Vó Lu", contact: "", address: "" });
+  expect((await lib.getShelf(db, "caio"))[0]!.loan!.outside).toBe(true);
+  expect((await lib.getShelf(db, "bia"))[0]!.loan!.outside).toBe(false);
+
+  // Nem a casa da outra família pode ser usada, nem convidar em nome dela.
+  const biaHouse = (await lib.getMyHouse(db, "bia"))!.id;
+  await expect(
+    lib.addPerson(db, "ana", { name: "Z", inFamily: true, familyId: souza, houseId: biaHouse }),
+  ).rejects.toThrow("não é da sua");
+  await expect(lib.createInvite(db, "caio", "familia", silva)).rejects.toThrow("não está nessa");
+  await expect(lib.renameFamily(db, "caio", silva, "X")).rejects.toThrow("não está nessa");
+
+  // Sair de uma não mexe na outra.
+  await lib.leaveFamily(db, "ana", silva);
+  expect((await familyOf("ana")).name).toBe("Souza");
+  expect((await familyOf("ana")).houses.map((h) => h.name)).toEqual(["Casa da Ana"]);
+  expect((await familyOf("bia")).houses.map((h) => h.name)).toEqual(["Casa da Bia"]);
+  expect(await titles("bia")).toEqual(["B"]);
+  expect(await titles("ana")).toEqual(["A", "C"]);
+  expect(await lib.getPeople(db, "caio")).toEqual([]);
 });
 
 test("título é obrigatório, capa só de sites conhecidos e chave ignora acento", async () => {
@@ -132,14 +178,14 @@ test("pessoa nova entra no cadastro uma vez, vai para o grupo certo e a família
     {
       label: "Família",
       options: [
-        { value: "user:bia", name: "bia (eu)" },
+        { value: "user:bia", name: "bia (eu)", image: null },
         { value: `person:${saved!.id}`, name: "Vó Lu" },
       ],
     },
   ]);
   expect((await lib.getBorrowers(db, "ana", "ana"))[1]).toEqual({
     label: "Amigos",
-    options: [{ value: "user:caio", name: "caio" }],
+    options: [{ value: "user:caio", name: "caio", image: null }],
   });
 
   // Contato corrigido vale para o empréstimo aberto; apagar a pessoa mantém o nome.
@@ -157,7 +203,7 @@ test("pessoa cadastrada por outra casa não pode ser usada, vista nem alterada",
   await expect(lib.lendBook(db, "duda", other, { borrower: `person:${id}` })).rejects.toThrow("não está mais");
   await expect(lib.lendBook(db, "duda", other, { borrower: "" })).rejects.toThrow("Escolha quem");
   await expect(lib.updatePerson(db, "duda", id, { name: "X" })).rejects.toThrow("não encontrada");
-  await lib.deletePerson(db, "duda", id);
+  await expect(lib.deletePerson(db, "duda", id)).rejects.toThrow("não encontrada");
   expect(await lib.getPeople(db, "ana")).toHaveLength(1);
 });
 
@@ -176,7 +222,7 @@ test("histórico mostra o que saiu, o que voltou e o que eu peguei, só para que
 });
 
 test("listas são pessoais, só aceitam livros visíveis e não apagam livros", async () => {
-  await makeFamily("ana", "bia");
+  const fam = await makeFamily("ana", "bia");
   const [mine, hers, foreign] = [await addOne("ana", "A"), await addOne("bia", "B"), await addOne("duda", "C")];
   await expect(lists.createList(db, "ana", " ")).rejects.toThrow("nome");
   const list = await lists.createList(db, "ana", "Férias");
@@ -189,7 +235,7 @@ test("listas são pessoais, só aceitam livros visíveis e não apagam livros", 
   await expect(lists.deleteList(db, "bia", list)).rejects.toThrow("não encontrada");
   await lists.setInList(db, "ana", list, [mine], false);
   expect(await names()).toEqual(["B"]);
-  await lib.leaveFamily(db, "bia");
+  await lib.leaveFamily(db, "bia", fam);
   expect(await names()).toEqual([]);
   await lists.deleteList(db, "ana", list);
   expect(await lib.getShelf(db, "ana")).toHaveLength(1);
@@ -243,12 +289,10 @@ test("livro escondido some para a família e os amigos; bloqueado aparece, mas s
 });
 
 test("família com várias casas: o livro mostra a casa e o endereço de quem está com ele", async () => {
-  await makeFamily("ana", "bia");
-  await lib.addHouse(db, "ana", { name: "Casa da Ana", address: "Rua A, 1" });
-  await lib.addHouse(db, "bia", { name: "Casa da Vó", address: "Rua B, 2" });
-  const [first, second] = (await lib.getFamily(db, "ana"))!.houses;
-  await lib.setMemberHouse(db, "ana", "ana", first!.id);
-  await lib.setMemberHouse(db, "ana", "bia", second!.id);
+  await live("ana", "Casa da Ana", "Rua A, 1");
+  await live("bia", "Casa da Vó", "Rua B, 2");
+  const fam = await makeFamily("ana", "bia");
+  const second = (await familyOf("ana")).houses[1];
   await lib.addPerson(db, "ana", { name: "Vó Lu", inFamily: true, houseId: second!.id });
   expect((await lib.getBorrowers(db, "ana", "ana")).map((g) => [g.label, g.options.map((o) => o.name)])).toEqual([
     ["Casa da Vó", ["bia", "Vó Lu"]],
@@ -260,22 +304,27 @@ test("família com várias casas: o livro mostra a casa e o endereço de quem es
     loan: { house: "Casa da Vó", address: "Rua B, 2" },
   });
 
-  // Apagar a casa não apaga ninguém.
-  await lib.deleteHouse(db, "bia", second!.id);
-  expect((await lib.getPeople(db, "ana")).map((p) => [p.name, p.houseId])).toEqual([["Vó Lu", null]]);
+  // A casa de quem tem conta não sai sozinha; a outra sai sem apagar ninguém.
+  await expect(lib.removeHouse(db, "ana", fam, second!.id)).rejects.toThrow("Alguém com conta");
+  await lib.addHouse(db, "ana", fam, { name: "Sítio", address: "Rua C, 3" });
+  const farm = (await familyOf("bia")).houses[2]!.id;
+  await lib.updatePerson(db, "bia", (await lib.getPeople(db, "bia"))[0]!.id, { name: "Vó Lu", inFamily: true, houseId: farm });
+  await lib.removeHouse(db, "bia", fam, farm);
+  expect((await lib.getPeople(db, "ana")).map((p) => [p.name, p.houseId, p.address])).toEqual([["Vó Lu", null, "Rua C, 3"]]);
+  expect(await db.select().from(schema.house)).toHaveLength(2);
 });
 
 test("cada um cria a própria casa, leva para a família e leva embora", async () => {
-  await lib.setMyHouse(db, "ana", "", { name: "Casa da Ana", address: "Rua A, 1" });
-  await lib.setMyHouse(db, "bia", "", { name: "Casa da Bia", address: "Rua B, 2" });
-  await makeFamily("ana", "bia");
+  await live("ana", "Casa da Ana", "Rua A, 1");
+  await live("bia", "Casa da Bia", "Rua B, 2");
+  const fam = await makeFamily("ana", "bia");
   expect((await lib.getFamily(db, "ana"))!.houses.map((h) => h.name)).toEqual(["Casa da Ana", "Casa da Bia"]);
   const [ana, bia] = [(await lib.getMyHouse(db, "ana"))!.id, (await lib.getMyHouse(db, "bia"))!.id];
   await lib.addPerson(db, "bia", { name: "Mora com a Bia", inFamily: true, houseId: bia });
   await lib.addPerson(db, "bia", { name: "Mora com a Ana", inFamily: true, houseId: ana });
   await lib.addPerson(db, "ana", { name: "Da Ana, na casa da Bia", inFamily: true, houseId: bia });
 
-  await lib.leaveFamily(db, "bia");
+  await lib.leaveFamily(db, "bia", fam);
   expect((await lib.getMyHouse(db, "bia"))!.id).toBe(bia);
   expect((await lib.getFamily(db, "ana"))!.houses.map((h) => h.id)).toEqual([ana]);
   const people = async (id: string) => (await lib.getPeople(db, id)).map((p) => [p.name, p.houseId, p.address]);
@@ -286,64 +335,123 @@ test("cada um cria a própria casa, leva para a família e leva embora", async (
   expect(await people("ana")).toEqual([["Da Ana, na casa da Bia", null, "Rua B, 2"]]);
 });
 
-test("quem divide a casa leva uma cópia ao sair", async () => {
-  await lib.setMyHouse(db, "ana", "", { name: "Casa", address: "Rua A, 1" });
-  await makeFamily("ana", "bia");
+test("quem divide a casa sai da família e a casa fica nas duas pontas", async () => {
+  await live("ana", "Casa", "Rua A, 1");
+  await live("bia", "Kitnet");
+  const fam = await makeFamily("ana", "bia");
   const id = (await lib.getMyHouse(db, "ana"))!.id;
   await lib.setMyHouse(db, "bia", id, { name: "", address: "" });
-  await lib.leaveFamily(db, "bia");
-  expect((await lib.getMyHouse(db, "ana"))!.id).toBe(id);
-  const copy = (await lib.getMyHouse(db, "bia"))!;
-  expect(copy).toMatchObject({ name: "Casa", address: "Rua A, 1" });
-  expect(copy.id).not.toBe(id);
+  await lib.leaveFamily(db, "bia", fam);
+  expect((await lib.getMyHouse(db, "bia"))!.id).toBe(id);
+  expect((await familyOf("ana")).houses.map((h) => h.name)).toEqual(["Casa", "Kitnet"]);
+  // A última pessoa sai: a família e as casas sem morador somem, a dela não.
+  await lib.leaveFamily(db, "ana", fam);
+  expect(await lib.getFamilies(db, "ana")).toEqual([]);
+  expect((await db.select().from(schema.house)).map((h) => h.id)).toEqual([id]);
 });
 
-test("convite pelo e-mail: avisa a pessoa certa, que aceita ou recusa", async () => {
-  await lib.createFamily(db, "ana", "Silva");
-  await lib.setMyHouse(db, "bia", "", { name: "Casa da Bia", address: "" });
-  await expect(lib.inviteByEmail(db, "ana", "ninguem@example.com")).rejects.toThrow("Ninguém tem conta");
-  await expect(lib.inviteByEmail(db, "ana", "ana@example.com")).rejects.toThrow("já está na família");
-  await expect(lib.inviteByEmail(db, "caio", "bia@example.com")).rejects.toThrow("Crie a família");
-  await lib.inviteByEmail(db, "ana", " BIA@example.com ");
-  await lib.inviteByEmail(db, "ana", "bia@example.com");
-  const [notice, ...rest] = await lib.getFamilyInvites(db, "bia");
+test("busca de contas: por nome sem acento ou e-mail inteiro, com o e-mail escondido", async () => {
+  await db.insert(schema.user).values({ id: "ze", name: "José Antônio", email: "ze.antonio@example.com" });
+  await befriend("ana", "caio");
+  const find = async (q: string) => (await lib.searchUsers(db, "ana", q)).map((u) => [u.id, u.email, u.relation]);
+  expect(await find("jose an")).toEqual([["ze", "ze•••@example.com", null]]);
+  expect(await find("ANTÔ")).toHaveLength(1);
+  expect(await find("ze.antonio@EXAMPLE.com")).toHaveLength(1);
+  expect(await find("ze.antonio@")).toEqual([]);
+  expect(await find("caio")).toEqual([["caio", "ca•••@example.com", "amigo"]]);
+  expect(await find("ana")).toEqual([]);
+  expect(await find("%")).toEqual([]);
+  expect(await find("a")).toEqual([]);
+});
+
+test("convite para a família: avisa a pessoa certa, que aceita ou recusa", async () => {
+  const fam = await lib.createFamily(db, "ana", "Silva");
+  await live("bia", "Casa da Bia");
+  await expect(lib.inviteToFamily(db, "ana", fam, "ninguem")).rejects.toThrow("não existe mais");
+  await expect(lib.inviteToFamily(db, "ana", fam, "ana")).rejects.toThrow("já está na família");
+  await expect(lib.inviteToFamily(db, "caio", fam, "bia")).rejects.toThrow("não está nessa");
+  await lib.inviteToFamily(db, "ana", fam, "bia");
+  await lib.inviteToFamily(db, "ana", fam, "bia");
+  const [notice, ...rest] = (await lib.getNotices(db, "bia")).families;
   expect(rest).toEqual([]);
   expect(notice).toMatchObject({ familyName: "Silva", fromName: "ana" });
-  expect(await lib.getFamilyInvites(db, "caio")).toEqual([]);
+  expect((await lib.getNotices(db, "caio")).families).toEqual([]);
 
   // Outra pessoa não aceita, não recusa e não cancela o convite.
   await expect(lib.answerFamilyInvite(db, "caio", notice!.id, true)).rejects.toThrow("cancelado");
   await lib.answerFamilyInvite(db, "caio", notice!.id, false);
   await lib.cancelFamilyInvite(db, "caio", notice!.id);
-  await lib.answerFamilyInvite(db, "bia", notice!.id, true);
-  const fam = (await lib.getFamily(db, "ana"))!;
-  expect(fam.members.map((m) => m.id)).toEqual(["ana", "bia"]);
-  expect(fam.houses.map((h) => h.name)).toEqual(["Casa da Bia"]);
-  expect(await lib.getSentInvites(db, fam.id)).toEqual([]);
+  expect(await lib.answerFamilyInvite(db, "bia", notice!.id, true)).toBe(fam);
+  expect((await familyOf("ana")).members.map((m) => m.id)).toEqual(["ana", "bia"]);
+  expect((await familyOf("ana")).houses.map((h) => h.name)).toEqual(["Casa da Bia"]);
+  expect(await lib.getSentInvites(db, fam)).toEqual([]);
 
-  await lib.inviteByEmail(db, "ana", "caio@example.com");
-  await lib.answerFamilyInvite(db, "caio", (await lib.getFamilyInvites(db, "caio"))[0]!.id, false);
+  await lib.inviteToFamily(db, "ana", fam, "caio");
+  await lib.answerFamilyInvite(db, "caio", (await lib.getNotices(db, "caio")).families[0]!.id, false);
   expect(await lib.getFamily(db, "caio")).toBeNull();
-  expect(await lib.getFamilyInvites(db, "caio")).toEqual([]);
+  expect((await lib.getNotices(db, "caio")).families).toEqual([]);
+});
 
-  // Quem já tem família precisa sair antes, e o aviso continua lá.
-  await lib.createFamily(db, "duda", "Souza");
-  await lib.inviteByEmail(db, "ana", "duda@example.com");
-  const id = (await lib.getFamilyInvites(db, "duda"))[0]!.id;
-  await expect(lib.answerFamilyInvite(db, "duda", id, true)).rejects.toThrow("Saia dela");
-  expect(await lib.getFamilyInvites(db, "duda")).toHaveLength(1);
+test("pedido de amizade: só vale depois do aceite, e dois pedidos cruzados viram amizade", async () => {
+  await lib.askFriend(db, "ana", "bia");
+  await lib.askFriend(db, "ana", "bia");
+  expect(await lib.getFriends(db, "ana")).toEqual([]);
+  expect((await lib.getNotices(db, "bia")).friends.map((f) => f.id)).toEqual(["ana"]);
+  expect(await lib.answerFriend(db, "caio", "ana", true)).toBe(false);
+  expect(await lib.answerFriend(db, "bia", "ana", false)).toBe(true);
+  expect(await lib.getFriends(db, "bia")).toEqual([]);
+  await expect(lib.askFriend(db, "ana", "ana")).rejects.toThrow("é a sua");
+
+  await lib.askFriend(db, "ana", "bia");
+  await lib.askFriend(db, "bia", "ana");
+  expect((await lib.getFriends(db, "ana")).map((f) => f.id)).toEqual(["bia"]);
+  expect((await lib.getNotices(db, "bia")).friends).toEqual([]);
+  await expect(lib.askFriend(db, "ana", "bia")).rejects.toThrow("já são amigos");
+});
+
+test("a migração leva casas, moradores e pessoas para o modelo de várias famílias", async () => {
+  const [{ readFileSync }, { default: journal }] = [await import("node:fs"), await import("../drizzle/meta/_journal.json")];
+  const old = new PGlite();
+  const run = (tag: string) => old.exec(readFileSync(`drizzle/${tag}.sql`, "utf8"));
+  const tags = journal.entries.map((e) => e.tag);
+  const at = tags.indexOf("0005_varias_familias");
+  for (const tag of tags.slice(0, at)) await run(tag);
+  const [f, h1, h2] = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+  await old.exec(`
+    insert into "user" (id, name, email) values ('a', 'A', 'a@x'), ('b', 'B', 'b@x');
+    insert into family (id, name) values ('${f}', 'Silva');
+    insert into house (id, name, family_id, owner_id) values ('${h1}', 'Da família', '${f}', null), ('${h2}', 'Só do B', null, 'b');
+    insert into family_member (user_id, family_id, house_id) values ('a', '${f}', '${h1}');
+    insert into person (owner_id, name, in_family) values ('a', 'Vó', true), ('a', 'Vizinho', false), ('b', 'Tio', true);
+  `);
+  await run(tags[at]!);
+  const rows = async (query: string) => (await old.query(query)).rows;
+  expect(await rows("select user_id, house_id from resident order by 1")).toEqual([
+    { user_id: "a", house_id: h1 },
+    { user_id: "b", house_id: h2 },
+  ]);
+  expect(await rows("select family_id, house_id from family_house")).toEqual([{ family_id: f, house_id: h1 }]);
+  expect(await rows("select name, family_id from person order by name")).toEqual([
+    { name: "Tio", family_id: null },
+    { name: "Vizinho", family_id: null },
+    { name: "Vó", family_id: f },
+  ]);
+  // Apagar a família não leva a casa junto.
+  await old.exec("delete from family");
+  expect(await rows("select id from house")).toHaveLength(2);
 });
 
 test("outra família não vê nem mexe nas minhas casas", async () => {
-  await lib.createFamily(db, "ana", "Silva");
-  await lib.createFamily(db, "duda", "Souza");
-  await lib.addHouse(db, "ana", { name: "Casa", address: "Rua Secreta" });
-  const id = (await lib.getFamily(db, "ana"))!.houses[0]!.id;
-  expect((await lib.getFamily(db, "duda"))!.houses).toEqual([]);
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  const souza = await lib.createFamily(db, "duda", "Souza");
+  await lib.addHouse(db, "ana", silva, { name: "Casa", address: "Rua Secreta" });
+  const id = (await familyOf("ana")).houses[0]!.id;
+  expect((await familyOf("duda")).houses).toEqual([]);
   await expect(lib.updateHouse(db, "duda", id, { name: "X", address: "" })).rejects.toThrow("não é da sua");
-  await expect(lib.deleteHouse(db, "duda", id)).rejects.toThrow("não é da sua");
-  await expect(lib.setMemberHouse(db, "duda", "duda", id)).rejects.toThrow("não é da sua");
-  await expect(lib.setMemberHouse(db, "duda", "ana", "")).rejects.toThrow("não está na sua");
+  await expect(lib.removeHouse(db, "duda", souza, id)).rejects.toThrow("não é da sua");
+  await expect(lib.removeHouse(db, "duda", silva, id)).rejects.toThrow("não está nessa");
+  await expect(lib.setMyHouse(db, "duda", id, { name: "", address: "" })).rejects.toThrow("não é da sua");
   await expect(lib.addPerson(db, "duda", { name: "Z", inFamily: true, houseId: id })).rejects.toThrow("não é da sua");
-  await expect(lib.addHouse(db, "caio", { name: "X", address: "" })).rejects.toThrow("Crie a família");
+  await expect(lib.addHouse(db, "duda", silva, { name: "X", address: "" })).rejects.toThrow("não está nessa");
+  await expect(lib.addHouse(db, "caio", "", { name: "X", address: "" })).rejects.toThrow("Crie a família");
 });

@@ -7,11 +7,9 @@ import { Dots, Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
 import { ThemePicker } from "./theme-picker";
 
-type Tone = "yellow" | "sky" | "coral" | "leaf" | "pink" | "lilac";
-
 type Props = {
-  /** Cor do bloco do topo. */
-  tone?: Tone;
+  /** Põe o topo da tela sobre um bloco cinza. */
+  block?: boolean;
   /** Sem título, a própria página traz o seu. */
   title?: string;
   tagline?: string;
@@ -57,11 +55,11 @@ async function AppMenu() {
   );
 }
 
-export function Screen({ tone, title, tagline, back, hero, menu, children }: Props) {
+export function Screen({ block, title, tagline, back, hero, menu, children }: Props) {
   return (
     <>
       <main className="screen">
-        <div className={tone ? `head block ${tone}` : "head"}>
+        <div className={block ? "head block" : "head"}>
           <header className="top">
             {back ? (
               <Link href={back} className="round" aria-label="Voltar">

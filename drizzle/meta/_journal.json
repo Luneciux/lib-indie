@@ -36,6 +36,13 @@
       "when": 1798467709525,
       "tag": "0004_genero_privacidade",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798468579213,
+      "tag": "0005_varias_familias",
+      "breakpoints": true
     }
   ]
 }

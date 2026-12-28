@@ -7,10 +7,10 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Privacidade do livro**: aberto, bloqueado (só o dono empresta) ou escondido (só o dono vê).
 - **PDF**: fica só no aparelho, no IndexedDB, e abre no leitor do app (pdf.js). Nada vai para o servidor.
 - **Capas**: vêm do Open Library, grátis e sem chave. O app procura sozinho as que faltam e o dono pode escolher outra. `/capa/<id>` entrega a imagem com cache.
-- **Empréstimos**: é só escolher quem pegou. Aparecem a família, os amigos com conta e as pessoas cadastradas, que não precisam de conta.
+- **Empréstimos**: busca de quem pegou, entre a família, os amigos, qualquer pessoa com conta no app ou só um nome, para quem não tem conta.
 - **Histórico**: tudo que saiu e voltou, por pessoa e por livro.
 - **Listas**: agrupam livros da estante. Só quem criou vê.
-- **Casa e família**: cada pessoa cria a própria casa ao entrar e a leva junto quando entra em uma família. O livro mostra em qual casa está. Quem já tem conta é convidado pelo e-mail e responde pelo sino de avisos; para os outros há um link. Cada conta fica em uma família só; famílias diferentes não se veem. Todos veem a mesma estante, emprestam e dão baixa. Só o dono edita ou apaga um livro.
+- **Casa e família**: cada pessoa cria a própria casa ao entrar e a leva junto quando entra em uma família. A mesma casa pode fazer parte de várias famílias: os livros de quem mora nela aparecem em todas, mas uma família não vê os livros, as casas nem as pessoas da outra. Quem já tem conta é achado pela busca e responde pelo sino de avisos; para os outros há um link. Na família, todos emprestam e dão baixa. Só o dono edita ou apaga um livro.
 - **Amigos**: veem sua estante e quais livros estão livres, mas não com quem estão.
 - **Foto da estante**: o app dá um prompt pronto. A pessoa manda o prompt e a foto para a IA que já usa (Gemini, ChatGPT, Claude), cola o JSON da resposta e confere a lista antes de salvar. O app não chama nenhuma IA.
 

@@ -3,11 +3,11 @@ import { redirect } from "next/navigation";
 import { BookRow } from "@/components/book-row";
 import { Cover } from "@/components/cover";
 import { InfoHunter } from "@/components/info-hunter";
-import { FamilyInvites } from "@/components/family-invites";
+import { Notices } from "@/components/notices";
 import { ReadingRow } from "@/components/reading-row";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
-import { booksMissingInfo, getFamily, getFamilyInvites, getMyHouse } from "@/lib/library";
+import { booksMissingInfo, getMyHouse, getNotices } from "@/lib/library";
 import { requireUser } from "@/lib/session";
 import { tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
@@ -15,17 +15,16 @@ import { getShelfItems } from "@/lib/shelf-items";
 export default async function Home() {
   const user = await requireUser();
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, family, missing, invites] = await Promise.all([
+  const [{ items, lists, families }, missing, notices] = await Promise.all([
     getShelfItems(getDb(), user.id),
-    getFamily(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
-    getFamilyInvites(getDb(), user.id),
+    getNotices(getDb(), user.id),
   ]);
 
   if (items.length === 0)
     return (
-      <Screen tone="yellow" title="Sua estante está vazia" tagline="Tire uma foto dela, peça a lista para a IA que você já usa e cole aqui.">
-        <FamilyInvites invites={invites} />
+      <Screen block title="Sua estante está vazia" tagline="Tire uma foto dela, peça a lista para a IA que você já usa e cole aqui.">
+        <Notices notices={notices} />
         <Link href="/foto" className="button main">
           Importar por foto
         </Link>
@@ -43,7 +42,7 @@ export default async function Home() {
 
   return (
     <Screen
-      tone="yellow"
+      block
       hero={
         showcase.length === 5 && (
           <div className="showcase">
@@ -55,10 +54,10 @@ export default async function Home() {
           </div>
         )
       }
-      title={family ? `Estante ${family.name}` : "Minha estante"}
+      title={families.length === 1 ? `Estante ${families[0]!.name}` : "Minha estante"}
       tagline={`${items.length} ${items.length === 1 ? "livro" : "livros"}${away.length > 0 ? `, ${away.length} fora de casa` : ""}`}
     >
-      <FamilyInvites invites={invites} />
+      <Notices notices={notices} />
       <Link href="/buscar" className="button main">
         Ver todos os livros
       </Link>

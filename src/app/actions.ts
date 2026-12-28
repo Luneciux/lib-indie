@@ -32,6 +32,7 @@ const personFrom = (form: FormData): lib.PersonInput => ({
   contact: field(form, "contact"),
   address: field(form, "address"),
   inFamily: form.has("inFamily"),
+  familyId: field(form, "familyId"),
   houseId: field(form, "houseId"),
 });
 
@@ -168,14 +169,21 @@ export async function setInList(listId: string, bookIds: string[], present: bool
 
 // ---- Família, amigos e convites ----
 
+const familyPage = (familyId: string | null | undefined) => (familyId ? `/familia?f=${familyId}` : "/familia");
+
 export async function createFamily(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.createFamily(getDb(), userId, field(form, "name")));
+  let id = "";
+  const result = await run(async (userId) => {
+    id = await lib.createFamily(getDb(), userId, field(form, "name"));
+  });
+  if (result.error) return result;
+  redirect(familyPage(id));
 }
 
 const houseFrom = (form: FormData) => ({ name: field(form, "name"), address: field(form, "address") });
 
 export async function addHouse(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.addHouse(getDb(), userId, houseFrom(form)));
+  return run((userId) => lib.addHouse(getDb(), userId, field(form, "familyId"), houseFrom(form)));
 }
 
 export async function setMyHouse(_: Result, form: FormData): Promise<Result> {
@@ -188,16 +196,31 @@ export async function updateHouse(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.updateHouse(getDb(), userId, field(form, "houseId"), houseFrom(form)));
 }
 
-export async function deleteHouse(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.deleteHouse(getDb(), userId, field(form, "houseId")));
+export async function removeHouse(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.removeHouse(getDb(), userId, field(form, "familyId"), field(form, "houseId")));
 }
 
-export async function setMemberHouse(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.setMemberHouse(getDb(), userId, field(form, "memberId"), field(form, "houseId")));
+export async function inviteToFamily(familyId: string, toUserId: string): Promise<Result> {
+  return run((userId) => lib.inviteToFamily(getDb(), userId, String(familyId), String(toUserId)));
 }
 
-export async function inviteByEmail(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.inviteByEmail(getDb(), userId, field(form, "email")));
+export async function askFriend(toUserId: string): Promise<Result> {
+  return run((userId) => lib.askFriend(getDb(), userId, String(toUserId)));
+}
+
+export async function acceptFriend(_: Result, form: FormData): Promise<Result> {
+  return run(async (userId) => {
+    if (!(await lib.answerFriend(getDb(), userId, field(form, "fromId"), true)))
+      throw new lib.UserError("Este pedido foi cancelado.");
+  });
+}
+
+export async function declineFriend(_: Result, form: FormData): Promise<Result> {
+  return run(async (userId) => void (await lib.answerFriend(getDb(), userId, field(form, "fromId"), false)));
+}
+
+export async function cancelFriendRequest(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.cancelFriendRequest(getDb(), userId, field(form, "toId")));
 }
 
 export async function cancelFamilyInvite(_: Result, form: FormData): Promise<Result> {
@@ -205,35 +228,43 @@ export async function cancelFamilyInvite(_: Result, form: FormData): Promise<Res
 }
 
 export async function acceptFamilyInvite(_: Result, form: FormData): Promise<Result> {
-  const result = await run((userId) => lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), true));
+  let id: string | undefined;
+  const result = await run(async (userId) => {
+    id = await lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), true);
+  });
   if (result.error) return result;
-  redirect("/familia");
+  redirect(familyPage(id));
 }
 
 export async function declineFamilyInvite(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), false));
+  return run(async (userId) => void (await lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), false)));
 }
 
 export async function renameFamily(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.renameFamily(getDb(), userId, field(form, "name")));
+  return run((userId) => lib.renameFamily(getDb(), userId, field(form, "familyId"), field(form, "name")));
 }
 
-export async function leaveFamily(_: Result, _form: FormData): Promise<Result> {
-  return run((userId) => lib.leaveFamily(getDb(), userId));
+export async function leaveFamily(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => lib.leaveFamily(getDb(), userId, field(form, "familyId")));
+  if (result.error) return result;
+  redirect("/familia");
 }
 
 export async function removeFriend(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.removeFriend(getDb(), userId, field(form, "friendId")));
 }
 
-export async function createInvite(kind: "amigo" | "familia"): Promise<Result> {
+export async function createInvite(kind: "amigo" | "familia", familyId?: string): Promise<Result> {
   return run(async (userId) => ({
-    url: `${appUrl()}/convite/${await lib.createInvite(getDb(), userId, kind === "familia" ? "familia" : "amigo")}`,
+    url: `${appUrl()}/convite/${await lib.createInvite(getDb(), userId, kind === "familia" ? "familia" : "amigo", familyId && String(familyId))}`,
   }));
 }
 
 export async function acceptInvite(_: Result, form: FormData): Promise<Result> {
-  const result = await run((userId) => lib.acceptInvite(getDb(), userId, field(form, "code")));
+  let id: string | null = null;
+  const result = await run(async (userId) => {
+    id = await lib.acceptInvite(getDb(), userId, field(form, "code"));
+  });
   if (result.error) return result;
-  redirect("/familia");
+  redirect(familyPage(id));
 }
