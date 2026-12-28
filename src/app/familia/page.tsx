@@ -5,6 +5,7 @@ import {
   addPerson,
   cancelFamilyInvite,
   cancelFriendRequest,
+  cancelHouseInvite,
   createFamily,
   deletePerson,
   leaveFamily,
@@ -32,6 +33,7 @@ import {
   getNotices,
   getPeople,
   getSentFriendRequests,
+  getSentHouseInvites,
   getSentInvites,
   getShelf,
   type ShelfBook,
@@ -114,7 +116,7 @@ export default async function Familia({ searchParams }: Props) {
   const user = await requireUser("/familia");
   const db = getDb();
   if (!(await getMyHouse(db, user.id))) redirect("/casa?next=/familia");
-  const [{ f }, { families, houses: allHouses }, friends, everyone, shelf, notices, asked] = await Promise.all([
+  const [{ f }, { families, houses: allHouses }, friends, everyone, shelf, notices, asked, toHouse] = await Promise.all([
     searchParams,
     getHousehold(db, user.id),
     getFriends(db, user.id),
@@ -122,6 +124,7 @@ export default async function Familia({ searchParams }: Props) {
     getShelf(db, user.id),
     getNotices(db, user.id),
     getSentFriendRequests(db, user.id),
+    getSentHouseInvites(db, user.id),
   ]);
   const family = families.find((x) => x.id === f) ?? families[0] ?? null;
   const members = family?.members ?? [{ id: user.id, name: user.name, image: user.image ?? null, houseId: allHouses[0]?.id ?? null }];
@@ -263,7 +266,16 @@ export default async function Familia({ searchParams }: Props) {
     const leaves = residents(h.id);
     const elsewhere = families.filter((x) => x.id !== family?.id && x.houses.some((y) => y.id === h.id)).map((x) => x.name);
     const items: SheetItem[] = [
-      { label: "Adicionar pessoa", hint: "Não precisa ter conta no app", panel: personForm(h.id, true) },
+      ...(h.id === myHouseId
+        ? [
+            {
+              label: "Convidar quem mora aqui",
+              hint: "Para quem tem conta no app",
+              panel: <PeopleInviter house={{ members: members.filter((m) => m.houseId === h.id).map((m) => m.id) }} />,
+            },
+          ]
+        : []),
+      { label: "Adicionar pessoa", hint: "Só o nome, sem conta no app", panel: personForm(h.id, true) },
       {
         label: "Editar casa",
         panel: (
@@ -377,8 +389,8 @@ export default async function Familia({ searchParams }: Props) {
                     </li>
                   ))}
                   <li>
-                    <Sheet title={`Adicionar em ${b.name}`} triggerClass="node" trigger={<Plus label="Pessoa" />}>
-                      {personForm(b.id, true)}
+                    <Sheet title={`Adicionar em ${b.name}`} triggerClass="node" trigger={<Plus label="Pessoa" />} items={b.id === myHouseId ? b.items.slice(0, 2) : []}>
+                      {b.id !== myHouseId && personForm(b.id, true)}
                     </Sheet>
                   </li>
                 </ul>
@@ -422,10 +434,19 @@ export default async function Familia({ searchParams }: Props) {
           {familyForm("Criar família")}
         </section>
       )}
-      {sent.length > 0 && (
+      {sent.length + toHouse.length > 0 && (
         <section className="card">
           <h2>Convites sem resposta</h2>
           <ul className="people">
+            {toHouse.map((i) => (
+              <li key={i.id}>
+                <span className="who">
+                  {i.name}
+                  <small>Para a sua casa</small>
+                </span>
+                <ActionForm action={cancelHouseInvite} submit="Cancelar" pendingLabel="Cancelando…" tone="quiet" hidden={{ toId: i.id }} />
+              </li>
+            ))}
             {sent.map((i) => (
               <li key={i.id}>
                 <span className="who">{i.name}</span>

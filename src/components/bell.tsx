@@ -6,8 +6,7 @@ import { currentUser } from "@/lib/session";
 export async function Bell() {
   const user = await currentUser();
   if (!user) return null;
-  const { families, friends } = await getNotices(getDb(), user.id);
-  const count = families.length + friends.length;
+  const { count } = await getNotices(getDb(), user.id);
   return (
     <Link href="/avisos" className="round bell" aria-label={count ? `Avisos, ${count} para responder` : "Avisos"}>
       <svg viewBox="0 0 24 24" aria-hidden>

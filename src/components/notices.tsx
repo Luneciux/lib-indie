@@ -1,4 +1,11 @@
-import { acceptFamilyInvite, acceptFriend, declineFamilyInvite, declineFriend } from "@/app/actions";
+import {
+  acceptFamilyInvite,
+  acceptFriend,
+  acceptHouseInvite,
+  declineFamilyInvite,
+  declineFriend,
+  declineHouseInvite,
+} from "@/app/actions";
 import type { getNotices } from "@/lib/library";
 import { ActionForm } from "./action-form";
 
@@ -6,6 +13,21 @@ import { ActionForm } from "./action-form";
 export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNotices>> }) {
   return (
     <>
+      {notices.houses.map((h) => (
+        <section key={h.id} className="card notice">
+          <h2>
+            {h.fromName} disse que vocês moram juntos em {h.houseName}
+          </h2>
+          <p className="hint">
+            {h.fromEmail}. Se aceitar, essa passa a ser a sua casa e você entra nas famílias dela. Os livros continuam sendo
+            de cada um.
+          </p>
+          <div className="answers">
+            <ActionForm action={declineHouseInvite} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ houseId: h.id }} />
+            <ActionForm action={acceptHouseInvite} submit="Aceitar" pendingLabel="Entrando…" hidden={{ houseId: h.id }} />
+          </div>
+        </section>
+      ))}
       {notices.families.map((i) => (
         <section key={i.id} className="card notice">
           <h2>

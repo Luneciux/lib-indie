@@ -10,6 +10,7 @@ import {
   friendRequest,
   friendship,
   house,
+  houseInvite,
   invite,
   loan,
   person,
@@ -559,7 +560,21 @@ async function joinFamily(tx: Tx, userId: string, familyId: string) {
     .returning({ userId: familyMember.userId });
   if (!joined.length) throw new UserError("Você já está nessa família.");
   const [home] = await tx.select().from(resident).where(eq(resident.userId, userId));
-  if (home) await tx.insert(familyHouse).values({ familyId, houseId: home.houseId }).onConflictDoNothing();
+  if (home) {
+    await tx.insert(familyHouse).values({ familyId, houseId: home.houseId }).onConflictDoNothing();
+    // Quem mora comigo recebe o convite também, e decide se quer entrar.
+    const roommates = await tx
+      .select({ id: resident.userId })
+      .from(resident)
+      .leftJoin(familyMember, and(eq(familyMember.userId, resident.userId), eq(familyMember.familyId, familyId)))
+      .where(and(eq(resident.houseId, home.houseId), isNull(familyMember.userId)));
+    if (roommates.length)
+      await tx
+        .insert(familyInvite)
+        .values(roommates.map((r) => ({ familyId, fromUserId: userId, toUserId: r.id })))
+        .onConflictDoNothing();
+  }
+  await tx.delete(familyInvite).where(and(eq(familyInvite.familyId, familyId), eq(familyInvite.toUserId, userId)));
   // Quem eu cadastrei antes de ter uma família passa a ser da primeira em que entro.
   const mine = await tx.select({ id: familyMember.familyId }).from(familyMember).where(eq(familyMember.userId, userId));
   if (mine.length === 1)
@@ -567,6 +582,28 @@ async function joinFamily(tx: Tx, userId: string, familyId: string) {
       .update(person)
       .set({ familyId })
       .where(and(eq(person.ownerId, userId), eq(person.inFamily, true), isNull(person.familyId)));
+}
+
+/** Passa a morar em uma casa, que entra em todas as minhas famílias. */
+async function moveTo(tx: Tx, userId: string, houseId: string) {
+  const [before] = await tx.select().from(resident).where(eq(resident.userId, userId));
+  await tx
+    .insert(resident)
+    .values({ userId, houseId })
+    .onConflictDoUpdate({ target: resident.userId, set: { houseId } });
+  const mine = await tx.select({ familyId: familyMember.familyId }).from(familyMember).where(eq(familyMember.userId, userId));
+  if (mine.length)
+    await tx
+      .insert(familyHouse)
+      .values(mine.map((m) => ({ ...m, houseId })))
+      .onConflictDoNothing();
+  if (before && before.houseId !== houseId) {
+    // Quem saiu da casa não convida mais ninguém para ela.
+    await tx
+      .delete(houseInvite)
+      .where(and(eq(houseInvite.houseId, before.houseId), eq(houseInvite.fromUserId, userId)));
+    await dropEmptyHouses(tx, [before.houseId]);
+  }
 }
 
 /** Apaga, entre estas casas, as que ficaram sem família e sem morador com conta. */
@@ -737,6 +774,52 @@ export async function answerFamilyInvite(db: Db, userId: string, inviteId: strin
   });
 }
 
+/** Chama alguém para morar na minha casa. */
+export async function inviteToHouse(db: Db, userId: string, toUserId: string) {
+  const mine = await getMyHouse(db, userId);
+  if (!mine) throw new UserError("Cadastre a sua casa primeiro.");
+  await requireUser(db, toUserId);
+  if ((await getMyHouse(db, toUserId))?.id === mine.id) throw new UserError("Essa pessoa já mora com você.");
+  await db.insert(houseInvite).values({ houseId: mine.id, fromUserId: userId, toUserId }).onConflictDoNothing();
+}
+
+/** Quem aceita passa a morar na casa e entra nas famílias dela de que participa quem convidou. */
+export async function answerHouseInvite(db: Db, userId: string, houseId: string, accept: boolean) {
+  await db.transaction(async (tx) => {
+    const [found] = isUuid(houseId)
+      ? await tx
+          .delete(houseInvite)
+          .where(and(eq(houseInvite.houseId, houseId), eq(houseInvite.toUserId, userId)))
+          .returning({ from: houseInvite.fromUserId })
+      : [];
+    if (!accept) return;
+    if (!found) throw new UserError("Este convite foi cancelado.");
+    await moveTo(tx, userId, houseId);
+    const families = await tx
+      .select({ id: familyMember.familyId })
+      .from(familyMember)
+      .innerJoin(familyHouse, and(eq(familyHouse.familyId, familyMember.familyId), eq(familyHouse.houseId, houseId)))
+      .where(eq(familyMember.userId, found.from))
+      .orderBy(asc(familyMember.joinedAt));
+    const mine = await tx.select({ id: familyMember.familyId }).from(familyMember).where(eq(familyMember.userId, userId));
+    for (const f of families) if (!mine.some((m) => m.id === f.id)) await joinFamily(tx, userId, f.id);
+  });
+}
+
+/** Convites para a minha casa que ninguém respondeu ainda. */
+export async function getSentHouseInvites(db: Db, userId: string) {
+  return db
+    .select({ id: user.id, name: user.name })
+    .from(houseInvite)
+    .innerJoin(user, eq(user.id, houseInvite.toUserId))
+    .where(eq(houseInvite.fromUserId, userId))
+    .orderBy(asc(houseInvite.createdAt));
+}
+
+export async function cancelHouseInvite(db: Db, userId: string, toUserId: string) {
+  await db.delete(houseInvite).where(and(eq(houseInvite.fromUserId, userId), eq(houseInvite.toUserId, toUserId)));
+}
+
 export async function askFriend(db: Db, userId: string, toUserId: string) {
   if (toUserId === userId) throw new UserError("Essa conta é a sua.");
   await requireUser(db, toUserId);
@@ -776,7 +859,7 @@ export async function cancelFriendRequest(db: Db, userId: string, toUserId: stri
 
 /** Tudo que espera uma resposta minha. */
 export async function getNotices(db: Db, userId: string) {
-  const [families, friends] = await Promise.all([
+  const [families, friends, houses] = await Promise.all([
     db
       .select({ id: familyInvite.id, familyName: family.name, fromName: user.name, fromEmail: user.email })
       .from(familyInvite)
@@ -790,8 +873,15 @@ export async function getNotices(db: Db, userId: string) {
       .innerJoin(user, eq(user.id, friendRequest.fromUserId))
       .where(eq(friendRequest.toUserId, userId))
       .orderBy(asc(friendRequest.createdAt)),
+    db
+      .select({ id: house.id, houseName: house.name, fromName: user.name, fromEmail: user.email })
+      .from(houseInvite)
+      .innerJoin(house, eq(house.id, houseInvite.houseId))
+      .innerJoin(user, eq(user.id, houseInvite.fromUserId))
+      .where(eq(houseInvite.toUserId, userId))
+      .orderBy(asc(houseInvite.createdAt)),
   ]);
-  return { families, friends };
+  return { families, friends, houses, count: families.length + friends.length + houses.length };
 }
 
 // ---- Casas ----
@@ -820,20 +910,9 @@ export async function addHouse(db: Db, userId: string, familyId: string, input: 
 export async function setMyHouse(db: Db, userId: string, houseId: string, input: { name: string; address: string }) {
   if (houseId) await checkHouse(db, userId, houseId);
   const values = houseId ? null : houseValues(input);
-  const families = await getFamilies(db, userId);
   await db.transaction(async (tx) => {
     const id = values ? (await tx.insert(house).values(values).returning({ id: house.id }))[0]!.id : houseId;
-    const [before] = await tx.select().from(resident).where(eq(resident.userId, userId));
-    await tx
-      .insert(resident)
-      .values({ userId, houseId: id })
-      .onConflictDoUpdate({ target: resident.userId, set: { houseId: id } });
-    if (families.length)
-      await tx
-        .insert(familyHouse)
-        .values(families.map((f) => ({ familyId: f.id, houseId: id })))
-        .onConflictDoNothing();
-    if (before) await dropEmptyHouses(tx, [before.houseId]);
+    await moveTo(tx, userId, id);
   });
 }
 

@@ -350,6 +350,36 @@ test("quem divide a casa sai da família e a casa fica nas duas pontas", async (
   expect((await db.select().from(schema.house)).map((h) => h.id)).toEqual([id]);
 });
 
+test("casal na mesma casa: o convite junta os dois, e cada um pode ter outras famílias", async () => {
+  await live("ana", "Casa da Ana");
+  await live("bia", "Casa da Bia");
+  await live("caio", "Casa do Caio");
+  await lib.addPerson(db, "bia", { name: "Tio", inFamily: true });
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  await lib.inviteToHouse(db, "ana", "bia");
+  const home = (await lib.getMyHouse(db, "ana"))!.id;
+  expect((await lib.getNotices(db, "bia")).houses).toMatchObject([{ id: home, fromName: "ana" }]);
+  await expect(lib.answerHouseInvite(db, "caio", home, true)).rejects.toThrow("cancelado");
+  await lib.answerHouseInvite(db, "bia", home, true);
+  expect((await lib.getMyHouse(db, "bia"))!.id).toBe(home);
+  expect((await familyOf("bia")).id).toBe(silva);
+  expect((await familyOf("ana")).houses.map((h) => h.name)).toEqual(["Casa da Ana"]);
+  expect((await lib.getPeople(db, "ana")).map((p) => p.name)).toEqual(["Tio"]);
+  await expect(lib.inviteToHouse(db, "ana", "bia")).rejects.toThrow("já mora");
+
+  // A Bia entra na família do Caio. A Ana só recebe o convite, e até aceitar não vê nada de lá.
+  const souza = await lib.createFamily(db, "caio", "Souza");
+  await lib.acceptInvite(db, "bia", await lib.createInvite(db, "caio", "familia", souza));
+  await addOne("caio", "Do Caio");
+  expect(await lib.getShelf(db, "bia")).toHaveLength(1);
+  expect(await lib.getShelf(db, "ana")).toEqual([]);
+  expect((await lib.getFamilies(db, "caio"))[0]!.members.map((m) => m.id)).toEqual(["bia", "caio"]);
+  const [notice] = (await lib.getNotices(db, "ana")).families;
+  expect(notice).toMatchObject({ familyName: "Souza", fromName: "bia" });
+  await lib.answerFamilyInvite(db, "ana", notice!.id, true);
+  expect(await lib.getShelf(db, "ana")).toHaveLength(1);
+});
+
 test("busca de contas: por nome sem acento ou e-mail inteiro, com o e-mail escondido", async () => {
   await db.insert(schema.user).values({ id: "ze", name: "José Antônio", email: "ze.antonio@example.com" });
   await befriend("ana", "caio");

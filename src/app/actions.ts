@@ -204,6 +204,24 @@ export async function inviteToFamily(familyId: string, toUserId: string): Promis
   return run((userId) => lib.inviteToFamily(getDb(), userId, String(familyId), String(toUserId)));
 }
 
+export async function inviteToHouse(toUserId: string): Promise<Result> {
+  return run((userId) => lib.inviteToHouse(getDb(), userId, String(toUserId)));
+}
+
+export async function acceptHouseInvite(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => lib.answerHouseInvite(getDb(), userId, field(form, "houseId"), true));
+  if (result.error) return result;
+  redirect("/familia");
+}
+
+export async function declineHouseInvite(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.answerHouseInvite(getDb(), userId, field(form, "houseId"), false));
+}
+
+export async function cancelHouseInvite(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.cancelHouseInvite(getDb(), userId, field(form, "toId")));
+}
+
 export async function askFriend(toUserId: string): Promise<Result> {
   return run((userId) => lib.askFriend(getDb(), userId, String(toUserId)));
 }

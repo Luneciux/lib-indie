@@ -10,8 +10,8 @@ export default async function Avisos() {
   return (
     <Screen block title="Avisos">
       <Notices notices={notices} />
-      {notices.families.length + notices.friends.length === 0 && (
-        <p className="empty">Nada por aqui. Convites de família e pedidos de amizade aparecem nesta tela.</p>
+      {notices.count === 0 && (
+        <p className="empty">Nada por aqui. Convites de casa e de família e pedidos de amizade aparecem nesta tela.</p>
       )}
     </Screen>
   );

@@ -149,6 +149,24 @@ export const familyMember = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.familyId] }), index("family_member_family_idx").on(t.familyId)],
 );
 
+/** Convite para morar na mesma casa. Quem aceita entra também nas famílias dela. */
+export const houseInvite = pgTable(
+  "house_invite",
+  {
+    houseId: uuid("house_id")
+      .notNull()
+      .references(() => house.id, { onDelete: "cascade" }),
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.houseId, t.toUserId] }), index("house_invite_to_idx").on(t.toUserId)],
+);
+
 /** Pedido de amizade que a outra pessoa ainda não respondeu. */
 export const friendRequest = pgTable(
   "friend_request",
