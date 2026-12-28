@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Backdrop } from "@/components/backdrop";
 import { ReviewForm } from "@/components/review-form";
@@ -26,6 +27,11 @@ export default async function Avaliar({ params }: { params: Promise<{ id: string
         ai={ai}
         paused={paused?.toISOString() ?? null}
       />
+      {!mine && (
+        <Link href={`/livro/${id}`} className="button quiet">
+          Avaliar depois
+        </Link>
+      )}
     </Screen>
   );
 }

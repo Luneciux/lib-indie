@@ -13,6 +13,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
 import { NextReads } from "@/components/next-reads";
+import { ReviewReel } from "@/components/review-reel";
 import { ReadingNow } from "@/components/reading-now";
 import { ReadingRow } from "@/components/reading-row";
 import { Screen } from "@/components/screen";
@@ -24,7 +25,7 @@ import { getLoanNotices } from "@/lib/lending";
 import { booksMissingInfo, getMyHouse, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine, recommendations } from "@/lib/friends";
-import { getMyReads, getReadingNow } from "@/lib/reading";
+import { getMyReads, getReadingNow, getReadShelf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
@@ -43,7 +44,7 @@ export default async function Home() {
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -52,6 +53,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     friendsOfMine(getDb(), user.id),
     getMyReads(getDb(), user.id),
     getWishList(getDb(), user.id),
+    getReadShelf(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -96,6 +98,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       </Link>
       <InfoHunter missing={missing.length} />
       <ReadingNow me={user.id} readers={readers} books={items} />
+      <ReviewReel books={toReview(readShelf)} />
       <NextReads books={nextReads(items, reads)} />
       <ReadingRow books={items.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
       <BookRow title="Fora de casa" href="/buscar?status=fora" books={away} />

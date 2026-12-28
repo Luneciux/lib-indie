@@ -224,6 +224,10 @@ export async function deleteList(_: Result, form: FormData): Promise<Result> {
   redirect("/listas");
 }
 
+export async function addToList(listId: string, bookIds: string[]): Promise<Result> {
+  return setInList(listId, bookIds, true);
+}
+
 export async function setInList(listId: string, bookIds: string[], present: boolean): Promise<Result> {
   return run((userId) => lists.setInList(getDb(), userId, String(listId), bookIds.map(String), Boolean(present)));
 }
@@ -480,6 +484,11 @@ export async function mergeFamilies(target: MergeTarget, input: MergeInput): Pro
 
 export async function startReading(_: Result, form: FormData): Promise<Result> {
   return run((userId) => reads.startReading(getDb(), userId, field(form, "bookId")));
+}
+
+/** Começa a ler vários de uma vez. */
+export async function startMany(bookIds: string[]): Promise<Result> {
+  return run((userId) => reads.startMany(getDb(), userId, bookIds.map(String)));
 }
 
 export async function stopReading(_: Result, form: FormData): Promise<Result> {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { setRead } from "@/app/actions";
 import { titleKey } from "@/lib/title";
@@ -7,8 +8,17 @@ import { Cover } from "./cover";
 
 type Item = { id: string; title: string; author: string; coverUrl: string | null; read: boolean; reviewed: boolean; reading: boolean };
 
+const VIEWS = [
+  { value: "todos", label: "Todos", shows: () => true },
+  { value: "falta", label: "Não li", shows: (b: Item) => !b.read },
+  { value: "avaliar", label: "Falta avaliar", shows: (b: Item) => b.read && !b.reviewed && !b.reading },
+  { value: "avaliados", label: "Avaliados", shows: (b: Item) => b.reviewed },
+] as const;
+export type ReadView = (typeof VIEWS)[number]["value"];
+
 /** Marca vários livros como lidos, ou desmarca, e salva tudo junto. */
-export function ReadMarker({ books }: { books: Item[] }) {
+export function ReadMarker({ books, start: first }: { books: Item[]; start: ReadView }) {
+  const [view, setView] = useState<ReadView>(first);
   const [query, setQuery] = useState("");
   /** Só os que a pessoa mudou nesta tela. */
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
@@ -18,7 +28,8 @@ export function ReadMarker({ books }: { books: Item[] }) {
 
   const isOn = (b: Item) => b.read !== changed.has(b.id);
   const wanted = titleKey(query);
-  const shown = books.filter((b) => titleKey(b.title + b.author).includes(wanted));
+  const { shows } = VIEWS.find((v) => v.value === view)!;
+  const shown = books.filter((b) => shows(b) && titleKey(b.title + b.author).includes(wanted));
   const free = shown.filter((b) => !b.reviewed);
   const allOn = free.every(isOn);
   const added = books.filter((b) => changed.has(b.id) && !b.read);
@@ -49,11 +60,18 @@ export function ReadMarker({ books }: { books: Item[] }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {shown.length === 0 && <p className="empty">Nenhum livro com esse nome.</p>}
+      <div className="chips wrap" role="group" aria-label="Quais livros mostrar">
+        {VIEWS.map((v) => (
+          <button key={v.value} type="button" aria-pressed={v.value === view} onClick={() => setView(v.value)}>
+            {v.label} <small>{books.filter(v.shows).length}</small>
+          </button>
+        ))}
+      </div>
+      {shown.length === 0 && <p className="empty">{wanted ? "Nenhum livro com esse nome." : "Nenhum livro por aqui."}</p>}
       {free.length > 1 && (
         <button type="button" className="button quiet toggle-all" disabled={pending} onClick={() => flip(free.filter((b) => isOn(b) === allOn))}>
           {allOn ? "Desmarcar todos" : "Marcar todos"}
-          {wanted && " desta busca"}
+          {(wanted || view !== "todos") && " desta lista"}
         </button>
       )}
       <ul className="rows">
@@ -64,7 +82,13 @@ export function ReadMarker({ books }: { books: Item[] }) {
               <span>
                 <b>{b.title}</b>
                 <small>{b.author}</small>
-                {b.reviewed ? <small>Você avaliou</small> : b.reading && <small>Lendo agora</small>}
+                {b.reading ? (
+                  <small>Lendo agora</small>
+                ) : b.reviewed ? (
+                  <small>Você avaliou</small>
+                ) : (
+                  b.read && <Link href={`/livro/${b.id}/avaliar`}>Falta avaliar</Link>
+                )}
               </span>
               <input type="checkbox" checked={isOn(b)} disabled={b.reviewed || pending} onChange={() => flip([b])} />
             </label>

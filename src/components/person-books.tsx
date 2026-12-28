@@ -14,7 +14,7 @@ function Book({ book, mine }: { book: PersonBook; mine: boolean }) {
     <>
       <Cover title={book.title} author={book.author} url={book.coverUrl} />
       {book.score !== null && <span className="score">{formatScore(book.score)}</span>}
-      {book.reading ? <span className="tag">lendo agora</span> : !mine && book.owned && <span className="copies">vocês têm</span>}
+      {book.reading ? <span className="copies">lendo agora</span> : !mine && book.owned && <span className="copies">vocês têm</span>}
       <span className="caption">{book.title}</span>
     </>
   );

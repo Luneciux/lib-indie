@@ -5,7 +5,7 @@ import { Cover } from "@/components/cover";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { getLists } from "@/lib/lists";
-import { getReadShelf } from "@/lib/reading";
+import { getReadShelf, readingOf } from "@/lib/reading";
 import { requireUser } from "@/lib/session";
 import { getWishList } from "@/lib/wishes";
 
@@ -16,14 +16,15 @@ export default async function Listas() {
     getWishList(getDb(), user.id),
     getReadShelf(getDb(), user.id),
   ]);
-  // As duas primeiras já vêm prontas: o que foi salvo no marcador e o que já foi lido.
+  // As três primeiras já vêm prontas.
   const lists = [
     { id: "quero-ler", name: "Quero ler", books: wishes.map((w) => ({ ...w, id: w.key })) },
+    { id: "estou-lendo", name: "Estou lendo", books: readingOf(shelf) },
     { id: "ja-li", name: "Já li", books: shelf.filter((b) => b.read) },
     ...own,
   ];
   return (
-    <Screen block back="/" title="Listas" tagline="O que você salva no marcador vai para Quero ler. As listas que você cria, só você vê.">
+    <Screen block back="/" title="Listas" tagline="Quero ler, Estou lendo e Já li se enchem com o uso do app. As listas que você cria, só você vê.">
       <ul className="lists">
         {lists.map((l) => (
           <li key={l.id}>

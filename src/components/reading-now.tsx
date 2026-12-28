@@ -14,7 +14,12 @@ export function ReadingNow({ me, readers, books }: Props) {
   if (!rows.length) return null;
   return (
     <section className="reel">
-      <h2>Lendo agora</h2>
+      <Link href="/listas/estou-lendo">
+        <h2>Lendo agora</h2>
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </Link>
       <ul className="now">
         {rows.map(({ book, ...r }) => (
           <li key={`${r.userId}:${r.bookId}`}>

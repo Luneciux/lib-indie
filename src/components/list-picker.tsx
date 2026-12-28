@@ -1,14 +1,20 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setInList } from "@/app/actions";
 import { titleKey } from "@/lib/title";
 import { Cover } from "./cover";
 
 type Item = { id: string; title: string; author: string; coverUrl: string | null };
 
+type Props = {
+  books: Item[];
+  startOpen: boolean;
+  /** Põe os escolhidos na lista. */
+  add: (bookIds: string[]) => Promise<{ error?: string }>;
+};
+
 /** Escolhe vários livros da estante para pôr na lista de uma vez. */
-export function ListPicker({ listId, books, startOpen }: { listId: string; books: Item[]; startOpen: boolean }) {
+export function ListPicker({ books, startOpen, add }: Props) {
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
@@ -32,7 +38,7 @@ export function ListPicker({ listId, books, startOpen }: { listId: string; books
   };
   const save = () =>
     start(async () => {
-      const result = await setInList(listId, [...chosen], true);
+      const result = await add([...chosen]);
       if (result.error) return setError(result.error);
       setChosen(new Set());
       setQuery("");

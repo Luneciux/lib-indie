@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteList, renameList } from "@/app/actions";
+import { addToList, deleteList, renameList } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Cover } from "@/components/cover";
 import { ListPicker } from "@/components/list-picker";
@@ -70,7 +70,7 @@ export default async function Lista({ params }: { params: Promise<{ id: string }
         <p className="empty">Adicione livros à estante para montar a lista.</p>
       ) : (
         <ListPicker
-          listId={list.id}
+          add={addToList.bind(null, list.id)}
           startOpen={list.books.length === 0}
           books={shelf
             .filter((b) => !inside.has(b.id))

@@ -252,3 +252,19 @@ test("marca e desmarca vários como lidos, uma vez por obra", async () => {
   // Quem avaliou continua como lido.
   expect(await state()).toEqual({ Duna: [false, false], Iracema: [true, false], "Vidas Secas": [true, false] });
 });
+
+test("lido sem avaliação fica aguardando, e avaliar tira da fila", async () => {
+  const [duna, iracema] = [await add("ana", "Duna"), await add("ana", "Iracema")];
+  const other = await add("duda", "Helena");
+  const lists = async () => {
+    const shelf = await reads.getReadShelf(db, "ana");
+    return [reads.readingOf(shelf), reads.toReview(shelf)].map((l) => l.map((b) => b.title));
+  };
+  await reads.startMany(db, "ana", [duna, iracema, other]);
+  await reads.startMany(db, "ana", [duna]);
+  expect((await lists())[0]!.sort()).toEqual(["Duna", "Iracema"]);
+  await reads.finishReading(db, "ana", duna);
+  expect(await lists()).toEqual([["Iracema"], ["Duna"]]);
+  await reads.saveReview(db, "ana", duna, { answers: { geral: 4 }, comment: "" });
+  expect(await lists()).toEqual([["Iracema"], []]);
+});

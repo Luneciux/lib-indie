@@ -24,6 +24,13 @@ export async function startReading(db: Db, userId: string, bookId: string) {
   await db.insert(reading).values({ userId, bookId }).onConflictDoNothing();
 }
 
+/** Põe vários livros da estante em Estou lendo. */
+export async function startMany(db: Db, userId: string, bookIds: string[]) {
+  const picked = new Set(bookIds);
+  const visible = (await getShelf(db, userId)).filter((b) => picked.has(b.id));
+  if (visible.length) await db.insert(reading).values(visible.map((b) => ({ userId, bookId: b.id }))).onConflictDoNothing();
+}
+
 const openReading = (userId: string, bookId: string) =>
   and(eq(reading.userId, userId), eq(reading.bookId, bookId), isNull(reading.finishedAt));
 
@@ -63,14 +70,14 @@ export async function getMyReads(db: Db, userId: string) {
 export async function getReadShelf(db: Db, userId: string) {
   const [shelf, readings, reviews] = await Promise.all([
     getShelf(db, userId),
-    db.select({ bookId: reading.bookId, finishedAt: reading.finishedAt }).from(reading).where(eq(reading.userId, userId)),
+    db.select({ bookId: reading.bookId, startedAt: reading.startedAt, finishedAt: reading.finishedAt }).from(reading).where(eq(reading.userId, userId)),
     db.select({ bookId: review.bookId }).from(review).where(eq(review.userId, userId)),
   ]);
   const finished = new Set(readings.filter((r) => r.finishedAt).map((r) => r.bookId));
-  const open = new Set(readings.filter((r) => !r.finishedAt).map((r) => r.bookId));
+  const open = new Map(readings.filter((r) => !r.finishedAt).map((r) => [r.bookId, r.startedAt]));
   const reviewed = new Set(reviews.map((r) => r.bookId));
   return groupWorks(shelf).map((copies) => {
-    const has = (ids: Set<string>) => copies.some((c) => ids.has(c.id));
+    const has = (ids: { has(id: string): boolean }) => copies.some((c) => ids.has(c.id));
     const { id, title, author } = copies[0]!;
     return {
       id,
@@ -80,9 +87,22 @@ export async function getReadShelf(db: Db, userId: string) {
       read: has(finished) || has(reviewed),
       reviewed: has(reviewed),
       reading: has(open),
+      /** O exemplar que estou lendo, que pode não ser o primeiro. */
+      readingId: copies.find((c) => open.has(c.id))?.id ?? null,
+      since: copies.map((c) => open.get(c.id)).find((d) => d !== undefined) ?? null,
+      finishedAt: Math.max(0, ...readings.filter((r) => r.finishedAt && copies.some((c) => c.id === r.bookId)).map((r) => r.finishedAt!.getTime())),
     };
   });
 }
+
+type ReadBook = Awaited<ReturnType<typeof getReadShelf>>[number];
+
+/** O que estou lendo, do último que comecei para trás. */
+export const readingOf = (books: ReadBook[]) => books.filter((b) => b.reading).sort((a, b) => b.since!.getTime() - a.since!.getTime());
+
+/** O que já li e ainda não avaliei, do último que terminei para trás. */
+export const toReview = (books: ReadBook[]) =>
+  books.filter((b) => b.read && !b.reviewed && !b.reading).sort((a, b) => b.finishedAt - a.finishedAt);
 
 /** Marca e desmarca vários livros como lidos. Vale para a obra, em qualquer exemplar. */
 export async function setRead(db: Db, userId: string, read: string[], unread: string[]) {
