@@ -5,8 +5,9 @@ export type OwnedBook = { id: string; title: string; author: string; owner: stri
 
 type Work = { title: string; author: string };
 
-/** Sem o artigo do começo e sem o subtítulo. */
-const whole = (title: string) => titleKey(title.replace(/^(o|a|os|as|um|uma|the)\s+/i, ""));
+/** O título inteiro, sem o artigo do começo. */
+export const whole = (title: string) => titleKey(title.replace(/^(o|a|os|as|um|uma|the)\s+/i, ""));
+/** Também sem o subtítulo. */
 const main = (title: string) => whole(title.split(/\s*[:(]|\s+[-–—]\s+/)[0]!);
 
 /** O mesmo livro que já está em casa. */

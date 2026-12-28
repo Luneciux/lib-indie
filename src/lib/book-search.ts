@@ -225,7 +225,8 @@ type Found = { url: string; pt: boolean };
 const ptFirst = (covers: Found[]) => [...covers].sort((a, b) => Number(b.pt) - Number(a.pt));
 
 /** O Google costuma conhecer a edição pelo ISBN sem ter a imagem, e ter a capa em outro registro do mesmo título. */
-async function googleCovers(book: Wanted): Promise<Found[]> {
+async function googleMatches(book: Wanted): Promise<{ covers: Found[]; isbns: string[] }> {
+  const isbns = new Set<string>();
   const title = book.title.replace(/\s*(\([^)]*\)|[-–:]\s*edição\b.*)\s*$/iu, "") || book.title;
   // O catálogo às vezes põe o tradutor ou a editora na frente do autor.
   for (const name of book.author.split(",").slice(0, 2)) {
@@ -233,11 +234,25 @@ async function googleCovers(book: Wanted): Promise<Found[]> {
     const covers = (await googleVolumes(queryFor(wanted), 10)).flatMap((volume) =>
       fromGoogle([volume])
         .filter((f) => sameBook(wanted, f))
-        .flatMap((f) => (f.coverUrl ? [{ url: f.coverUrl, pt: volume.volumeInfo?.language?.startsWith("pt") ?? false }] : [])),
+        .flatMap((f) => {
+          const pt = volume.volumeInfo?.language?.startsWith("pt") ?? false;
+          if (f.coverUrl) return [{ url: f.coverUrl, pt }];
+          if (f.isbn && pt) isbns.add(f.isbn);
+          return [];
+        }),
     );
-    if (covers.length) return ptFirst(covers);
+    if (covers.length) return { covers: ptFirst(covers), isbns: [...isbns] };
   }
-  return [];
+  return { covers: [], isbns: [...isbns] };
+}
+
+const googleCovers = async (book: Wanted) => (await googleMatches(book)).covers;
+
+/** Edições brasileiras que o Google conhece sem ter a imagem: outro catálogo pode ter. */
+async function coversElsewhere(isbns: string[]): Promise<string[]> {
+  const found = await Promise.allSettled(isbns.slice(0, 3).flatMap((isbn) => [openLibrary(isbn, 1), brasilApi(isbn)]));
+  const covers = found.flatMap((f) => (f.status === "fulfilled" ? f.value : [])).map((b) => b.coverUrl);
+  return [...new Set(covers.filter((c) => c !== null))];
 }
 
 /** Pontuação e artigo do começo atrapalham a busca do Open Library. */
@@ -271,8 +286,9 @@ export async function lookUp(book: Wanted & { isbn?: string | null }): Promise<{
   const main = first.find((e) => e.cover_i && e.language?.includes("por"))?.cover_i;
   if (main) return { coverUrl: openLibraryCover(main), ...info };
 
-  const google = await googleCovers(book).catch(() => null);
-  if (!docs && !google) throw new Error("Nenhum catálogo de livros respondeu.");
+  const matches = await googleMatches(book).catch(() => null);
+  if (!docs && !matches) throw new Error("Nenhum catálogo de livros respondeu.");
+  const google = matches?.covers;
   if (google?.[0]?.pt) return { coverUrl: google[0].url, ...info };
 
   const editions = await editionCovers(works);
@@ -281,6 +297,9 @@ export async function lookUp(book: Wanted & { isbn?: string | null }): Promise<{
   // O Open Library às vezes conhece a edição brasileira sem ter a imagem dela.
   const isbn = first.flatMap((e) => e.isbn ?? []).find((n) => /^(97[89])?(85|65)/.test(n));
   if (isbn && (await coverOfIsbn(isbn).catch(() => null))) return { coverUrl: brasilCover(isbn13(isbn)), ...info };
+
+  const [elsewhere] = await coversElsewhere(matches?.isbns ?? []);
+  if (elsewhere) return { coverUrl: elsewhere, ...info };
 
   const foreign = first.find((e) => e.cover_i)?.cover_i ?? works.find((w) => w.cover_i)?.cover_i;
   return { coverUrl: google?.[0]?.url ?? (foreign ? openLibraryCover(foreign) : (editions[0]?.url ?? null)), ...info };
@@ -308,7 +327,7 @@ async function editionCovers(works: OpenLibraryDoc[]): Promise<Found[]> {
 export async function coverOptions(book: Wanted, limit = 18): Promise<string[]> {
   const [docs, google] = await Promise.all([
     openLibraryDocs(queryFor(book), 5).catch(() => null),
-    googleCovers(book).catch(() => null),
+    googleMatches(book).catch(() => null),
   ]);
   if (!docs && !google) throw new Error("Nenhum catálogo de livros respondeu.");
   const top = worksOf(book, docs ?? []).slice(0, 2);
@@ -316,8 +335,9 @@ export async function coverOptions(book: Wanted, limit = 18): Promise<string[]> 
     ...(d.editions?.docs ?? []).slice(0, 1).map((e) => ({ id: e.cover_i, pt: e.language?.includes("por") ?? false })),
     { id: d.cover_i, pt: false },
   ]);
+  const elsewhere = (await coversElsewhere(google?.isbns ?? [])).map((url) => ({ url, pt: true }));
   const library = [...main.flatMap(({ id, pt }) => (id ? [{ url: openLibraryCover(id), pt }] : [])), ...(await editionCovers(top))];
   // A mesma capa pode vir da obra e de uma edição em português: vale a que diz a língua.
-  const urls = ptFirst([...(google ?? []), ...library]).map((c) => c.url);
+  const urls = ptFirst([...(google?.covers ?? []), ...elsewhere, ...library]).map((c) => c.url);
   return [...new Set(urls)].slice(0, limit);
 }

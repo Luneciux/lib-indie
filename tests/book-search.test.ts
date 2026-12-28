@@ -128,3 +128,16 @@ test("capa em outra língua só entra quando não há em português", async () =
   answer([]);
   expect((await lookUp(wanted)).coverUrl).toBe(cover(1));
 });
+
+test("ISBN que o Google conhece sem imagem é procurado nos outros catálogos", async () => {
+  const volumeInfo = { title: "Anatomia de um luto", language: "pt-BR", authors: ["C. S. Lewis"], industryIdentifiers: [{ type: "ISBN_13", identifier: "9786500000009" }] };
+  stub({
+    "openlibrary.org": () => Response.json({ docs: [] }),
+    "brasilapi.com.br": () => Response.json({ title: "ANATOMIA DE UM LUTO", authors: ["LEWIS, C. S."], cover_url: "https://img.example.com/a.jpg" }),
+    "www.googleapis.com": () => Response.json({ items: [{ volumeInfo }] }),
+  });
+  const wanted = { title: "A Anatomia de um Luto", author: "C. S. Lewis" };
+  const token = "https://brasilapi.com.br/api/isbn/v1/9786500000009";
+  expect((await lookUp(wanted)).coverUrl).toBe(token);
+  expect(await coverOptions(wanted)).toEqual([token]);
+});

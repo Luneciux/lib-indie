@@ -1,3 +1,9 @@
+async function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) throw new Error("A foto não abriu.");
+  return blob;
+}
+
 /** Diminui a foto no aparelho. O tamanho padrão dá para ler as lombadas sem passar do limite de envio. */
 export async function shrinkPhoto(file: Blob, side = 2200): Promise<Blob> {
   const image = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -11,7 +17,29 @@ export async function shrinkPhoto(file: Blob, side = 2200): Promise<Blob> {
   paint.fillRect(0, 0, canvas.width, canvas.height);
   paint.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-  if (!blob) throw new Error("A foto não abriu.");
-  return blob;
+  return toJpeg(canvas);
+}
+
+/** Junta as capas em uma folha numerada: a IA lê todas gastando um pedido só. */
+export async function coverSheet(photos: Blob[]): Promise<Blob> {
+  const [width, height] = [560, 800];
+  const columns = Math.min(3, photos.length);
+  const canvas = document.createElement("canvas");
+  canvas.width = columns * width;
+  canvas.height = Math.ceil(photos.length / columns) * height;
+  const paint = canvas.getContext("2d")!;
+  paint.fillStyle = "#fff";
+  paint.fillRect(0, 0, canvas.width, canvas.height);
+  paint.fillStyle = "#000";
+  paint.font = "bold 48px sans-serif";
+  for (const [i, photo] of photos.entries()) {
+    const image = await createImageBitmap(photo);
+    const [x, y] = [(i % columns) * width, Math.floor(i / columns) * height];
+    // O número fica em uma faixa própria, para não tapar o título.
+    const scale = Math.min((width - 20) / image.width, (height - 80) / image.height);
+    paint.drawImage(image, x + 10, y + 70, image.width * scale, image.height * scale);
+    image.close();
+    paint.fillText(String(i + 1), x + 14, y + 52);
+  }
+  return toJpeg(canvas);
 }

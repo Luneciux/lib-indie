@@ -10,8 +10,10 @@ type Item = { id: string; title: string; author: string };
 export function CoverRun({ books }: { books: Item[] }) {
   // A lista muda quando uma capa é guardada: a ordem que vale é a do começo.
   const [queue] = useState(books);
-  const [index, setIndex] = useState(0);
+  const [from, setFrom] = useState(0);
   const [done, setDone] = useState(0);
+  // Um livro pode ganhar capa por outro caminho, como o das várias fotos.
+  const index = queue.findIndex((q, i) => i >= from && books.some((b) => b.id === q.id));
   const book = queue[index];
 
   if (!book)
@@ -38,10 +40,10 @@ export function CoverRun({ books }: { books: Item[] }) {
         current={null}
         onDone={() => {
           setDone(done + 1);
-          setIndex(index + 1);
+          setFrom(index + 1);
         }}
       />
-      <button className="button quiet" onClick={() => setIndex(index + 1)}>
+      <button className="button quiet" onClick={() => setFrom(index + 1)}>
         Pular este livro
       </button>
     </section>
