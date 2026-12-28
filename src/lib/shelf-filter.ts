@@ -30,6 +30,15 @@ export type ShelfWork = ShelfItem & { copies: number };
 export const groupCopies = (items: ShelfItem[]): ShelfWork[] =>
   groupWorks(items).map((copies) => ({ ...(copies.find((c) => !c.withWhom) ?? copies[0]!), copies: copies.length }));
 
+/** As obras de cada casa, na ordem das casas. Obra que existe em duas casas aparece nas duas. Casa sem livro não entra. */
+export function groupHouses(items: ShelfItem[], houses: { id: string; name: string }[]) {
+  const known = new Set(houses.map((h) => h.id));
+  return [
+    ...houses.map((h) => ({ ...h, books: items.filter((i) => i.houseId === h.id) })),
+    { id: "", name: "Outros livros", books: items.filter((i) => !i.houseId || !known.has(i.houseId)) },
+  ].flatMap(({ books, ...h }) => (books.length ? [{ ...h, works: groupCopies(books) }] : []));
+}
+
 export const SORTS = { titulo: "Título", autor: "Autor", recentes: "Adicionados por último", nota: "Nota da família" } as const;
 export const STATUSES = { todos: "Todos", casa: "Em casa", fora: "Emprestados", atrasados: "Atrasados" } as const;
 
@@ -62,6 +71,21 @@ export function readFilters(params: URLSearchParams): Filters {
     list: params.get("list") ?? "",
   };
 }
+
+/** Quantos livros cada casa mostra no começo, e quantos entram a cada "Ver mais". */
+export const FIRST = 12;
+export const MORE = 24;
+export type Opened = Record<string, number>;
+
+/** As casas em que a pessoa já pediu mais livros, no endereço: id.quantos, separados por vírgula. */
+export const readOpened = (params: URLSearchParams): Opened =>
+  Object.fromEntries(
+    (params.get("mais") ?? "").split(",").flatMap((part) => {
+      const [id, many] = part.split(".");
+      return Number(many) > FIRST ? [[id ?? "", Math.floor(Number(many))]] : [];
+    }),
+  );
+export const writeOpened = (opened: Opened) => Object.entries(opened).map(([id, many]) => `${id}.${many}`).join(",");
 
 /** Só o que foge do padrão vai para o endereço da página. */
 export function writeFilters(filters: Filters): string {

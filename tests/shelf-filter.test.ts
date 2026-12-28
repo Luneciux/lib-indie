@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { applyFilters, NO_FILTERS, readFilters, writeFilters, type ShelfItem } from "@/lib/shelf-filter";
+import { applyFilters, groupHouses, NO_FILTERS, readFilters, readOpened, writeFilters, writeOpened, type ShelfItem } from "@/lib/shelf-filter";
 
 const item = (title: string, extra: Partial<ShelfItem> = {}): ShelfItem => ({
   id: title,
@@ -51,4 +51,21 @@ test("endereço guarda só o que mudou e ignora valor inválido", () => {
   expect(readFilters(new URLSearchParams(writeFilters(filters)))).toEqual(filters);
   expect(writeFilters(NO_FILTERS)).toBe("");
   expect(readFilters(new URLSearchParams("status=toString&sort=x"))).toEqual(NO_FILTERS);
+});
+
+test("separa por casa na ordem das casas, com a obra repetida em cada uma", () => {
+  const all = [item("Iracema", { houseId: "h2" }), item("Iracema", { id: "x", houseId: "h1" }), item("Iracema", { id: "y", houseId: "h1" }), item("Solto"), item("De fora", { houseId: "h9" })];
+  const houses = [{ id: "h1", name: "Minha" }, { id: "h3", name: "Vazia" }, { id: "h2", name: "Outra" }];
+  expect(groupHouses(all, houses).map((h) => [h.name, h.works.map((w) => `${w.title} ${w.copies}`)])).toEqual([
+    ["Minha", ["Iracema 2"]],
+    ["Outra", ["Iracema 1"]],
+    ["Outros livros", ["Solto 1", "De fora 1"]],
+  ]);
+});
+
+test("lembra no endereço quantos livros abrir em cada casa", () => {
+  const opened = { h1: 36, h2: 60 };
+  expect(readOpened(new URLSearchParams(`mais=${writeOpened(opened)}`))).toEqual(opened);
+  expect(readOpened(new URLSearchParams("mais=h1.x,h2,h3.-4"))).toEqual({});
+  expect(readOpened(new URLSearchParams())).toEqual({});
 });

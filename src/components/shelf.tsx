@@ -4,36 +4,64 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   applyFilters,
+  FIRST,
   groupCopies,
+  groupHouses,
+  MORE,
   NO_FILTERS,
   readFilters,
+  readOpened,
   SORTS,
   STATUSES,
   tally,
   writeFilters,
+  writeOpened,
   type Filters,
+  type Opened,
   type ShelfItem,
+  type ShelfWork,
 } from "@/lib/shelf-filter";
 import { BookTile } from "./book-tile";
 
 type Named = { id: string; name: string };
 type Props = { items: ShelfItem[]; owners: Named[]; houses: Named[]; lists: Named[] };
 
+const Tiles = ({ works }: { works: ShelfWork[] }) => (
+  <ul className="shelf">
+    {works.map((b) => (
+      <li key={b.id}>
+        <BookTile book={b} />
+      </li>
+    ))}
+  </ul>
+);
+
 export function Shelf({ items, owners, houses, lists }: Props) {
   const params = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() => readFilters(new URLSearchParams(params)));
+  const [opened, setOpened] = useState<Opened>(() => readOpened(new URLSearchParams(params)));
   const { shown, counts } = applyFilters(items, filters);
   const works = groupCopies(shown);
+  // Com livros de uma casa só, o nome dela não ajuda em nada.
+  const split = groupHouses(items, houses).length > 1;
   const extras =
     [filters.author, filters.owner, filters.house, filters.list].filter(Boolean).length + Number(filters.status !== "todos");
   const [open, setOpen] = useState(extras > 0);
 
+  const remember = (filters: Filters, opened: Opened) => {
+    const query = [writeFilters(filters), Object.keys(opened).length > 0 && `mais=${writeOpened(opened)}`].filter(Boolean).join("&");
+    window.history.replaceState(null, "", query ? `/buscar?${query}` : "/buscar");
+  };
   // Os filtros ficam no endereço, para voltar de um livro e achar tudo como estava.
   const change = (patch: Partial<Filters>) => {
     const next = { ...filters, ...patch };
     setFilters(next);
-    const query = writeFilters(next);
-    window.history.replaceState(null, "", query ? `/buscar?${query}` : "/buscar");
+    remember(next, opened);
+  };
+  const more = (house: string) => {
+    const next = { ...opened, [house]: (opened[house] ?? FIRST) + MORE };
+    setOpened(next);
+    remember(filters, next);
   };
 
   const genres = tally(items.map((i) => i.genre));
@@ -139,14 +167,28 @@ export function Shelf({ items, owners, houses, lists }: Props) {
             Limpar filtros
           </button>
         </div>
+      ) : !split ? (
+        <Tiles works={works} />
       ) : (
-        <ul className="shelf">
-          {works.map((b) => (
-            <li key={b.id}>
-              <BookTile book={b} />
-            </li>
-          ))}
-        </ul>
+        groupHouses(shown, houses).map((h) => (
+          <details key={h.id} className="house-shelf" open>
+            <summary>
+              <h2>{h.name}</h2>
+              <small>
+                {h.works.length} {h.works.length === 1 ? "livro" : "livros"}
+              </small>
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </summary>
+            <Tiles works={h.works.slice(0, opened[h.id] ?? FIRST)} />
+            {h.works.length > (opened[h.id] ?? FIRST) && (
+              <button type="button" className="button quiet small more" aria-label={`Ver mais livros de ${h.name}`} onClick={() => more(h.id)}>
+                Ver mais {Math.min(MORE, h.works.length - (opened[h.id] ?? FIRST))}
+              </button>
+            )}
+          </details>
+        ))
       )}
     </>
   );
