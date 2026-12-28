@@ -152,6 +152,9 @@ export const coverOfIsbn = async (isbn: string) => imageOf(await brasilRecord(is
 /** Capas da edição exata, pelo número da contracapa. */
 export async function coversByIsbn(isbn: string): Promise<string[]> {
   const found = await Promise.allSettled([openLibrary(isbn, 3), brasilApi(isbn), googleBooks(isbn, 3)]);
+  // Google fora do ar ou com a chave recusada não pode passar por "livro sem capa" sem ninguém saber.
+  const google = found[2]!;
+  if (google.status === "rejected") console.warn("Google Livros:", google.reason instanceof Error ? google.reason.message : google.reason);
   // A BrasilAPI responde erro quando não conhece o ISBN: só é falha se nenhum catálogo respondeu.
   if (found.every((f) => f.status === "rejected")) throw new Error("Nenhum catálogo de livros respondeu.");
   const covers = found.flatMap((f) => (f.status === "fulfilled" ? f.value : [])).map((b) => b.coverUrl);
