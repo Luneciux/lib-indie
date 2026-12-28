@@ -47,7 +47,7 @@ export default async function Recomendado({ params }: Props) {
   const answered = QUESTIONS.filter((q) => review?.answers[q.id]);
   return (
     <main className="welcome shared">
-      <Cover title={book.title} author={book.author} url={cover} />
+      <Cover title={book.title} author={book.author} url={cover} natural />
       <h1>{book.title}</h1>
       <p>{[book.author, book.genre].filter(Boolean).join(", ")}</p>
       <section className="card">

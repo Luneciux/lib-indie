@@ -315,7 +315,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             triggerLabel="Escolher outra capa"
             trigger={
               <>
-                <Cover title={book.title} author={book.author} url={book.coverUrl} />
+                <Cover title={book.title} author={book.author} url={book.coverUrl} natural />
                 <span className="badge">Trocar capa</span>
               </>
             }
@@ -323,7 +323,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             {coverPicker}
           </Sheet>
         ) : (
-          <Cover title={book.title} author={book.author} url={book.coverUrl} />
+          <Cover title={book.title} author={book.author} url={book.coverUrl} natural />
         )}
         <h1>{book.title}</h1>
         {book.author && <p>{book.author}</p>}

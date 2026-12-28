@@ -177,7 +177,7 @@ input.search { border-radius: 2rem; padding-inline: 1.25rem; }
 /* A capa define a própria escala de texto: o desenho serve do cartão grande à miniatura. */
 .cover { container-type: inline-size; position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; overflow: hidden; text-align: left; border-radius: .7rem; background: var(--wash); box-shadow: var(--lift); }
 .cover img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; }
-.cover img.trimmed { position: absolute; max-width: none; }
+.cover img.fitted { position: absolute; max-width: none; }
 .cover b, .cover small { position: absolute; inset: 9cqw 9cqw auto; color: #141416; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .cover b { font-size: 13cqw; font-weight: 400; line-height: 1.12; letter-spacing: -.02em; -webkit-line-clamp: 6; }
 .cover small { inset: auto 9cqw 9cqw; font-size: 8.5cqw; line-height: 1.2; opacity: .75; -webkit-line-clamp: 2; }
@@ -933,5 +933,5 @@ a.card.notice small { color: var(--soft); }
 .loupe.left { left: .5rem; }
 .loupe.right { right: .5rem; }
 .adjust .result { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
-.adjust .result > img { width: 4.6rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .5rem; box-shadow: var(--lift); }
+.adjust .result > img { width: 4.6rem; height: auto; border-radius: .5rem; box-shadow: var(--lift); }
 .adjust .result > div { display: flex; flex-wrap: wrap; gap: .5rem; }

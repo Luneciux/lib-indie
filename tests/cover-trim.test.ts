@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findBook, fitBook } from "@/lib/cover-trim";
+import { findBook, fitBook, WHOLE } from "@/lib/cover-trim";
 
 type Rect = [x: number, y: number, w: number, h: number, colour: number];
 const draw = (width: number, height: number, rects: Rect[], back = 255) => {
@@ -28,5 +28,14 @@ test("não mexe em capa branca, moldura da capa, capa cheia nem foto comum", () 
 
 test("o livro cobre a área toda e fica no centro", () => {
   // Livro de 40 por 60 no meio de um quadrado de 100.
-  expect(fitBook({ x: 0.3, y: 0.2, w: 0.4, h: 0.6 }, 100, 100)).toEqual({ width: "250%", height: "166.67%", left: "-75%", top: "-33.33%" });
+  expect(fitBook({ x: 0.3, y: 0.2, w: 0.4, h: 0.6 }, 100, 100).image).toEqual({ width: "250%", height: "166.67%", left: "-75%", top: "-33.33%" });
+});
+
+test("capa um pouco mais larga entra inteira, sem cortar as laterais", () => {
+  const whole = { width: "100%", height: "100%", left: "0%", top: "0%" };
+  expect(fitBook(WHOLE, 300, 400)).toEqual({ ratio: 2 / 3, image: whole });
+  expect(fitBook(WHOLE, 300, 400, true)).toEqual({ ratio: 0.75, image: whole });
+  // Quadrada: na prateleira ainda corta um pouco; na página do livro, não.
+  expect(parseFloat(fitBook(WHOLE, 400, 400).image.width)).toBeCloseTo(130.43);
+  expect(fitBook(WHOLE, 400, 400, true)).toEqual({ ratio: 0.9, image: whole });
 });

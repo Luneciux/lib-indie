@@ -54,10 +54,23 @@ export function findBook(pixels: ArrayLike<number>, width: number, height: numbe
   return { x: x0 / width, y: y0 / height, w: (x1 - x0) / width, h: (y1 - y0) / height };
 }
 
-/** Tamanho e posição da imagem, em % da área da capa (2 por 3), para o livro cobrir tudo e ficar no centro. */
-export function fitBook(box: Box, width: number, height: number) {
-  const scale = Math.max(2 / (box.w * width), 3 / (box.h * height));
-  const [w, h] = [(width * scale) / 2, (height * scale) / 3];
+export const WHOLE: Box = { x: 0, y: 0, w: 1, h: 1 };
+/** A proporção das capas nas prateleiras, para ficarem alinhadas. */
+const SHELF = 2 / 3;
+/** O quanto a imagem pode esticar para caber inteira. Até aqui quase não se nota, e não corta o título. */
+const STRETCH = 1.15;
+const within = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
+
+/**
+ * O quadro da capa, e o tamanho e a posição da imagem em % dele, para o livro cobrir tudo e ficar no centro.
+ * Com natural, o quadro toma a proporção do livro. Sem, é o das prateleiras: a imagem estica um pouco e só corta o que ainda passar.
+ */
+export function fitBook(box: Box, width: number, height: number, natural = false) {
+  const shape = (box.w * width) / (box.h * height);
+  const ratio = natural ? within(shape, 0.5, 0.9) : SHELF;
+  const across = width / within(shape / ratio, 1 / STRETCH, STRETCH);
+  const scale = Math.max(ratio / (box.w * across), 1 / (box.h * height));
+  const [w, h] = [(across * scale) / ratio, height * scale];
   const percent = (n: number) => `${Math.round(n * 10000) / 100}%`;
-  return { width: percent(w), height: percent(h), left: percent(0.5 - (box.x + box.w / 2) * w), top: percent(0.5 - (box.y + box.h / 2) * h) };
+  return { ratio, image: { width: percent(w), height: percent(h), left: percent(0.5 - (box.x + box.w / 2) * w), top: percent(0.5 - (box.y + box.h / 2) * h) } };
 }
