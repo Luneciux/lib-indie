@@ -729,13 +729,18 @@ export async function inviteToFamily(db: Db, userId: string, familyId: string, t
   const fam = await requireFamily(db, userId, familyId);
   await requireUser(db, toUserId);
   if (fam.members.some((m) => m.id === toUserId)) throw new UserError("Essa pessoa já está na família.");
-  await db.insert(familyInvite).values({ familyId: fam.id, fromUserId: userId, toUserId }).onConflictDoNothing();
+  const sent = await db
+    .insert(familyInvite)
+    .values({ familyId: fam.id, fromUserId: userId, toUserId })
+    .onConflictDoNothing()
+    .returning({ id: familyInvite.id });
+  if (!sent.length) throw new UserError("Essa pessoa já tem um convite desta família esperando resposta.");
 }
 
 /** Convites que a minha família mandou e ninguém respondeu ainda. */
 export async function getSentInvites(db: Db, familyId: string) {
   return db
-    .select({ id: familyInvite.id, name: user.name })
+    .select({ id: familyInvite.id, toId: user.id, name: user.name })
     .from(familyInvite)
     .innerJoin(user, eq(user.id, familyInvite.toUserId))
     .where(eq(familyInvite.familyId, familyId))
@@ -770,19 +775,27 @@ export async function inviteToHouse(db: Db, userId: string, toUserId: string) {
   if (!mine) throw new UserError("Cadastre a sua casa primeiro.");
   await requireUser(db, toUserId);
   if ((await getMyHouse(db, toUserId))?.id === mine.id) throw new UserError("Essa pessoa já mora com você.");
-  await db.insert(houseInvite).values({ houseId: mine.id, fromUserId: userId, toUserId }).onConflictDoNothing();
+  const sent = await db
+    .insert(houseInvite)
+    .values({ houseId: mine.id, fromUserId: userId, toUserId })
+    .onConflictDoNothing()
+    .returning({ houseId: houseInvite.houseId });
+  if (!sent.length) throw new UserError("Essa pessoa já tem um convite para a sua casa esperando resposta.");
 }
 
-/** Quem aceita passa a morar na casa e entra nas famílias dela de que participa quem convidou. */
+/**
+ * Quem aceita passa a morar na casa e entra nas famílias dela de que participa quem convidou.
+ * Se já tinha outra família, devolve as duas, para a pessoa comparar e juntar.
+ */
 export async function answerHouseInvite(db: Db, userId: string, houseId: string, accept: boolean, merge = false) {
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx): Promise<{ from: string; to: string } | null> => {
     const [found] = isUuid(houseId)
       ? await tx
           .delete(houseInvite)
           .where(and(eq(houseInvite.houseId, houseId), eq(houseInvite.toUserId, userId)))
           .returning({ from: houseInvite.fromUserId })
       : [];
-    if (!accept) return;
+    if (!accept) return null;
     if (!found) throw new UserError("Este convite foi cancelado.");
     const [before] = await tx.select().from(resident).where(eq(resident.userId, userId));
     if (merge && before && before.houseId !== houseId) await absorbHouse(tx, userId, before.houseId, houseId);
@@ -794,7 +807,24 @@ export async function answerHouseInvite(db: Db, userId: string, houseId: string,
       .where(eq(familyMember.userId, found.from))
       .orderBy(asc(familyMember.joinedAt));
     const mine = await tx.select({ id: familyMember.familyId }).from(familyMember).where(eq(familyMember.userId, userId));
-    for (const f of families) if (!mine.some((m) => m.id === f.id)) await joinFamily(tx, userId, f.id);
+    const joined = families.filter((f) => !mine.some((m) => m.id === f.id));
+    for (const f of joined) await joinFamily(tx, userId, f.id);
+    // Convites de outras casas das mesmas famílias perderam o sentido: a pessoa já disse onde mora.
+    if (families.length)
+      await tx.delete(houseInvite).where(
+        and(
+          eq(houseInvite.toUserId, userId),
+          inArray(
+            houseInvite.houseId,
+            tx
+              .select({ id: familyHouse.houseId })
+              .from(familyHouse)
+              .where(inArray(familyHouse.familyId, families.map((f) => f.id))),
+          ),
+        ),
+      );
+    const other = mine.find((m) => !families.some((f) => f.id === m.id));
+    return joined.length && other ? { from: other.id, to: joined[0]!.id } : null;
   });
 }
 
@@ -851,9 +881,9 @@ export async function cancelFriendRequest(db: Db, userId: string, toUserId: stri
 
 /** Tudo que espera uma resposta minha. */
 export async function getNotices(db: Db, userId: string) {
-  const [families, friends, houses, links] = await Promise.all([
+  const [invited, friends, houses, links] = await Promise.all([
     db
-      .select({ id: familyInvite.id, familyName: family.name, fromName: user.name, fromEmail: user.email })
+      .select({ id: familyInvite.id, familyId: family.id, familyName: family.name, fromName: user.name, fromEmail: user.email })
       .from(familyInvite)
       .innerJoin(family, eq(family.id, familyInvite.familyId))
       .innerJoin(user, eq(user.id, familyInvite.fromUserId))
@@ -880,6 +910,16 @@ export async function getNotices(db: Db, userId: string) {
       .where(eq(familyLinkRequest.toUserId, userId))
       .orderBy(asc(familyLinkRequest.createdAt)),
   ]);
+  // O convite para a casa já leva para a família: o da família só aparece se a pessoa recusar a casa.
+  const covered = houses.length
+    ? await db
+        .select({ familyId: familyHouse.familyId })
+        .from(houseInvite)
+        .innerJoin(familyHouse, eq(familyHouse.houseId, houseInvite.houseId))
+        .innerJoin(familyMember, and(eq(familyMember.familyId, familyHouse.familyId), eq(familyMember.userId, houseInvite.fromUserId)))
+        .where(eq(houseInvite.toUserId, userId))
+    : [];
+  const families = invited.filter((i) => !covered.some((c) => c.familyId === i.familyId));
   // Quem já tem família pode juntar as duas, ou escolher com qual aceita uma família amiga.
   const mine =
     families.length + links.length
@@ -1055,6 +1095,22 @@ export async function getInvite(db: Db, code: string) {
 }
 
 /** Cada link vale para uma pessoa: é apagado quando alguém aceita. */
+/** Troca o link por um convite na minha conta, para comparar as famílias antes de entrar. */
+export async function claimInvite(db: Db, userId: string, code: string) {
+  const found = await getInvite(db, code);
+  if (!found?.familyId) throw new UserError("Este convite venceu ou já foi usado.");
+  const { familyId, fromId } = found;
+  if (fromId === userId) throw new UserError("Este convite é seu. Mande o link para outra pessoa.");
+  if ((await getFamilies(db, userId)).some((f) => f.id === familyId)) throw new UserError("Você já está nessa família.");
+  return db.transaction(async (tx) => {
+    const used = await tx.delete(invite).where(eq(invite.code, code)).returning({ code: invite.code });
+    if (!used.length) throw new UserError("Este convite venceu ou já foi usado.");
+    const mine = and(eq(familyInvite.familyId, familyId), eq(familyInvite.toUserId, userId));
+    await tx.insert(familyInvite).values({ familyId, fromUserId: fromId, toUserId: userId }).onConflictDoNothing();
+    return (await tx.select({ id: familyInvite.id }).from(familyInvite).where(mine))[0]!.id;
+  });
+}
+
 export async function acceptInvite(db: Db, userId: string, code: string) {
   const found = await getInvite(db, code);
   if (!found) throw new UserError("Este convite venceu ou já foi usado.");

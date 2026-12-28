@@ -212,3 +212,35 @@ test("não junta casa de fora da família, nem as de outras pessoas sem elas", a
   }
   await expect(join("bia", "caio")).rejects.toThrow("mora em uma delas");
 });
+
+test("toda porta de entrada leva à comparação: link e convite para a casa", async () => {
+  await live("ana", "Nossa casa");
+  await live("bia", "Apê");
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  const souza = await lib.createFamily(db, "bia", "Souza");
+
+  // O link vira um convite, e um convite que já esperava é reaproveitado.
+  await lib.inviteToFamily(db, "ana", silva, "bia");
+  await expect(lib.inviteToFamily(db, "ana", silva, "bia")).rejects.toThrow("esperando resposta");
+  const { code } = { code: await lib.createInvite(db, "ana", "familia", silva) };
+  const inviteId = await lib.claimInvite(db, "bia", code);
+  expect((await lib.getNotices(db, "bia")).families.map((f) => f.id)).toEqual([inviteId]);
+  expect(await compareFamilies(db, "bia", { inviteId })).toMatchObject({ to: { id: silva }, from: { id: souza } });
+  await expect(lib.claimInvite(db, "bia", code)).rejects.toThrow("já foi usado");
+
+  // Convite da casa e da mesma família: um aviso só. Recusar a casa deixa o da família.
+  await lib.inviteToHouse(db, "ana", "bia");
+  const home = (await lib.getMyHouse(db, "ana"))!.id;
+  expect(await lib.getNotices(db, "bia")).toMatchObject({ count: 1, families: [], houses: [{ id: home }] });
+  await lib.answerHouseInvite(db, "bia", home, false);
+  expect(await lib.getNotices(db, "bia")).toMatchObject({ count: 1, families: [{ id: inviteId }] });
+
+  await lib.inviteToHouse(db, "ana", "bia");
+  const both = await lib.answerHouseInvite(db, "bia", home, true, true);
+  expect(both).toEqual({ from: souza, to: silva });
+  expect((await lib.getNotices(db, "bia")).count).toBe(0);
+  const plan = await compareFamilies(db, "bia", { familyId: both!.to }, both!.from);
+  expect(plan).toMatchObject({ whole: true, houses: [] });
+  await mergeFamilies(db, "bia", { familyId: silva }, input(souza));
+  expect((await lib.getFamilies(db, "ana")).map((f) => [f.members.length, f.houses.length])).toEqual([[2, 1]]);
+});

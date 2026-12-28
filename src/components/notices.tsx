@@ -25,7 +25,7 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
           </h2>
           <p className="hint">
             {h.fromEmail}. Se aceitar, essa passa a ser a sua casa e você entra nas famílias dela. Os livros continuam sendo
-            de cada um.
+            de cada um. Se vocês não moram juntos, recuse: o convite da família, se houver, continua.
           </p>
           <div className="answers">
             <ActionForm action={declineHouseInvite} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ houseId: h.id }} />

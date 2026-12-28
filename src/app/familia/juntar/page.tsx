@@ -37,6 +37,9 @@ export default async function Juntar({ searchParams }: Props) {
         </nav>
       )}
       <MergeForm key={plan.from.id} plan={plan} target={target} />
+      <Link href={invite ? "/avisos" : "/familia"} className="button quiet">
+        {invite ? "Decidir depois" : "Deixar as duas separadas"}
+      </Link>
     </Screen>
   );
 }

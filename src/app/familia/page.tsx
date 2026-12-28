@@ -234,7 +234,7 @@ export default async function Familia({ searchParams }: Props) {
             {
               label: "Convidar quem mora aqui",
               hint: "Para quem tem conta no app",
-              panel: <PeopleInviter house={{ members: members.filter((m) => m.houseId === h.id).map((m) => m.id) }} />,
+              panel: <PeopleInviter house={{ members: members.filter((m) => m.houseId === h.id).map((m) => m.id), invited: toHouse.map((i) => i.id) }} />,
             },
           ]
         : []),
@@ -327,7 +327,7 @@ export default async function Familia({ searchParams }: Props) {
                 </ul>
               )}
               <p>Alguém criou outra família? Convide essa pessoa: no aviso dela aparece “Comparar e juntar”.</p>
-              <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id) }} />
+              <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id), invited: sent.map((i) => i.toId) }} />
             </>
           ),
         },
@@ -349,6 +349,12 @@ export default async function Familia({ searchParams }: Props) {
     <Screen block title={family ? `Família ${family.name}` : "Sua casa"} tagline="Toque em uma casa ou pessoa para editar">
       <FamilyTabs families={families} current={family?.id} />
       <Notices notices={notices} />
+      {family && families.length > 1 && (
+        <p className="same">
+          {families.length === 2 ? "As duas são a mesma família?" : "Alguma é a mesma família?"}{" "}
+          <Link href={`/familia/juntar?para=${family.id}&de=${families.find((x) => x.id !== family.id)!.id}`}>Comparar e juntar</Link>
+        </p>
+      )}
 
       <div className="tree-scroll">
         <div className="tree">
@@ -420,7 +426,7 @@ export default async function Familia({ searchParams }: Props) {
 
       {family ? (
         <Sheet title={`Convidar para a família ${family.name}`} trigger="Convidar quem tem conta" triggerClass="button main">
-          <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id) }} />
+          <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id), invited: sent.map((i) => i.toId) }} />
         </Sheet>
       ) : (
         <section className="card">

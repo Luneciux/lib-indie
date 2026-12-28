@@ -7,8 +7,8 @@ import { InviteButton } from "./invite-button";
 import { PeopleSearch, relationLabel } from "./people-search";
 
 type Props = {
-  family?: { id: string; members: string[] };
-  house?: { members: string[] };
+  family?: { id: string; members: string[]; invited: string[] };
+  house?: { members: string[]; invited: string[] };
   /** Pede para a família da pessoa virar amiga desta. */
   link?: { id: string; members: string[] };
 };
@@ -19,6 +19,8 @@ export function PeopleInviter({ family, house, link }: Props) {
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
+  /** Já tem um convite sem resposta. */
+  const waits = (id: string) => (family ?? house)?.invited.includes(id) ?? false;
   const inside = (family ?? house ?? link)?.members;
 
   const invite = (id: string) =>
@@ -40,9 +42,9 @@ export function PeopleInviter({ family, house, link }: Props) {
                   <Avatar name={p.name} image={p.image} />
                   <span>
                     <b>{p.name}</b>
-                    <small>{already ? (house ? "Já mora com você" : relationLabel(p)) : p.email}</small>
+                    <small>{already ? (house ? "Já mora com você" : relationLabel(p)) : waits(p.id) ? "Convite esperando resposta" : p.email}</small>
                   </span>
-                  {!already && (
+                  {!already && !waits(p.id) && (
                     <button
                       type="button"
                       className={`button small ${sent.includes(p.id) ? "quiet" : "main"}`}

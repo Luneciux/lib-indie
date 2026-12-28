@@ -403,7 +403,7 @@ test("convite para a família: avisa a pessoa certa, que aceita ou recusa", asyn
   await expect(lib.inviteToFamily(db, "ana", fam, "ana")).rejects.toThrow("já está na família");
   await expect(lib.inviteToFamily(db, "caio", fam, "bia")).rejects.toThrow("não está nessa");
   await lib.inviteToFamily(db, "ana", fam, "bia");
-  await lib.inviteToFamily(db, "ana", fam, "bia");
+  await expect(lib.inviteToFamily(db, "ana", fam, "bia")).rejects.toThrow("esperando resposta");
   const [notice, ...rest] = (await lib.getNotices(db, "bia")).families;
   expect(rest).toEqual([]);
   expect(notice).toMatchObject({ familyName: "Silva", fromName: "ana" });

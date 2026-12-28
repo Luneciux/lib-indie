@@ -222,14 +222,21 @@ export async function inviteToHouse(toUserId: string): Promise<Result> {
   return run((userId) => lib.inviteToHouse(getDb(), userId, String(toUserId)));
 }
 
+/** Quem ficou em duas famílias compara as duas logo em seguida. */
+const comparePage = (both: { from: string; to: string } | null) =>
+  both ? `/familia/juntar?para=${both.to}&de=${both.from}` : "/familia";
+
 export async function acceptHouseInvite(_: Result, form: FormData): Promise<Result> {
-  const result = await run((userId) => lib.answerHouseInvite(getDb(), userId, field(form, "houseId"), true, form.has("merge")));
+  let both: { from: string; to: string } | null = null;
+  const result = await run(async (userId) => {
+    both = await lib.answerHouseInvite(getDb(), userId, field(form, "houseId"), true, form.has("merge"));
+  });
   if (result.error) return result;
-  redirect("/familia");
+  redirect(comparePage(both));
 }
 
 export async function declineHouseInvite(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.answerHouseInvite(getDb(), userId, field(form, "houseId"), false));
+  return run((userId) => lib.answerHouseInvite(getDb(), userId, field(form, "houseId"), false).then(() => {}));
 }
 
 export async function cancelHouseInvite(_: Result, form: FormData): Promise<Result> {
@@ -299,6 +306,16 @@ export async function acceptInvite(_: Result, form: FormData): Promise<Result> {
   });
   if (result.error) return result;
   redirect(familyPage(id));
+}
+
+/** Abre a comparação de quem recebeu um link e já tem família. */
+export async function compareInvite(_: Result, form: FormData): Promise<Result> {
+  let id = "";
+  const result = await run(async (userId) => {
+    id = await lib.claimInvite(getDb(), userId, field(form, "code"));
+  });
+  if (result.error) return result;
+  redirect(`/familia/juntar?convite=${id}`);
 }
 
 /** Junta uma família minha com outra em que estou ou que me convidou. */

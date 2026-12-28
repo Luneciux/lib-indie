@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { acceptInvite } from "@/app/actions";
+import { acceptInvite, compareInvite } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { getDb, isConfigured } from "@/db";
-import { getInvite } from "@/lib/library";
+import { getFamilies, getInvite } from "@/lib/library";
 import { currentUser } from "@/lib/session";
 
 export const metadata = { title: "Convite para a estante", robots: { index: false } };
@@ -22,6 +22,10 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
       </main>
     );
 
+  // Quem já tem família compara as duas antes de entrar.
+  const mine = user && invite.familyId ? await getFamilies(getDb(), user.id) : [];
+  const others = mine.some((f) => f.id === invite.familyId) ? [] : mine;
+
   return (
     <main className="welcome">
       <h1>
@@ -34,8 +38,23 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
           ? "Vocês vão ver a mesma estante, com os livros de todos e com quem está cada um."
           : "Vocês vão ver os livros um do outro e poder emprestar pela conta."}
       </p>
+      {others.length > 0 && (
+        <>
+          <p>
+            Você já tem a família {others.map((f) => f.name).join(" e ")}. Dá para juntar as duas em uma só, sem repetir casa, pessoa
+            nem livro.
+          </p>
+          <ActionForm action={compareInvite} submit="Comparar e juntar" pendingLabel="Comparando…" hidden={{ code }} />
+        </>
+      )}
       {user ? (
-        <ActionForm action={acceptInvite} submit="Aceitar convite" pendingLabel="Entrando…" hidden={{ code }} />
+        <ActionForm
+          action={acceptInvite}
+          submit={others.length ? "Ficar nas duas" : "Aceitar convite"}
+          tone={others.length ? "quiet" : "main"}
+          pendingLabel="Entrando…"
+          hidden={{ code }}
+        />
       ) : (
         <Link href={`/entrar?next=${encodeURIComponent(`/convite/${code}`)}`} className="button main">
           Entrar para aceitar
