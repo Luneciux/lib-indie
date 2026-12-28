@@ -1,43 +1,25 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { addScannedBooks } from "@/app/actions";
+import { useState } from "react";
+import type { OwnedBook } from "@/lib/owned";
 import { ImportError, parseShelf, SHELF_PROMPT, type ImportedBook } from "@/lib/shelf-import";
 import { shrinkPhoto } from "@/lib/photo";
-import { titleKey } from "@/lib/title";
+import { ImportReview } from "./import-review";
 import { AiPaused, Assistants, CopyPrompt, useAiPause } from "./outside-ai";
-import { SwipeReview, type ReviewItem } from "./swipe-review";
 
-type Item = ImportedBook & ReviewItem;
-
-export function ShelfImporter({ ownedKeys, ai, paused = null }: { ownedKeys: string[]; ai: boolean; paused?: string | null }) {
-  const [items, setItems] = useState<Item[] | null>(null);
-  /** Primeiro um por um, depois a lista inteira para conferir antes de guardar. */
-  const [swiping, setSwiping] = useState(true);
+export function ShelfImporter({ owned, ai, paused = null }: { owned: OwnedBook[]; ai: boolean; paused?: string | null }) {
+  const [books, setBooks] = useState<ImportedBook[] | null>(null);
   const [answer, setAnswer] = useState("");
   const [until, setUntil] = useAiPause(paused);
   /** Se a IA do app falhar, o jeito manual já aparece aberto. */
   const [manual, setManual] = useState(false);
   const [reading, setReading] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  const change = useCallback(
-    (index: number, patch: Partial<ReviewItem>) =>
-      setItems((all) => all?.map((item, i) => (i === index ? { ...item, ...patch } : item)) ?? null),
-    [],
-  );
 
   const show = (text: string) => {
     setError("");
     try {
-      const owned = new Set(ownedKeys);
-      setItems(
-        parseShelf(text).map((b) => {
-          const has = owned.has(titleKey(b.title));
-          return { ...b, owned: has, keep: !has };
-        }),
-      );
+      setBooks(parseShelf(text));
     } catch (failure) {
       if (!(failure instanceof ImportError)) throw failure;
       setError(failure.message);
@@ -69,86 +51,25 @@ export function ShelfImporter({ ownedKeys, ai, paused = null }: { ownedKeys: str
     setReading(false);
   };
 
-  const restart = () => {
-    setItems(null);
-    setSwiping(true);
-    setAnswer("");
-    setError("");
-  };
-
-  const kept = items?.filter((i) => i.keep && i.title.trim()) ?? [];
-
-  const save = async () => {
-    setSaving(true);
-    const result = await addScannedBooks(kept.map(({ title, author, genre, themes, coverUrl }) => ({ title, author, genre, themes, coverUrl })));
-    if (result?.error) {
-      setError(result.error);
-      setSaving(false);
-    }
-  };
-
   const problem = error && (
     <p className="error" role="alert">
       {error}
     </p>
   );
 
-  if (items?.length && swiping)
+  if (books)
     return (
-      <section className="scanner">
-        <SwipeReview items={items} onChange={change} onDone={() => setSwiping(false)} />
-      </section>
-    );
-
-  if (items)
-    return (
-      <section className="scanner">
-        {items.length === 0 ? (
-          <p className="empty">A IA não achou livros nessa foto. Tente mais perto e com mais luz.</p>
-        ) : (
-          <>
-            <h2>
-              {kept.length} de {items.length} {items.length === 1 ? "livro vai" : "livros vão"} para a estante
-            </h2>
-            <p className="hint">Desmarque o que não deve entrar.</p>
-            <ul className="review">
-              {items.map((item, i) => (
-                <li key={i} className={item.keep ? "" : "off"}>
-                  <input
-                    type="checkbox"
-                    checked={item.keep}
-                    onChange={(e) => change(i, { keep: e.target.checked })}
-                    aria-label={`Adicionar ${item.title}`}
-                  />
-                  <div>
-                    <input value={item.title} onChange={(e) => change(i, { title: e.target.value, coverUrl: undefined })} aria-label="Título" />
-                    <input value={item.author} onChange={(e) => change(i, { author: e.target.value, coverUrl: undefined })} aria-label="Autor" placeholder="Autor" />
-                    {item.owned ? (
-                      <small>Já está na sua estante</small>
-                    ) : (
-                      !item.sure && <small className="doubt">Difícil de ler, confira o título</small>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {problem}
-        {items.length > 0 && (
-          <button className="link" onClick={() => setSwiping(true)}>
-            Rever um por um
-          </button>
-        )}
-        <button className="link" onClick={restart}>
-          Importar outra foto
-        </button>
-        {items.length > 0 && (
-          <button className="button main sticky" onClick={save} disabled={!kept.length || saving}>
-            {saving ? "Guardando…" : `Pôr ${kept.length} ${kept.length === 1 ? "livro" : "livros"} na estante`}
-          </button>
-        )}
-      </section>
+      <ImportReview
+        books={books}
+        owned={owned}
+        swipe
+        empty="A IA não achou livros nessa foto. Tente mais perto e com mais luz."
+        again="Importar outra foto"
+        onRestart={() => {
+          setBooks(null);
+          setAnswer("");
+        }}
+      />
     );
 
   const byHand = (

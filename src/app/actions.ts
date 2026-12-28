@@ -12,6 +12,7 @@ import * as lending from "@/lib/lending";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
 import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
+import { importBooks, setCopies as copies, type ImportBook } from "@/lib/copies";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
@@ -47,12 +48,14 @@ const personFrom = (form: FormData): lib.PersonInput => ({
 export async function addBook(_: Result, form: FormData): Promise<Result> {
   let id = "";
   const result = await run(async (userId) => {
-    const [created] = await lib.addBooks(getDb(), userId, [
+    const [created] = await importBooks(getDb(), userId, [
       {
         title: field(form, "title"),
         author: field(form, "author"),
         isbn: field(form, "isbn"),
         coverUrl: field(form, "coverUrl"),
+        copies: Number(field(form, "copies")),
+        again: form.has("again"),
       },
     ]);
     id = created!.id;
@@ -61,9 +64,9 @@ export async function addBook(_: Result, form: FormData): Promise<Result> {
   redirect(`/livro/${id}`);
 }
 
-export async function addScannedBooks(books: lib.NewBook[]): Promise<Result> {
+export async function addScannedBooks(books: ImportBook[]): Promise<Result> {
   const result = await run(async (userId) => {
-    await lib.addBooks(
+    await importBooks(
       getDb(),
       userId,
       // As capas que não apareceram na conferência são procuradas depois, com os livros já na estante.
@@ -73,11 +76,17 @@ export async function addScannedBooks(books: lib.NewBook[]): Promise<Result> {
         genre: b.genre,
         themes: b.themes,
         coverUrl: b.coverUrl && String(b.coverUrl),
+        copies: Number(b.copies),
+        again: b.again === true,
       })),
     );
   });
   if (result.error) return result;
   redirect("/");
+}
+
+export async function setCopies(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => copies(getDb(), userId, field(form, "bookId"), Number(field(form, "copies"))));
 }
 
 export async function updateBook(_: Result, form: FormData): Promise<Result> {

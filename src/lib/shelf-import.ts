@@ -1,5 +1,6 @@
 import { parseLoose } from "./ai-json";
 import { cleanGenre, cleanThemes, GENRES, THEMES } from "./genres";
+import { titleKey } from "./title";
 
 export type ImportedBook = { title: string; author: string; sure: boolean; genre: string; themes: string[] };
 
@@ -41,6 +42,30 @@ function toBook(item: unknown): ImportedBook | null {
     themes: cleanThemes(Array.isArray(fields.temas) ? fields.temas.map(text) : []),
     sure: (fields.certeza ?? fields.sure) !== false,
   };
+}
+
+const SMALL = new Set(["de", "da", "do", "dos", "das", "e", "von", "van", "del", "la"]);
+
+/** "Machado de Assis" parece nome de gente. "A Pedra Filosofal" não. */
+const isName = (value: string) => {
+  const words = value.split(/\s+/);
+  const names = words.filter((w) => !SMALL.has(w));
+  return names.length >= 2 && words.length <= 6 && !/^(o|a|os|as|um|uma)\s|\d/i.test(value) && names.every((w) => /^\p{Lu}/u.test(w));
+};
+
+/** Uma lista escrita à mão ou colada: um livro por linha, com o autor depois de um traço, se houver. */
+export function parseTitles(source: string): ImportedBook[] {
+  const books = source.split(/\r?\n/).flatMap((raw) => {
+    // Tira o marcador do começo: "-", "•", "[ ]", "1.", "2)".
+    const line = raw.trim().replace(/^(?:[-–—*•·]\s*)?(?:\[[ xX]?\]\s*)?(?:\d{1,3}\s*[.)]\s+)?/, "").replace(/^["“]|["”][,;]?$|[,;]$/g, "").trim();
+    if (!titleKey(line)) return [];
+    const cut = line.match(/^(.+?)(?:\t+|\s*;\s*|\s*\|\s*)(.+)$/) ?? line.match(/^(.+)\s+[-–—]\s+(.+)$/);
+    const [title, author] = cut && (!/\s[-–—]\s/.test(cut[0]) || isName(cut[2]!)) ? [cut[1]!, cut[2]!] : [line, ""];
+    return [{ title: text(title), author: text(author), sure: true, genre: "", themes: [] }];
+  });
+  if (!books.length) throw new ImportError("Escreva um título por linha.");
+  if (books.length > MAX_IMPORT) throw new ImportError(`Adicione no máximo ${MAX_IMPORT} livros por vez.`);
+  return books;
 }
 
 /** Lê a resposta da IA mesmo que venha com texto ou marcação em volta do JSON. */

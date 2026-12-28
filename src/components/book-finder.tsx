@@ -1,15 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { addBook } from "@/app/actions";
 import type { FoundBook } from "@/lib/book-search";
+import { findNear, findSame, type OwnedBook } from "@/lib/owned";
 import { ActionForm } from "./action-form";
 import { BarcodeScanner } from "./barcode-scanner";
 import { Cover } from "./cover";
+import { Stepper } from "./stepper";
 
 const BLANK: FoundBook = { title: "", author: "", isbn: null, coverUrl: null };
 
-export function BookFinder() {
+export function BookFinder({ owned }: { owned: OwnedBook[] }) {
   const [found, setFound] = useState<FoundBook[] | null>(null);
   const [chosen, setChosen] = useState<FoundBook | null>(null);
   const [error, setError] = useState("");
@@ -37,6 +40,9 @@ export function BookFinder() {
     }
   };
 
+  const same = chosen && findSame(chosen, owned);
+  const known = same || (chosen && findNear(chosen, owned));
+
   if (chosen)
     return (
       <section className="card">
@@ -46,19 +52,27 @@ export function BookFinder() {
             <Cover title={chosen.title} author={chosen.author} url={chosen.coverUrl} />
           </span>
         )}
+        {known && (
+          <p className="notice-line">
+            {same ? "Já está na estante" : "Parece que já está na estante"}
+            {known.isMine ? ": " : `, de ${known.owner}: `}
+            <Link href={`/livro/${known.id}`}>{known.title}</Link>
+          </p>
+        )}
         <ActionForm
           action={addBook}
-          submit="Pôr na estante"
-          hidden={{ isbn: chosen.isbn ?? "", coverUrl: chosen.coverUrl ?? "" }}
+          submit={same ? "Adicionar outra cópia" : "Pôr na estante"}
+          hidden={{ isbn: chosen.isbn ?? "", coverUrl: chosen.coverUrl ?? "", ...(same && { again: "on" }) }}
         >
           <label>
             Título
-            <input name="title" defaultValue={chosen.title} required maxLength={300} />
+            <input name="title" value={chosen.title} onChange={(e) => setChosen({ ...chosen, title: e.target.value })} required maxLength={300} />
           </label>
           <label>
             Autor
-            <input name="author" defaultValue={chosen.author} maxLength={300} />
+            <input name="author" value={chosen.author} onChange={(e) => setChosen({ ...chosen, author: e.target.value })} maxLength={300} />
           </label>
+          <Stepper name="copies" label={same ? "Cópias a mais" : "Cópias"} />
         </ActionForm>
         <button className="link" onClick={() => setChosen(null)}>
           Voltar para a busca

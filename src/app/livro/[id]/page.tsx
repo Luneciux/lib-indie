@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, recallBook, returnBook, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
+import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, recallBook, returnBook, setCopies, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { AudioPlayer } from "@/components/audio-player";
 import { Avatar } from "@/components/avatar";
@@ -14,6 +14,7 @@ import { PdfButton, PdfLink } from "@/components/pdf-button";
 import { PublicRating } from "@/components/public-rating";
 import { Screen } from "@/components/screen";
 import { SendText } from "@/components/share-link";
+import { Stepper } from "@/components/stepper";
 import { WishButton } from "@/components/wish-button";
 import { Dots, Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
@@ -57,6 +58,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const reading = readers.filter((r) => copies.some((c) => c.id === r.bookId));
   const myReading = reading.find((r) => r.userId === user.id);
   const homeOf = (ownerId: string) => houses.find((h) => h.id === members.find((m) => m.id === ownerId)?.houseId)?.name;
+  const myCopies = copies.filter((c) => c.ownerId === user.id).length;
   const iWant = wanted.some((w) => w.key === titleKey(book.title));
   const { loan } = book;
   const blocked = book.privacy === "bloqueado" && !book.isMine;
@@ -192,6 +194,16 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
               Anotações
               <textarea name="notes" defaultValue={book.notes} rows={3} maxLength={2000} />
             </label>
+          </ActionForm>
+        ),
+      },
+      {
+        label: "Quantas cópias eu tenho",
+        hint: myCopies === 1 ? "Uma" : `${myCopies} cópias`,
+        panel: (
+          <ActionForm action={setCopies} submit="Salvar" hidden={{ bookId: book.id }}>
+            <Stepper name="copies" label="Cópias" initial={myCopies} />
+            <p className="hint">Cada cópia pode ser emprestada para uma pessoa. Se diminuir, o histórico das que saem fica neste livro.</p>
           </ActionForm>
         ),
       },

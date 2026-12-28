@@ -299,7 +299,7 @@ details[open] { display: grid; gap: .9rem; }
 .review li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .8rem; align-items: start; padding: .9rem; background: var(--card); border: 1px solid var(--line); border-radius: 1.5rem; }
 .review li.off > div { opacity: .55; }
 .review li > input { margin-top: .8rem; }
-.review div { display: grid; gap: .4rem; }
+.review li > div { display: grid; gap: .4rem; }
 
 /* Conferir os livros importados, um por um */
 .swipe { overflow-x: clip; margin: 0 -1.25rem; padding: 0 1.25rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; justify-items: center; text-align: center; }
@@ -832,3 +832,12 @@ details.outside { width: 100%; text-align: left; }
   .panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Quantas cópias */
+.stepper { display: flex; align-items: center; gap: .6rem; }
+.stepper > span { margin-right: auto; font-size: .92rem; }
+.stepper button { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--wash); cursor: pointer; }
+.stepper button:disabled { opacity: .4; cursor: default; }
+.stepper output { min-width: 1.6rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.titles-link { background: color-mix(in srgb, var(--sky) 45%, var(--card)); }
+.notice-line { padding: .7rem 1rem; border-radius: 1rem; background: var(--wash); overflow-wrap: anywhere; }

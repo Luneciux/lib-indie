@@ -7,7 +7,8 @@ export type ReviewItem = {
   title: string;
   author: string;
   sure: boolean;
-  owned: boolean;
+  /** O que avisar no cartão, como um livro parecido que já está em casa. */
+  note?: string;
   keep: boolean;
   /** Sem valor enquanto a capa não foi procurada. */
   coverUrl?: string | null;
@@ -102,8 +103,8 @@ export function SwipeReview<T extends ReviewItem>({ items, onChange, onDone }: P
       <Cover title={book.title} author={book.author} url={book.coverUrl ?? null} />
       <b>{book.title}</b>
       <span>{book.author || "Autor não identificado"}</span>
-      {book.owned ? (
-        <em>Já está na sua estante</em>
+      {book.note ? (
+        <em>{book.note}</em>
       ) : (
         !book.sure && <em className="doubt">Difícil de ler, confira o título</em>
       )}

@@ -187,7 +187,7 @@ export async function claimPerson(db: Db, user: { id: string; name: string }, pe
 }
 
 /** Fica só com um dos exemplares: listas, leituras, notas e histórico passam para ele. */
-async function dropCopy(tx: Tx, mine: string, keep: string) {
+export async function dropCopy(tx: Tx, mine: string, keep: string) {
   const [items, readings, reviews] = await Promise.all([
     tx.select().from(listItem).where(eq(listItem.bookId, mine)),
     tx.select().from(reading).where(eq(reading.bookId, mine)),
