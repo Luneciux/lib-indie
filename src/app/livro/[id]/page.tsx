@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, recallBook, returnBook, setCopies, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
+import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, markRead, recallBook, returnBook, setCopies, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { AudioPlayer } from "@/components/audio-player";
 import { Avatar } from "@/components/avatar";
@@ -472,9 +472,13 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             <small>{reviews.length ? `Nota da família, ${reviews.length} ${reviews.length === 1 ? "opinião" : "opiniões"}` : "Ninguém da família avaliou"}</small>
           </p>
           <PublicRating bookId={book.id} />
-          <Link href={`/livro/${book.id}/avaliar`} className="button quiet small">
-            {mine ? "Mudar a minha nota" : iRead ? "Avaliar" : "Já li, avaliar"}
-          </Link>
+          {iRead ? (
+            <Link href={`/livro/${book.id}/avaliar`} className="button quiet small">
+              {mine ? "Mudar a minha nota" : "Avaliar"}
+            </Link>
+          ) : (
+            <ActionForm action={markRead} submit="Já li" pendingLabel="Marcando…" tone="quiet" hidden={{ bookId: book.id }} />
+          )}
         </div>
         {reviews.map((r) => (
           <article key={r.userId}>

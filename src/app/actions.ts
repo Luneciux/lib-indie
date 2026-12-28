@@ -521,6 +521,11 @@ export async function finishReading(_: Result, form: FormData): Promise<Result> 
   redirect(`/livro/${bookId}/avaliar`);
 }
 
+/** O botão "Já li" da página do livro. Avaliar fica para depois. */
+export async function markRead(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => reads.setRead(getDb(), userId, [field(form, "bookId")], []));
+}
+
 /** Marca vários como lidos de uma vez, e desmarca os que saíram. */
 export async function setRead(read: string[], unread: string[]): Promise<Result> {
   return run((userId) => reads.setRead(getDb(), userId, read.map(String), unread.map(String)));
