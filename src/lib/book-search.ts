@@ -83,7 +83,7 @@ async function openLibraryDocs(query: string, limit: number) {
 export async function olSearch(query: string, limit: number) {
   const params = new URLSearchParams({
     q: query,
-    fields: "key,title,author_name,cover_i,editions,editions.title,editions.cover_i,editions.language",
+    fields: "key,title,author_name,cover_i,subject,editions,editions.title,editions.cover_i,editions.language",
     lang: "pt",
     sort: "readinglog",
     limit: String(limit),

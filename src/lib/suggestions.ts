@@ -1,5 +1,6 @@
 import { openLibraryCover } from "./covers";
 import { olSearch, sameBook, type OpenLibraryDoc } from "./book-search";
+import { classify } from "./genres";
 import { formatScore } from "./review-score";
 import type { ShelfItem } from "./shelf-filter";
 import { groupWorks, sameAuthor } from "./title";
@@ -118,7 +119,8 @@ export async function toBuy(items: Item[], reads: MyRead[], day = Math.floor(Dat
     ),
     ...genres.map(async (genre) =>
       // Muda a ordem todo dia, para não mostrar sempre os mesmos.
-      turn(fresh(await olSearch(`subject:${quoted(SUBJECTS[genre]!)} language:por`, 30))).map((b) => ({ ...b, why: `${genre}, como os seus` })),
+      // O catálogo marca quase tudo como ficção: só vale o que o app também poria neste gênero.
+      turn(fresh((await olSearch(`subject:${quoted(SUBJECTS[genre]!)} language:por`, 60)).filter((d) => classify(d.subject ?? []).genre === genre))).map((b) => ({ ...b, why: `${genre}, como os seus` })),
     ),
   ]);
   if (answers.length && answers.every((a) => a.status === "rejected")) throw new Error("O catálogo não respondeu.");

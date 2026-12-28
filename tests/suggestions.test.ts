@@ -24,14 +24,14 @@ test("para ler: em casa, ainda não lido, e parecido com o que gostei", () => {
 });
 
 const doc = (title: string, author: string, language = "por") => ({
-  title: `${title} (original)`, author_name: [author], cover_i: 1, editions: { docs: [{ title, cover_i: 2, language: [language] }] },
+  title: `${title} (original)`, author_name: [author], cover_i: 1, subject: ["Fiction"], editions: { docs: [{ title, cover_i: 2, language: [language] }] },
 });
 
 test("para comprar: mistura autor e gênero, sem o que já temos nem o que não saiu em português", async () => {
   vi.stubGlobal("fetch", async (url: string) => {
     const q = new URL(url).searchParams.get("q")!;
     if (q.startsWith("author:")) return Response.json({ docs: [doc("Vidas Secas", "Graciliano Ramos"), doc("Angústia", "Graciliano Ramos"), doc("Barren Lives", "Graciliano Ramos", "eng"), doc("De outro", "Outra Pessoa")] });
-    return Response.json({ docs: [doc("Angústia", "Graciliano Ramos"), doc("1984", "George Orwell")] });
+    return Response.json({ docs: [doc("Angústia", "Graciliano Ramos"), { ...doc("Sapiens", "Yuval Noah Harari"), subject: ["World history", "Civilization"] }, doc("1984", "George Orwell")] });
   });
   const items = [item("Vidas secas", "Graciliano Ramos", { genre: "Romance" })];
   const books = await toBuy(items, [], 0);
