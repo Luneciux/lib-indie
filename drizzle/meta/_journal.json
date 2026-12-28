@@ -71,6 +71,13 @@
       "when": 1798473612281,
       "tag": "0009_procurar_capas_de_novo",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798474928249,
+      "tag": "0010_foto_da_capa",
+      "breakpoints": true
     }
   ]
 }

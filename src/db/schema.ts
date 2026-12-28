@@ -453,3 +453,14 @@ export const aiPause = pgTable("ai_pause", {
   kind: text("kind", { enum: ["texto", "voz"] }).primaryKey(),
   until: when("until").notNull(),
 });
+
+/** Foto da capa tirada pelo dono, para o livro que nenhum catálogo tem. O id muda a cada foto, e o endereço também. */
+export const coverPhoto = pgTable("cover_photo", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bookId: uuid("book_id")
+    .notNull()
+    .unique()
+    .references(() => book.id, { onDelete: "cascade" }),
+  data: bytes("data").notNull(),
+  createdAt: now("created_at"),
+});

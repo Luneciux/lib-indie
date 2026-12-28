@@ -1,7 +1,7 @@
-/** Diminui a foto no aparelho: o suficiente para ler as lombadas, sem passar do limite de envio. */
-export async function shrinkPhoto(file: File): Promise<Blob> {
+/** Diminui a foto no aparelho. O tamanho padrão dá para ler as lombadas sem passar do limite de envio. */
+export async function shrinkPhoto(file: File, side = 2200): Promise<Blob> {
   const image = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, 2200 / Math.max(image.width, image.height));
+  const scale = Math.min(1, side / Math.max(image.width, image.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(image.width * scale);
   canvas.height = Math.round(image.height * scale);

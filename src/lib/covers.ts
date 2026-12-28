@@ -10,6 +10,9 @@ export function cleanCoverUrl(value: string | null | undefined): string | null {
 /** "default=false" faz o site responder erro, e não uma imagem vazia, quando a capa não existe. */
 export const openLibraryCover = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`;
 
+/** Foto tirada pelo dono. O id é sorteado, então só chega nela quem vê o livro. */
+export const photoCover = (id: string) => `/capa/${id}`;
+
 /** Guarda de onde tirar a capa. Quem abre o endereço e acha a imagem é /capa/<isbn>. */
 export const brasilCover = (isbn: string) => `https://brasilapi.com.br/api/isbn/v1/${isbn}`;
 

@@ -1,11 +1,28 @@
+import { getDb } from "@/db";
 import { coverOfIsbn } from "@/lib/book-search";
 import { openLibraryCover } from "@/lib/covers";
+import { getCoverPhoto, isUuid } from "@/lib/library";
+import { currentUser } from "@/lib/session";
 
 const MAX_IMAGE = 5_000_000;
+
+/** A foto do dono fica só no cache do aparelho de quem está logado. */
+async function photo(id: string) {
+  const data = (await currentUser()) && (await getCoverPhoto(getDb(), id));
+  if (!data) return new Response(null, { status: 404 });
+  return new Response(new Uint8Array(data), {
+    headers: {
+      "content-type": "image/jpeg",
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, max-age=31536000, immutable",
+    },
+  });
+}
 
 /** Entrega a capa com cache longo: do Open Library pelo id dela, ou da BrasilAPI pelo ISBN de 13 dígitos. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (isUuid(id)) return photo(id);
   const isbn = /^97[89]\d{10}$/.test(id);
   if (!isbn && !/^[1-9]\d{0,9}$/.test(id)) return new Response(null, { status: 404 });
   try {

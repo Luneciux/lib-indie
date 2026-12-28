@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { setCover } from "@/app/actions";
+import { setCover, setCoverPhoto } from "@/app/actions";
 import { coverSrc } from "@/lib/covers";
+import { shrinkPhoto } from "@/lib/photo";
 import { useCloseSheet } from "./sheet";
 
 export function CoverPicker({ bookId, current }: { bookId: string; current: string | null }) {
@@ -29,6 +30,22 @@ export function CoverPicker({ bookId, current }: { bookId: string; current: stri
     return () => request.abort();
   }, [bookId, isbn]);
 
+  const sendPhoto = (file: File | undefined) => {
+    if (!file) return;
+    start(async () => {
+      try {
+        const form = new FormData();
+        form.set("bookId", bookId);
+        form.set("photo", await shrinkPhoto(file, 900));
+        const result = await setCoverPhoto(form);
+        if (result.error) setError(result.error);
+        else close?.();
+      } catch {
+        setError("Não deu para usar essa foto. Tente de novo.");
+      }
+    });
+  };
+
   const choose = (url: string | null) =>
     start(async () => {
       const result = await setCover(bookId, url);
@@ -48,7 +65,7 @@ export function CoverPicker({ bookId, current }: { bookId: string; current: stri
             ? "Procurando capas…"
             : covers.length
               ? "Toque na capa igual à sua."
-              : "Não achei imagens deste livro. Tente pelo ISBN."}
+              : "Não achei imagens deste livro. Tire uma foto da capa ou tente pelo ISBN."}
         </p>
       )}
       <ul className="covers" aria-busy={saving}>
@@ -65,6 +82,10 @@ export function CoverPicker({ bookId, current }: { bookId: string; current: stri
           </li>
         ))}
       </ul>
+      <label className="button main file" aria-busy={saving}>
+        {saving ? "Guardando…" : "Tirar ou escolher uma foto da capa"}
+        <input type="file" accept="image/*" disabled={saving} onChange={(e) => sendPhoto(e.target.files?.[0])} />
+      </label>
       <form
         className="form"
         onSubmit={(e) => {

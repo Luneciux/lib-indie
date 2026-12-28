@@ -129,6 +129,14 @@ export async function setCover(bookId: string, url: string | null): Promise<Resu
   return run((userId) => lib.setCover(getDb(), userId, String(bookId), url));
 }
 
+export async function setCoverPhoto(form: FormData): Promise<Result> {
+  return run(async (userId) => {
+    const file = form.get("photo");
+    if (!(file instanceof File) || file.size > lib.MAX_COVER) throw new lib.UserError("Essa foto não funciona aqui. Tente outra.");
+    await lib.setCoverPhoto(getDb(), userId, field(form, "bookId"), new Uint8Array(await file.arrayBuffer()));
+  });
+}
+
 /** Procura capa e gênero de alguns livros por vez. Retorna quantos ainda faltam. */
 export async function findMissingInfo(): Promise<{ left: number }> {
   let left = 0;

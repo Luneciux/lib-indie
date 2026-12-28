@@ -6,7 +6,7 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Gênero e tema**: saem dos assuntos do Open Library ou do prompt da foto (`src/lib/genres.ts`), e o dono pode mudar.
 - **Privacidade do livro**: aberto, bloqueado (só o dono empresta) ou escondido (só o dono vê).
 - **PDF**: fica só no aparelho, no IndexedDB, e abre no leitor do app (pdf.js). Nada vai para o servidor.
-- **Capas**: vêm do Open Library e, para edições brasileiras com ISBN, da BrasilAPI, grátis e sem chave. O Google Livros entra por último. O app procura sozinho as que faltam e o dono pode escolher outra. `/capa/<id>` entrega a imagem com cache.
+- **Capas**: vêm do Open Library e, para edições brasileiras com ISBN, da BrasilAPI, grátis e sem chave. O Google Livros entra por último. Sem capa em nenhum deles, o dono tira uma foto, guardada em `cover_photo`. O app procura sozinho as que faltam e o dono pode escolher outra. `/capa/<id>` entrega a imagem com cache.
 - **Sugestões**: "Para ler agora" sai da estante e das notas, e "Para comprar" traz do Open Library os livros mais procurados em português dos autores e gêneros da estante, com busca pronta nas lojas (`src/lib/suggestions.ts`).
 - **Empréstimos**: busca de quem pegou, entre a família, os amigos, qualquer pessoa com conta no app ou só um nome, para quem não tem conta.
 - **Histórico**: tudo que saiu e voltou, por pessoa e por livro.

@@ -3,6 +3,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import {
   book,
+  coverPhoto,
   family,
   familyHouse,
   familyInvite,
@@ -18,7 +19,7 @@ import {
   resident,
   user,
 } from "@/db/schema";
-import { cleanCoverUrl } from "./covers";
+import { cleanCoverUrl, photoCover } from "./covers";
 import { cleanGenre, cleanThemes } from "./genres";
 
 /** Erro com texto pronto para mostrar na tela. */
@@ -491,17 +492,40 @@ export async function deletePerson(db: Db, userId: string, personId: string) {
 
 // ---- Capas ----
 
-export async function setCover(db: Db, userId: string, bookId: string, url: string | null) {
-  const coverUrl = cleanCoverUrl(url);
-  if (url && !coverUrl) throw new UserError("Essa capa não pode ser usada.");
+async function putCover(tx: Tx, userId: string, bookId: string, coverUrl: string | null) {
   const updated = isUuid(bookId)
-    ? await db
+    ? await tx
         .update(book)
         .set({ coverUrl, coverCheckedAt: new Date() })
         .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
         .returning({ id: book.id })
     : [];
   if (!updated.length) throw new UserError("Só o dono pode trocar a capa.");
+  await tx.delete(coverPhoto).where(eq(coverPhoto.bookId, bookId));
+}
+
+export async function setCover(db: Db, userId: string, bookId: string, url: string | null) {
+  const coverUrl = cleanCoverUrl(url);
+  if (url && !coverUrl) throw new UserError("Essa capa não pode ser usada.");
+  await db.transaction((tx) => putCover(tx, userId, bookId, coverUrl));
+}
+
+export const MAX_COVER = 600_000;
+
+/** Usa a foto que o dono tirou da capa. */
+export async function setCoverPhoto(db: Db, userId: string, bookId: string, data: Uint8Array) {
+  const jpeg = data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+  if (!jpeg || data.byteLength > MAX_COVER) throw new UserError("Essa foto não funciona aqui. Tente outra.");
+  const id = crypto.randomUUID();
+  await db.transaction(async (tx) => {
+    await putCover(tx, userId, bookId, photoCover(id));
+    await tx.insert(coverPhoto).values({ id, bookId, data });
+  });
+}
+
+export async function getCoverPhoto(db: Db, id: string) {
+  const [found] = await db.select({ data: coverPhoto.data }).from(coverPhoto).where(eq(coverPhoto.id, id));
+  return found?.data ?? null;
 }
 
 const needsCover = and(isNull(book.coverUrl), isNull(book.coverCheckedAt));

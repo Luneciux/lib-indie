@@ -487,3 +487,15 @@ test("outra família não vê nem mexe nas minhas casas", async () => {
   await expect(lib.addHouse(db, "duda", silva, { name: "X", address: "" })).rejects.toThrow("não está nessa");
   await expect(lib.addHouse(db, "caio", "", { name: "X", address: "" })).rejects.toThrow("Crie a família");
 });
+
+test("foto da capa: só o dono põe, e trocar de capa apaga a foto", async () => {
+  const [{ id }] = (await lib.addBooks(db, "ana", [{ title: "A Anatomia de um Luto" }])) as [{ id: string }];
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1]);
+  await expect(lib.setCoverPhoto(db, "bia", id, jpeg)).rejects.toThrow("Só o dono");
+  await expect(lib.setCoverPhoto(db, "ana", id, new Uint8Array([1, 2, 3]))).rejects.toThrow("não funciona");
+  await lib.setCoverPhoto(db, "ana", id, jpeg);
+  const photo = (await lib.getBook(db, "ana", id))!.coverUrl!.split("/").pop()!;
+  expect([...(await lib.getCoverPhoto(db, photo))!]).toEqual([...jpeg]);
+  await lib.setCover(db, "ana", id, null);
+  expect(await lib.getCoverPhoto(db, photo)).toBeNull();
+});
