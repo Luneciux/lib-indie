@@ -222,7 +222,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           </ActionForm>
         ),
       },
-      { label: "Trocar capa", panel: coverPicker },
+      { label: "Trocar ou ajustar a capa", panel: coverPicker },
       {
         label: "Box ou continuações",
         hint: mySet ? mySet.name : "Junte os livros que andam juntos",

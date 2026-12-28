@@ -21,7 +21,7 @@ const WHOLE: Quad = [
 const ARROWS: Record<string, Point> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
 /** Já começa em volta do livro quando o fundo é liso. */
-function guess(photo: HTMLCanvasElement): Quad {
+function guess(photo: HTMLCanvasElement, start: Quad): Quad {
   const small = document.createElement("canvas");
   const scale = 160 / Math.max(photo.width, photo.height);
   small.width = Math.max(1, Math.round(photo.width * scale));
@@ -29,15 +29,15 @@ function guess(photo: HTMLCanvasElement): Quad {
   const paint = small.getContext("2d")!;
   paint.drawImage(photo, 0, 0, small.width, small.height);
   const box = findBook(paint.getImageData(0, 0, small.width, small.height).data, small.width, small.height);
-  if (!box) return START;
+  if (!box) return start;
   const [r, b] = [box.x + box.w, box.y + box.h];
   return [{ x: box.x, y: box.y }, { x: r, y: box.y }, { x: r, y: b }, { x: box.x, y: b }];
 }
 
-type Props = { file: Blob; saving: boolean; onDone: (photo: Blob) => void; onCancel: () => void };
+type Props = { file: Blob; /** Imagem pronta, colada ou de catálogo: começa inteira, para não cortar nada sem querer. */ whole: boolean; saving: boolean; onDone: (photo: Blob) => void; onCancel: () => void };
 
 /** Ajuste da foto da capa: leva os quatro cantos até os do livro, e a capa sai recortada e reta. */
-export function PhotoAdjust({ file, saving, onDone, onCancel }: Props) {
+export function PhotoAdjust({ file, whole, saving, onDone, onCancel }: Props) {
   const [photo, setPhoto] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const [quad, setQuad] = useState<Quad>(START);
   const [held, setHeld] = useState<number | null>(null);
@@ -49,7 +49,7 @@ export function PhotoAdjust({ file, saving, onDone, onCancel }: Props) {
 
   const put = (canvas: HTMLCanvasElement) => {
     setPhoto({ canvas, url: canvas.toDataURL("image/jpeg", 0.85) });
-    setQuad(guess(canvas));
+    setQuad(guess(canvas, whole ? WHOLE : START));
   };
   useEffect(() => {
     let gone = false;
@@ -60,7 +60,7 @@ export function PhotoAdjust({ file, saving, onDone, onCancel }: Props) {
     return () => {
       gone = true;
     };
-  }, [file]);
+  }, [file]); // Colar outra imagem com o ajuste aberto troca a foto.
 
   // A prévia espera o dedo sair do canto.
   const fine = isFrame(quad);

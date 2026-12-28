@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { setCover, setCoverPhoto } from "@/app/actions";
-import { coverSrc, isPhotoCover } from "@/lib/covers";
+import { coverSrc } from "@/lib/covers";
 import { shrinkPhoto } from "@/lib/photo";
 import { BarcodeScanner } from "./barcode-scanner";
 import { PhotoAdjust } from "./photo-adjust";
@@ -26,7 +26,7 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
   /** As imagens são da edição do ISBN, e não só do mesmo título. */
   const [exact, setExact] = useState(false);
   /** A foto que está sendo ajustada, antes de guardar. */
-  const [raw, setRaw] = useState<Blob | null>(null);
+  const [raw, setRaw] = useState<{ image: Blob; whole: boolean } | null>(null);
   const [saving, start] = useTransition();
   const closeSheet = useCloseSheet();
   const close = onDone ?? closeSheet;
@@ -67,14 +67,17 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
   };
 
   // No computador, Ctrl+V em qualquer lugar da tela também vale.
-  const latest = useRef(sendPhoto);
-  latest.current = sendPhoto;
+  const adjust = (image: Blob) => {
+    setError("");
+    setRaw({ image, whole: true });
+  };
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const image = imageIn(event.clipboardData);
       if (!image) return;
       event.preventDefault();
-      latest.current(image);
+      setError("");
+      setRaw({ image, whole: true });
     };
     document.addEventListener("paste", paste);
     return () => document.removeEventListener("paste", paste);
@@ -85,7 +88,7 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
     try {
       for (const item of await navigator.clipboard.read()) {
         const type = item.types.find((t) => t.startsWith("image/"));
-        if (type) return sendPhoto(await item.getType(type));
+        if (type) return adjust(await item.getType(type));
       }
       setError("Não tem imagem copiada. Abra a imagem no Google, segure nela ou clique com o botão direito, e toque em Copiar imagem.");
     } catch {
@@ -102,18 +105,19 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
 
   const adjustCurrent = async () => {
     try {
-      const response = await fetch(coverSrc(current!));
+      const src = coverSrc(current!);
+      const response = await fetch(src.startsWith("/") ? src : `/api/cover-file?book=${bookId}`);
       if (!response.ok) throw new Error();
-      setRaw(await response.blob());
+      setRaw({ image: await response.blob(), whole: true });
     } catch {
-      setError("Não deu para abrir a foto de agora. Tente de novo.");
+      setError("Não deu para abrir a capa de agora. Tente de novo.");
     }
   };
 
   if (raw)
     return (
       <>
-        <PhotoAdjust file={raw} saving={saving} onDone={sendPhoto} onCancel={() => setRaw(null)} />
+        <PhotoAdjust file={raw.image} whole={raw.whole} saving={saving} onDone={sendPhoto} onCancel={() => setRaw(null)} />
         {error && (
           <p className="error" role="alert">
             {error}
@@ -124,6 +128,11 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
 
   return (
     <>
+      {current && (
+        <button type="button" className="button quiet" disabled={saving} onClick={adjustCurrent}>
+          Ajustar a capa de agora
+        </button>
+      )}
       {error ? (
         <p className="error" role="alert">
           {error}
@@ -162,14 +171,10 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
         {saving ? "Guardando…" : "Tirar ou escolher uma foto da capa"}
         <input type="file" accept="image/*" disabled={saving} onChange={(e) => {
           setError("");
-          setRaw(e.target.files?.[0] ?? null);
+          const image = e.target.files?.[0];
+          if (image) setRaw({ image, whole: false });
         }} />
       </label>
-      {current && isPhotoCover(current) && (
-        <button type="button" className="button quiet" disabled={saving} onClick={adjustCurrent}>
-          Ajustar a foto de agora
-        </button>
-      )}
       <div className="paste">
         <a href={imageSearch(title, author)} target="_blank" rel="noreferrer" className="button quiet">
           Procurar no Google
@@ -178,7 +183,7 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
           Colar imagem
         </button>
       </div>
-      <p className="hint">No Google, abra a capa certa, copie a imagem e volte aqui para colar.</p>
+      <p className="hint">No Google, abra a capa certa, copie a imagem e volte aqui para colar. Depois você ajusta os cantos.</p>
       <BarcodeScanner
         onRead={(code) => {
           setScanned(true);
