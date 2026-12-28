@@ -841,3 +841,6 @@ details.outside { width: 100%; text-align: left; }
 .stepper output { min-width: 1.6rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .titles-link { background: color-mix(in srgb, var(--sky) 45%, var(--card)); }
 .notice-line { padding: .7rem 1rem; border-radius: 1rem; background: var(--wash); overflow-wrap: anywhere; }
+
+.paste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; width: 100%; }
+.paste .button { width: 100%; padding-inline: .6rem; }

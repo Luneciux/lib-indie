@@ -10,7 +10,7 @@ export default async function Capas() {
   const user = await requireUser("/capas");
   const books = (await getShelf(getDb(), user.id)).filter((b) => b.ownerId === user.id && !b.coverUrl);
   return (
-    <Screen block back="/" title="Livros sem capa" tagline="Toque na capa certa, leia o código de barras ou tire uma foto">
+    <Screen block back="/" title="Livros sem capa" tagline="Toque na capa certa, cole uma do Google ou tire uma foto">
       {books.length ? (
         <CoverRun books={books.map(({ id, title, author }) => ({ id, title, author }))} />
       ) : (

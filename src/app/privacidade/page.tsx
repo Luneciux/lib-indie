@@ -45,7 +45,7 @@ export default function Privacidade() {
       <h2>Serviços usados</h2>
       <ul>
         <li>Vercel hospeda o app e Neon guarda o banco de dados. Os dois podem manter os dados fora do Brasil.</li>
-        <li>A foto que você tira da capa de um livro fica guardada no app e aparece para quem vê esse livro. Trocar a capa ou apagar o livro apaga a foto.</li>
+        <li>A foto que você tira da capa de um livro, ou a imagem que você cola, fica guardada no app e aparece para quem vê esse livro. Trocar a capa ou apagar o livro apaga a foto.</li>
         <li>Open Library, Google Livros e BrasilAPI recebem o título, autor ou ISBN buscado, também quando o app procura sozinho a capa de um livro. Para sugerir livros, o Open Library recebe o nome de autores e gêneros da sua estante, sem dizer de quem ela é. As capas do Open Library e da BrasilAPI chegam pelo próprio app, e as do Google são carregadas direto do Google.</li>
         <li>Na importação por foto, você pode enviar a foto por conta própria para a IA que escolher, e aí o app não a recebe. Se o botão de ler a foto pelo app estiver ligado, ela passa pelo app e vai para o Groq, que lê os títulos. O app não guarda a foto.</li>
         <li>Quando você toca em “Gerar a nota pelo áudio”, o áudio e o título do livro vão para o Groq, que devolve o texto e uma sugestão de respostas. Sem esse toque, o áudio fica só no app. O Groq informa que não guarda, por padrão, o que recebe.</li>

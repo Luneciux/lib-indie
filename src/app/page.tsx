@@ -125,7 +125,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
                     </>
                   }
                 >
-                  <CoverPicker bookId={b.id} current={null} />
+                  <CoverPicker bookId={b.id} title={b.title} author={b.author} current={null} />
                 </Sheet>
               </li>
             ))}

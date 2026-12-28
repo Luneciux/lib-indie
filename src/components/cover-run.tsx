@@ -33,6 +33,8 @@ export function CoverRun({ books }: { books: Item[] }) {
       {book.author && <p>{book.author}</p>}
       <CoverPicker
         bookId={book.id}
+        title={book.title}
+        author={book.author}
         current={null}
         onDone={() => {
           setDone(done + 1);

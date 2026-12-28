@@ -207,7 +207,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           </ActionForm>
         ),
       },
-      { label: "Trocar capa", panel: <CoverPicker bookId={book.id} current={book.coverUrl} /> },
+      { label: "Trocar capa", panel: <CoverPicker bookId={book.id} title={book.title} author={book.author} current={book.coverUrl} /> },
       {
         label: "Quem pode ver",
         hint: privacy.label,

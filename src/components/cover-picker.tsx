@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { setCover, setCoverPhoto } from "@/app/actions";
 import { coverSrc } from "@/lib/covers";
 import { shrinkPhoto } from "@/lib/photo";
 import { BarcodeScanner } from "./barcode-scanner";
 import { useCloseSheet } from "./sheet";
 
-type Props = { bookId: string; current: string | null; /** Sem isso, fecha a folha onde está. */ onDone?: () => void };
+type Props = { bookId: string; title: string; author: string; current: string | null; /** Sem isso, fecha a folha onde está. */ onDone?: () => void };
 
-export function CoverPicker({ bookId, current, onDone }: Props) {
+/** A busca de imagens, já com o livro escrito. */
+const imageSearch = (title: string, author: string) =>
+  `https://www.google.com/search?${new URLSearchParams({ tbm: "isch", q: `${title} ${author} capa do livro`.replace(/\s+/g, " ") })}`;
+
+const imageIn = (data: DataTransfer | null) => [...(data?.files ?? [])].find((f) => f.type.startsWith("image/"));
+
+export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
   const [covers, setCovers] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   /** O número da contracapa, já enviado. Vazio procura pelo título. */
@@ -39,7 +45,7 @@ export function CoverPicker({ bookId, current, onDone }: Props) {
     return () => request.abort();
   }, [bookId, isbn]);
 
-  const sendPhoto = (file: File | undefined) => {
+  const sendPhoto = (file: Blob | undefined) => {
     if (!file) return;
     start(async () => {
       try {
@@ -53,6 +59,33 @@ export function CoverPicker({ bookId, current, onDone }: Props) {
         setError("Não deu para usar essa foto. Tente de novo.");
       }
     });
+  };
+
+  // No computador, Ctrl+V em qualquer lugar da tela também vale.
+  const latest = useRef(sendPhoto);
+  latest.current = sendPhoto;
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      const image = imageIn(event.clipboardData);
+      if (!image) return;
+      event.preventDefault();
+      latest.current(image);
+    };
+    document.addEventListener("paste", paste);
+    return () => document.removeEventListener("paste", paste);
+  }, []);
+
+  const pasteImage = async () => {
+    setError("");
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) return sendPhoto(await item.getType(type));
+      }
+      setError("Não tem imagem copiada. Abra a imagem no Google, segure nela ou clique com o botão direito, e toque em Copiar imagem.");
+    } catch {
+      setError("O navegador não deixou colar. Salve a imagem e escolha ela em “Tirar ou escolher uma foto da capa”.");
+    }
   };
 
   const choose = (url: string | null) =>
@@ -76,7 +109,7 @@ export function CoverPicker({ bookId, current, onDone }: Props) {
               ? isbn && !exact
                 ? "Não achei a imagem desta edição. Veja se alguma destas é igual à sua."
                 : "Toque na capa igual à sua."
-              : (isbn ? "Nenhum catálogo tem a imagem desta edição. Tire uma foto da capa." : "Não achei imagens deste livro. Tire uma foto da capa ou use o código de barras.")}
+              : (isbn ? "Nenhum catálogo tem a imagem desta edição. Procure no Google ou tire uma foto da capa." : "Não achei imagens deste livro. Procure no Google, tire uma foto da capa ou use o código de barras.")}
         </p>
       )}
       <ul className="covers" aria-busy={saving}>
@@ -102,6 +135,15 @@ export function CoverPicker({ bookId, current, onDone }: Props) {
         {saving ? "Guardando…" : "Tirar ou escolher uma foto da capa"}
         <input type="file" accept="image/*" disabled={saving} onChange={(e) => sendPhoto(e.target.files?.[0])} />
       </label>
+      <div className="paste">
+        <a href={imageSearch(title, author)} target="_blank" rel="noreferrer" className="button quiet">
+          Procurar no Google
+        </a>
+        <button type="button" className="button quiet" disabled={saving} onClick={pasteImage}>
+          Colar imagem
+        </button>
+      </div>
+      <p className="hint">No Google, abra a capa certa, copie a imagem e volte aqui para colar.</p>
       <BarcodeScanner
         onRead={(code) => {
           setScanned(true);
