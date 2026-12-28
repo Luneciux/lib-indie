@@ -92,62 +92,6 @@ export const family = pgTable("family", {
   createdAt: now("created_at"),
 });
 
-// As três tabelas abaixo e invite.viewer são das famílias amigas, que saíram do app em dezembro de 2026.
-// Ninguém mais lê nem grava nelas. Podem ser apagadas junto com a limpeza da base.
-
-/** Famílias amigas: uma linha por par, sempre com familyA < familyB. */
-export const familyLink = pgTable(
-  "family_link",
-  {
-    familyA: uuid("family_a")
-      .notNull()
-      .references(() => family.id, { onDelete: "cascade" }),
-    familyB: uuid("family_b")
-      .notNull()
-      .references(() => family.id, { onDelete: "cascade" }),
-    createdAt: now("created_at"),
-  },
-  (t) => [
-    primaryKey({ columns: [t.familyA, t.familyB] }),
-    index("family_link_b_idx").on(t.familyB),
-    check("family_link_order", sql`${t.familyA} < ${t.familyB}`),
-  ],
-);
-
-/** Pedido para virar família amiga. Quem recebe escolhe com qual família aceita. */
-export const familyLinkRequest = pgTable(
-  "family_link_request",
-  {
-    familyId: uuid("family_id")
-      .notNull()
-      .references(() => family.id, { onDelete: "cascade" }),
-    fromUserId: text("from_user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    toUserId: text("to_user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    createdAt: now("created_at"),
-  },
-  (t) => [primaryKey({ columns: [t.familyId, t.toUserId] }), index("family_link_request_to_idx").on(t.toUserId)],
-);
-
-/** Quem o dono chamou para só olhar a família. Sem acceptedAt, o convite ainda espera resposta. */
-export const familyViewer = pgTable(
-  "family_viewer",
-  {
-    familyId: uuid("family_id")
-      .notNull()
-      .references(() => family.id, { onDelete: "cascade" }),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    createdAt: now("created_at"),
-    acceptedAt: when("accepted_at"),
-  },
-  (t) => [primaryKey({ columns: [t.familyId, t.userId] }), index("family_viewer_user_idx").on(t.userId)],
-);
-
 /** Uma família pode ter várias casas, e uma casa pode fazer parte de várias famílias (family_house). */
 export const house = pgTable(
   "house",
@@ -303,8 +247,6 @@ export const invite = pgTable("invite", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   familyId: uuid("family_id").references(() => family.id, { onDelete: "cascade" }),
-  /** Só em links antigos, que não valem mais. */
-  viewer: boolean("viewer").notNull().default(false),
   expiresAt: when("expires_at").notNull(),
   createdAt: now("created_at"),
 });

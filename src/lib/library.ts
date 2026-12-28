@@ -1268,7 +1268,7 @@ export async function getInvite(db: Db, code: string) {
     .from(invite)
     .innerJoin(user, eq(user.id, invite.fromUserId))
     .leftJoin(family, eq(family.id, invite.familyId))
-    .where(and(eq(invite.code, code), eq(invite.viewer, false), gt(invite.expiresAt, new Date())));
+    .where(and(eq(invite.code, code), gt(invite.expiresAt, new Date())));
   return row ?? null;
 }
 

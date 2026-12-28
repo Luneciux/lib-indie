@@ -101,13 +101,6 @@ test("no mapa, a família fica no meio e os amigos de fora em volta", async () =
   expect(map.map((p) => [p.kind, p.name, p.people.length])).toEqual([["minha", "Silva", 2], ["amigo", "caio", 1]]);
 });
 
-test("link antigo, de só olhar a família, não vale mais", async () => {
-  await db.insert(schema.invite).values({ code: "velho", fromUserId: "ana", familyId: silva, viewer: true, expiresAt: new Date(Date.now() + 1e8) });
-  expect(await lib.getInvite(db, "velho")).toBeNull();
-  await expect(lib.acceptInvite(db, "duda", "velho")).rejects.toThrow("venceu");
-  await expect(lib.claimInvite(db, "duda", "velho")).rejects.toThrow("venceu");
-});
-
 test("quero ler entra uma vez, sem acento fazer diferença, e sai", async () => {
   const book = { title: "Memórias Póstumas", author: "Machado de Assis", coverUrl: "https://ruim.example.com/x.jpg" };
   await setWish(db, "ana", book, true);
