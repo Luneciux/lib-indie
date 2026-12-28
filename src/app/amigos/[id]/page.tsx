@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AudioPlayer } from "@/components/audio-player";
 import { Avatar } from "@/components/avatar";
+import { StoreLinks } from "@/components/buy-panel";
 import { Cover } from "@/components/cover";
 import { OpenFromHash } from "@/components/open-from-hash";
 import { Screen } from "@/components/screen";
@@ -70,6 +71,7 @@ export default async function EstanteAmiga({ params }: { params: Promise<{ id: s
                         ))}
                       </div>
                       <WishButton book={{ title: b.title, author: b.author, coverUrl: b.coverUrl }} on={wanted.some((w) => w.key === titleKey(b.title))} />
+                      {!b.owned && <StoreLinks book={b} />}
                     </Sheet>
                   </li>
                 ))}

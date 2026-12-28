@@ -24,7 +24,7 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
     );
 
   // Quem já tem família compara as duas antes de entrar.
-  const mine = user && invite.familyId ? await getFamilies(getDb(), user.id) : [];
+  const mine = user && invite.familyId && !invite.viewer ? await getFamilies(getDb(), user.id) : [];
   const others = mine.some((f) => f.id === invite.familyId) ? [] : mine;
 
   const home = user && (await getMyHouse(getDb(), user.id));
@@ -32,12 +32,16 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
   return (
     <main className="welcome">
       <h1>
-        {invite.familyName
+        {invite.viewer
+          ? `${invite.fromName} chamou você para ver a família ${invite.familyName}`
+          : invite.familyName
           ? `${invite.fromName} chamou você para a família ${invite.familyName}`
           : `${invite.fromName} quer ser seu amigo na estante`}
       </h1>
       <p>
-        {invite.familyName
+        {invite.viewer
+          ? "Você vai ver os livros, as notas e o que cada um quer ler, sem entrar na família. Ela não passa a ver os seus livros."
+          : invite.familyName
           ? "Vocês vão ver a mesma estante, com os livros de todos e com quem está cada um."
           : "Vocês vão ver os livros um do outro e poder emprestar pela conta."}
       </p>
@@ -53,12 +57,12 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
       {user ? (
         <ActionForm
           action={acceptInvite}
-          submit={!home ? "Criar a minha casa e entrar" : others.length ? "Ficar nas duas" : "Aceitar convite"}
+          submit={invite.viewer ? "Ver a família" : !home ? "Criar a minha casa e entrar" : others.length ? "Ficar nas duas" : "Aceitar convite"}
           tone={others.length ? "quiet" : "main"}
           pendingLabel="Entrando…"
-          hidden={{ code }}
+          hidden={{ code, ...(invite.viewer && { viewer: "on" }) }}
         >
-          {!home && (
+          {!home && !invite.viewer && (
             <>
               <label>
                 Nome da sua casa
@@ -70,14 +74,14 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
               </label>
             </>
           )}
-          {home && invite.familyId && <WithoutBooks />}
+          {home && invite.familyId && !invite.viewer && <WithoutBooks />}
         </ActionForm>
       ) : (
         <Link href={`/entrar?next=${encodeURIComponent(`/convite/${code}`)}`} className="button main">
           Entrar para aceitar
         </Link>
       )}
-      {!user && invite.familyId && <p>Depois de entrar, você só dá um nome para a sua casa. Os livros podem vir depois.</p>}
+      {!user && invite.familyId && !invite.viewer && <p>Depois de entrar, você só dá um nome para a sua casa. Os livros podem vir depois.</p>}
     </main>
   );
 }

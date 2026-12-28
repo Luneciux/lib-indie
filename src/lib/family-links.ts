@@ -1,10 +1,11 @@
-import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, family, familyLink, familyLinkRequest, familyMember, loan, user } from "@/db/schema";
-import { getFamilies, getFriends, isUuid, requireAdmin, UserError } from "./library";
+import { book, family, familyLink, familyLinkRequest, familyMember, familyViewer, loan, user } from "@/db/schema";
+import { getFamilies, getFriends, isUuid, requireAdmin, requireFamily, requireOwner, UserError } from "./library";
 
-// Famílias amigas veem os livros e as avaliações uma da outra, para trocar recomendações.
-// Nunca veem livro escondido, com quem está cada um nem se está emprestado, casas, endereços nem pessoas cadastradas.
+// Família amiga é uma de que não faço parte, mas posso olhar: o dono dela me chamou como visita.
+// As ligações antigas entre duas famílias, em que todos de uma veem a outra, continuam valendo até alguém desfazer.
+// Quem olha vê os livros e as avaliações, e nunca livro escondido, com quem está cada um nem se está emprestado, casas, endereços nem pessoas cadastradas.
 
 const pair = (a: string, b: string) => (a < b ? { familyA: a, familyB: b } : { familyA: b, familyB: a });
 const isPair = (a: string, b: string) => {
@@ -12,13 +13,44 @@ const isPair = (a: string, b: string) => {
   return and(eq(familyLink.familyA, familyA), eq(familyLink.familyB, familyB));
 };
 
-export async function askFamilyLink(db: Db, userId: string, familyId: string, toUserId: string) {
-  const mine = await requireAdmin(db, userId, familyId);
+// ---- Visitas ----
+
+/** O dono chama alguém para só olhar a família. A pessoa responde pelo sino. */
+export async function inviteViewer(db: Db, userId: string, familyId: string, toUserId: string) {
+  const mine = await requireOwner(db, userId, familyId);
   if (mine.members.some((m) => m.id === toUserId)) throw new UserError("Essa pessoa já é da família.");
   const [found] = await db.select({ id: user.id }).from(user).where(eq(user.id, toUserId));
   if (!found) throw new UserError("Essa conta não existe mais.");
-  await db.insert(familyLinkRequest).values({ familyId, fromUserId: userId, toUserId }).onConflictDoNothing();
+  await db.insert(familyViewer).values({ familyId, userId: toUserId }).onConflictDoNothing();
 }
+
+const viewerIs = (familyId: string, userId: string) => and(eq(familyViewer.familyId, familyId), eq(familyViewer.userId, userId));
+
+export async function acceptView(db: Db, userId: string, familyId: string) {
+  const done = isUuid(familyId)
+    ? await db.update(familyViewer).set({ acceptedAt: new Date() }).where(viewerIs(familyId, userId)).returning({ id: familyViewer.familyId })
+    : [];
+  if (!done.length) throw new UserError("Este convite foi cancelado.");
+}
+
+/** Recusa, deixa de ver, ou o dono cancela e tira a visita. */
+export async function removeViewer(db: Db, userId: string, familyId: string, who: string) {
+  if (who !== userId) await requireOwner(db, userId, familyId);
+  if (isUuid(familyId)) await db.delete(familyViewer).where(viewerIs(familyId, who));
+}
+
+/** Quem olha esta família de fora. Só quem é dela pode saber. */
+export async function getViewers(db: Db, userId: string, familyId: string) {
+  await requireFamily(db, userId, familyId);
+  return db
+    .select({ id: user.id, name: user.name, image: user.image, acceptedAt: familyViewer.acceptedAt })
+    .from(familyViewer)
+    .innerJoin(user, eq(user.id, familyViewer.userId))
+    .where(eq(familyViewer.familyId, familyId))
+    .orderBy(asc(user.name));
+}
+
+// ---- Ligação entre duas famílias ----
 
 /** Quem aceita diz com qual das famílias dele. */
 export async function answerFamilyLink(db: Db, userId: string, familyId: string, withFamilyId: string | null) {
@@ -42,19 +74,27 @@ export async function removeFamilyLink(db: Db, userId: string, familyId: string,
   if (isUuid(otherId)) await db.delete(familyLink).where(isPair(familyId, otherId));
 }
 
-/** Famílias amigas das minhas, com qual das minhas cada uma se ligou. */
+/** Famílias que posso olhar, por convite do dono ou porque uma das minhas se ligou a ela. */
 export async function getLinkedFamilies(db: Db, userId: string) {
   const mine = await getFamilies(db, userId);
   const ids = mine.map((f) => f.id);
-  if (!ids.length) return [];
-  const links = await db.select().from(familyLink).where(or(inArray(familyLink.familyA, ids), inArray(familyLink.familyB, ids)));
+  const [links, views] = await Promise.all([
+    ids.length ? db.select().from(familyLink).where(or(inArray(familyLink.familyA, ids), inArray(familyLink.familyB, ids))) : [],
+    db
+      .select({ id: familyViewer.familyId })
+      .from(familyViewer)
+      .where(and(eq(familyViewer.userId, userId), isNotNull(familyViewer.acceptedAt))),
+  ]);
   // Quem está nas duas já vê a outra por inteiro.
-  const others = links
-    .flatMap((l) => [
-      { id: l.familyB, through: l.familyA },
-      { id: l.familyA, through: l.familyB },
-    ])
-    .filter((l) => ids.includes(l.through) && !ids.includes(l.id));
+  const others: { id: string; through: string | null }[] = [
+    ...links
+      .flatMap((l) => [
+        { id: l.familyB, through: l.familyA },
+        { id: l.familyA, through: l.familyB },
+      ])
+      .filter((l) => ids.includes(l.through)),
+    ...views.map((v) => ({ id: v.id, through: null })),
+  ].filter((o) => !ids.includes(o.id));
   if (!others.length) return [];
   const rows = await db
     .select({ id: family.id, name: family.name, city: family.city, userId: familyMember.userId, shares: familyMember.sharesBooks })
@@ -66,7 +106,10 @@ export async function getLinkedFamilies(db: Db, userId: string) {
     id,
     name,
     city,
-    through: others.filter((o) => o.id === id).map((o) => mine.find((f) => f.id === o.through)!),
+    /** As minhas famílias ligadas a esta. */
+    through: mine.filter((f) => others.some((o) => o.id === id && o.through === f.id)),
+    /** Vejo por convite do dono. */
+    viewer: views.some((v) => v.id === id),
     members: rows.filter((r) => r.id === id).map((r) => r.userId),
     /** Quem mostra os livros na família. */
     owners: rows.filter((r) => r.id === id && r.shares).map((r) => r.userId),

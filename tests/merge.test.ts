@@ -144,14 +144,14 @@ test("lê, termina e avalia uma vez por obra", async () => {
   await expect(reads.saveReview(db, "duda", a, { answers: { geral: 5 }, comment: "" })).rejects.toThrow("não encontrado");
 });
 
-test("família amiga vê livros e notas, e nada além disso", async () => {
+test("famílias ligadas veem livros e notas, e nada além disso", async () => {
   const silva = await lib.createFamily(db, "ana", "Silva");
   const souza = await lib.createFamily(db, "bia", "Souza");
   await lib.renameFamily(db, "ana", silva, "Silva", "Recife");
   const book = await add("ana", "Vidas Secas");
   await lib.setPrivacy(db, "ana", await add("ana", "Diário"), "escondido");
   await reads.saveReview(db, "ana", book, { answers: { geral: 5 }, comment: "", audio: { type: "audio/webm", data: new Uint8Array([7]) } });
-  await links.askFamilyLink(db, "ana", silva, "bia");
+  await db.insert(schema.familyLinkRequest).values({ familyId: silva, fromUserId: "ana", toUserId: "bia" });
   expect((await lib.getNotices(db, "bia")).links).toMatchObject([{ id: silva, familyName: "Silva", city: "Recife" }]);
   expect(await links.friendsOfMine(db, "bia")).toEqual([]);
   await expect(links.answerFamilyLink(db, "bia", silva, silva)).rejects.toThrow("outra família");

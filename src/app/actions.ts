@@ -404,9 +404,9 @@ export async function removeFriend(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.removeFriend(getDb(), userId, field(form, "friendId")));
 }
 
-export async function createInvite(kind: "amigo" | "familia", familyId?: string): Promise<Result> {
+export async function createInvite(kind: "amigo" | "familia" | "visita", familyId?: string): Promise<Result> {
   return run(async (userId) => ({
-    url: `${appUrl()}/convite/${await lib.createInvite(getDb(), userId, kind === "familia" ? "familia" : "amigo", familyId && String(familyId))}`,
+    url: `${appUrl()}/convite/${await lib.createInvite(getDb(), userId, kind === "familia" || kind === "visita" ? kind : "amigo", familyId && String(familyId))}`,
   }));
 }
 
@@ -419,7 +419,7 @@ export async function acceptInvite(_: Result, form: FormData): Promise<Result> {
     });
   });
   if (result.error) return result;
-  redirect(familyPage(id));
+  redirect(form.has("viewer") ? "/amigos" : familyPage(id));
 }
 
 /** Abre a comparação de quem recebeu um link e já tem família. */
@@ -459,8 +459,19 @@ export async function mergeFamilies(target: MergeTarget, input: MergeInput): Pro
 
 // ---- Famílias amigas ----
 
-export async function askFamilyLink(familyId: string, toUserId: string): Promise<Result> {
-  return run((userId) => links.askFamilyLink(getDb(), userId, String(familyId), String(toUserId)));
+export async function inviteViewer(familyId: string, toUserId: string): Promise<Result> {
+  return run((userId) => links.inviteViewer(getDb(), userId, String(familyId), String(toUserId)));
+}
+
+export async function acceptView(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => links.acceptView(getDb(), userId, field(form, "familyId")));
+  if (result.error) return result;
+  redirect("/amigos");
+}
+
+/** Sem dizer quem, sou eu que recuso ou deixo de ver. */
+export async function removeViewer(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => links.removeViewer(getDb(), userId, field(form, "familyId"), field(form, "userId") || userId));
 }
 
 export async function acceptFamilyLink(_: Result, form: FormData): Promise<Result> {

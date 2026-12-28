@@ -7,8 +7,8 @@ import {
   family,
   familyHouse,
   familyInvite,
-  familyLink,
   familyMember,
+  familyViewer,
   friendRequest,
   friendship,
   house,
@@ -182,9 +182,13 @@ export async function createDemo(db: Db, userId: string) {
       { userId: ids.helena, role: "dono" },
       { userId: ids.caio },
     ]);
-    await tx
-      .insert(familyLink)
-      .values([amiga, lima, costa].map((other) => (silva < other ? { familyA: silva, familyB: other } : { familyA: other, familyB: silva })));
+    // Duas famílias que já vejo de fora, um convite para ver a terceira, e uma visita na minha.
+    await tx.insert(familyViewer).values([
+      { familyId: amiga, userId, acceptedAt: ago(9) },
+      { familyId: lima, userId, acceptedAt: ago(4) },
+      { familyId: costa, userId },
+      { familyId: silva, userId: ids.marina, acceptedAt: ago(9) },
+    ]);
     const clube = await addFamily("Clube do livro (teste)", "", [rafa], [{ userId: ids.rafa, role: "dono" }]);
     await tx.insert(familyInvite).values({ familyId: clube, fromUserId: ids.rafa, toUserId: userId });
     await tx.insert(friendRequest).values({ fromUserId: ids.igor, toUserId: userId });

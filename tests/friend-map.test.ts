@@ -6,8 +6,9 @@ import { beforeAll, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { createDemo } from "@/lib/demo";
+import { acceptView } from "@/lib/family-links";
 import { getFriendMap } from "@/lib/friend-map";
-import { setMyHouse } from "@/lib/library";
+import { getNotices, setMyHouse } from "@/lib/library";
 import { frameOne, layoutMap, zoomAt } from "@/lib/map-layout";
 import { getWishes, setWish } from "@/lib/wishes";
 
@@ -19,14 +20,15 @@ beforeAll(async () => {
   await db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.com" });
   await setMyHouse(db, "ana", "", { name: "Casa da Ana", address: "" });
   await createDemo(db, "ana");
+  await acceptView(db, "ana", (await getNotices(db, "ana")).views[0]!.id);
 });
 
 const person = async (name: string) =>
-  (await getFriendMap(db, "ana")).planets.flatMap((p) => p.people).find((p) => p.name === `${name} (teste)`)!;
+  (await getFriendMap(db, "ana")).flatMap((p) => p.people).find((p) => p.name === `${name} (teste)`)!;
 const titles = (books: { title: string }[]) => books.map((b) => b.title);
 
 test("a minha família fica no meio e as amigas em volta", async () => {
-  const { planets } = await getFriendMap(db, "ana");
+  const planets = await getFriendMap(db, "ana");
   expect(planets.map((p) => [p.kind, p.name])).toEqual([
     ["minha", "Silva (teste)"],
     ["familia", "Costa (teste)"],

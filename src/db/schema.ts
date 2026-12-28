@@ -129,6 +129,22 @@ export const familyLinkRequest = pgTable(
   (t) => [primaryKey({ columns: [t.familyId, t.toUserId] }), index("family_link_request_to_idx").on(t.toUserId)],
 );
 
+/** Quem o dono chamou para só olhar a família. Sem acceptedAt, o convite ainda espera resposta. */
+export const familyViewer = pgTable(
+  "family_viewer",
+  {
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => family.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+    acceptedAt: when("accepted_at"),
+  },
+  (t) => [primaryKey({ columns: [t.familyId, t.userId] }), index("family_viewer_user_idx").on(t.userId)],
+);
+
 /** Uma família pode ter várias casas, e uma casa pode fazer parte de várias famílias (family_house). */
 export const house = pgTable(
   "house",
@@ -284,6 +300,8 @@ export const invite = pgTable("invite", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   familyId: uuid("family_id").references(() => family.id, { onDelete: "cascade" }),
+  /** Convite para só olhar a família, sem entrar nela. */
+  viewer: boolean("viewer").notNull().default(false),
   expiresAt: when("expires_at").notNull(),
   createdAt: now("created_at"),
 });

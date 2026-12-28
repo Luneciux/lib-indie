@@ -211,7 +211,11 @@ export function FriendMap({ planets }: { planets: Planet[] }) {
                     className="planet-halo"
                     style={{ width: spot.halo * 2, height: spot.halo * 2 }}
                     aria-label={`Ver de perto: ${nameOf(p)}`}
-                    onClick={() => setTarget(i)}
+                    onClick={(e) => {
+                      setTarget(i);
+                      // Sem isto, apertar qualquer tecla depois desenha o contorno do foco em volta da família.
+                      if (e.detail > 0) e.currentTarget.blur();
+                    }}
                   />
                   {p.kind !== "amigo" && (
                     <span className="planet-core" aria-hidden>

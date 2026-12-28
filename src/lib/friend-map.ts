@@ -1,7 +1,7 @@
 import { desc, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { reading, review, user } from "@/db/schema";
-import { friendsOfMine, getLinkedFamilies } from "./family-links";
+import { friendsOfMine } from "./family-links";
 import { getFamilies, getShelf } from "./library";
 import { groupWorks, titleKey } from "./title";
 import { getWishes } from "./wishes";
@@ -16,17 +16,12 @@ export type Planet = { kind: "minha" | "familia" | "amigo"; id: string; name: st
 type Shelf = { id: string; title: string; author: string; coverUrl: string | null; ownerId: string }[];
 const MOST = 40;
 
-/** A família do meio é a pedida, ou a primeira que tem família amiga. */
-export async function getFriendMap(db: Db, userId: string, familyId?: string) {
-  const [families, linked, groups, shelf] = await Promise.all([
-    getFamilies(db, userId),
-    getLinkedFamilies(db, userId),
-    friendsOfMine(db, userId),
-    getShelf(db, userId),
-  ]);
-  const linkedTo = (id: string) => linked.filter((l) => l.through.some((t) => t.id === id));
-  const mine = families.find((f) => f.id === familyId) ?? families.find((f) => linkedTo(f.id).length) ?? families[0] ?? null;
-  const around = groups.filter((g) => g.kind === "amigo" || (mine && linkedTo(mine.id).some((l) => l.id === g.id)));
+/** No meio fica a minha primeira família. Em volta, as que só olho e os amigos que não estão em nenhuma delas. */
+export async function getFriendMap(db: Db, userId: string): Promise<Planet[]> {
+  const [families, groups, shelf] = await Promise.all([getFamilies(db, userId), friendsOfMine(db, userId), getShelf(db, userId)]);
+  const mine = families[0] ?? null;
+  const shown = [...(mine?.members.map((m) => m.id) ?? []), ...groups.flatMap((g) => (g.kind === "familia" ? g.owners : []))];
+  const around = groups.filter((g) => g.kind === "familia" || !shown.includes(g.id));
 
   const sharing = mine ? mine.members.filter((m) => m.sharesBooks || m.id === userId).map((m) => m.id) : [userId];
   const planets: { base: Omit<Planet, "people">; members: string[]; books: Shelf; href: (id: string) => string }[] = [
@@ -57,7 +52,7 @@ export async function getFriendMap(db: Db, userId: string, familyId?: string) {
   ]);
 
   const owned = new Set(shelf.map((b) => titleKey(b.title)));
-  const map = planets.map(({ base, members, books, href }): Planet => {
+  return planets.map(({ base, members, books, href }): Planet => {
     const byId = new Map(books.map((b) => [b.id, b]));
     // A estante amiga mostra uma obra uma vez, no endereço do primeiro exemplar.
     const first = new Map(base.kind === "minha" ? [] : groupWorks(books).flatMap((same) => same.map((b) => [b.id, same[0]!.id] as const)));
@@ -107,5 +102,4 @@ export async function getFriendMap(db: Db, userId: string, familyId?: string) {
         }),
     };
   });
-  return { families: families.map(({ id, name }) => ({ id, name })), center: mine?.id ?? null, planets: map };
 }

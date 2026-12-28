@@ -5,11 +5,13 @@ import {
   acceptFriend,
   acceptHouseInvite,
   acceptHouseRequest,
+  acceptView,
   declineFamilyInvite,
   declineFamilyLink,
   declineFriend,
   declineHouseInvite,
   declineHouseRequest,
+  removeViewer,
 } from "@/app/actions";
 import type { getNotices } from "@/lib/library";
 import { ActionForm } from "./action-form";
@@ -88,6 +90,22 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
             <ActionForm action={acceptFamilyInvite} submit={notices.mine.length ? "Ficar nas duas" : "Aceitar"} tone={notices.mine.length ? "quiet" : "main"} pendingLabel="Entrando…" hidden={{ inviteId: i.id }}>
               <WithoutBooks />
             </ActionForm>
+          </div>
+        </section>
+      ))}
+      {notices.views.map((v) => (
+        <section key={v.id} className="card notice">
+          <h2>
+            {v.ownerName} chamou você para ver a família {v.familyName}
+            {v.city && `, de ${v.city}`}
+          </h2>
+          <p className="hint">
+            {v.ownerEmail}. Você vê os livros, as notas e o que cada um quer ler, mas não entra na família. Ela não passa a ver os
+            seus livros.
+          </p>
+          <div className="answers">
+            <ActionForm action={removeViewer} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ familyId: v.id }} />
+            <ActionForm action={acceptView} submit="Aceitar" pendingLabel="Aceitando…" hidden={{ familyId: v.id }} />
           </div>
         </section>
       ))}

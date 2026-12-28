@@ -35,7 +35,9 @@ import { PersonFields } from "@/components/person-fields";
 import { PersonNode, type Node } from "@/components/person-node";
 import { Screen } from "@/components/screen";
 import { Sheet, type SheetItem } from "@/components/sheet";
+import { ViewerList } from "@/components/viewer-list";
 import { getDb } from "@/db";
+import { getViewers } from "@/lib/family-links";
 import { previewMyBooks } from "@/lib/family-roles";
 import { getMyHouseRequest, getResidents } from "@/lib/house-owner";
 import {
@@ -122,6 +124,7 @@ export default async function Familia({ searchParams }: Props) {
   const strangers = everyone.filter((p) => !p.inFamily);
   const choices = familyChoices(family ? [family] : [], houses);
   const sent = family ? await getSentInvites(db, family.id) : [];
+  const viewers = family ? await getViewers(db, user.id, family.id) : [];
   const preview = family && myself?.sharesBooks === false ? await previewMyBooks(db, user.id, family.id) : null;
   const history = (who: string): SheetItem => ({
     label: "Histórico",
@@ -173,7 +176,7 @@ export default async function Familia({ searchParams }: Props) {
               hint: role === "admin" ? "Volta a ser membro da família" : "Pode convidar, tirar membros e cuidar das casas",
               panel: (
                 <>
-                  <p>O admin convida pessoas, tira membros, cuida das casas e das famílias amigas. Só você muda o nome, apaga a família e dá admin.</p>
+                  <p>O admin convida pessoas, tira membros e cuida das casas. Só você muda o nome, apaga a família, dá admin e chama alguém para só olhar.</p>
                   <ActionForm
                     action={setAdmin}
                     submit={role === "admin" ? `Tirar o admin de ${m.name}` : `Dar admin para ${m.name}`}
@@ -470,7 +473,7 @@ export default async function Familia({ searchParams }: Props) {
                 Cidade <i>opcional</i>
                 <input name="city" maxLength={80} defaultValue={family.city} placeholder="Recife" autoComplete="off" />
               </label>
-              <p className="hint">A cidade aparece para as famílias amigas.</p>
+              <p className="hint">A cidade aparece para quem vê a família de fora.</p>
             </ActionForm>
           ),
         },
@@ -516,7 +519,7 @@ export default async function Familia({ searchParams }: Props) {
             </>
           ),
         },
-        { label: "Famílias amigas", hint: "Ver a estante e as notas delas", href: "/amigos" },
+        { label: "Famílias amigas", hint: "As que você pode ver sem fazer parte", href: "/amigos" },
         {
           label: "Sair da família",
           danger: true,
@@ -617,6 +620,21 @@ export default async function Familia({ searchParams }: Props) {
         <section className="card">
           <h2>Criar a família</h2>
           {familyForm("Criar família")}
+        </section>
+      )}
+      {family && (owner || viewers.length > 0) && (
+        <section className="card">
+          <h2>Quem só olha</h2>
+          <p className="hint">
+            Amigos de longe que veem os livros, as notas e o que cada um quer ler, sem entrar na família. Não veem casas, endereços nem
+            empréstimos.{!owner && " Quem chama e tira é o dono."}
+          </p>
+          <ViewerList familyId={family.id} viewers={viewers} owner={owner} />
+          {owner && (
+            <Sheet title={`Chamar para ver a família ${family.name}`} trigger="Chamar alguém para ver" triggerClass="button quiet">
+              <PeopleInviter viewers={{ id: family.id, members: family.members.map((m) => m.id), invited: viewers.map((v) => v.id) }} />
+            </Sheet>
+          )}
         </section>
       )}
       {(sent.length + toHouse.length > 0 || wanted) && (
