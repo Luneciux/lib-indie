@@ -14,6 +14,7 @@ import { PdfButton } from "@/components/pdf-button";
 import { PublicRating } from "@/components/public-rating";
 import { Screen } from "@/components/screen";
 import { SendText } from "@/components/share-link";
+import { WishButton } from "@/components/wish-button";
 import { Dots, Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
 import { formatDate, formatDay, isLate } from "@/lib/dates";
@@ -26,6 +27,8 @@ import { getCopies, getReadingNow, reviewsOf } from "@/lib/reading";
 import { ANSWERS, average, formatScore, QUESTIONS } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
 import { getMyShare } from "@/lib/shares";
+import { titleKey } from "@/lib/title";
+import { getWishes } from "@/lib/wishes";
 
 const PRIVACY = [
   { value: "aberto", label: "Aberto", hint: "A família vê e pode emprestar" },
@@ -38,7 +41,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted] = await Promise.all([
     getBorrowers(getDb(), user.id, book.ownerId),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
@@ -46,6 +49,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     getReadingNow(getDb(), user.id),
     getQueue(getDb(), book),
     getMyShare(getDb(), user.id, book.id),
+    getWishes(getDb(), [user.id]),
   ]);
   const reviews = await reviewsOf(getDb(), copies.map((c) => c.id), members.map((m) => m.id));
   const score = average(reviews.map((r) => r.score));
@@ -247,6 +251,9 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         )}
         <PdfButton bookId={book.id} />
       </div>
+      {!mine && !myReading && (
+        <WishButton book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={wanted.some((w) => w.key === titleKey(book.title))} />
+      )}
       <div className="actions">
         {myReading ? (
           <>
@@ -347,7 +354,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
               </li>
             ))}
           </ol>
-          {canQueue && <ActionForm action={joinQueue} submit="Quero ler" pendingLabel="Entrando na fila…" tone="quiet" hidden={{ bookId: book.id }} />}
+          {canQueue && <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" tone="quiet" hidden={{ bookId: book.id }} />}
         </section>
       )}
 

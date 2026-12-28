@@ -15,7 +15,7 @@ export default function Privacidade() {
         <li>Se você cria uma senha, só uma versão embaralhada dela, que não dá para ler.</li>
         <li>O endereço IP e o navegador de cada acesso à conta, para manter a sessão segura.</li>
         <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
-        <li>O que você está lendo ou já leu, suas avaliações e o áudio que você grava nelas. Você pode trocar ou apagar tudo isso quando quiser.</li>
+        <li>O que você quer ler, está lendo ou já leu, suas avaliações e o áudio que você grava nelas. Você pode trocar ou apagar tudo isso quando quiser.</li>
         <li>A sua casa e as da família, com o endereço, se você preencher.</li>
         <li>As pessoas que você cadastra para emprestar: nome, se é da família, em qual casa mora e, se você preencher, contato e endereço. Avise a pessoa antes de anotar os dados dela.</li>
       </ul>
@@ -33,8 +33,8 @@ export default function Privacidade() {
         <li>Cada família tem um dono, que muda o nome, apaga a família e escolhe os admins. O dono e os admins convidam e tiram pessoas. Você pode entrar em uma família sem mostrar os seus livros, e mudar isso quando quiser.</li>
         <li>Sua família vê se você entrou na fila para ler um livro e se pediu um livro de volta. Quem está com o livro vê quem pediu.</li>
         <li>Se você criar um link para recomendar um livro, qualquer pessoa com o link vê o livro com a capa, o seu primeiro nome, a sua foto e a sua avaliação, e o áudio só se você marcar. Ela não vê de quem é o livro, a sua família nem as casas. Você pode desligar o link na página do livro.</li>
-        <li>Seus amigos no app veem seus livros, se estão livres, e suas avaliações com os áudios, mas não com quem os livros estão.</li>
-        <li>Uma família amiga vê os livros e as avaliações da sua, com os áudios, o nome de quem avaliou e a cidade, se vocês preencherem. Não vê casas, endereços, empréstimos, contatos nem livros escondidos. O dono e os admins da família podem aceitar ou desfazer essa amizade.</li>
+        <li>Seus amigos no app veem seus livros, se estão livres, o que você leu, está lendo e quer ler, e suas avaliações com os áudios, mas não com quem os livros estão.</li>
+        <li>Uma família amiga vê os livros e as avaliações da sua, com os áudios, o nome e a foto das pessoas, o que cada uma leu, está lendo, quer ler e tem, e a cidade, se vocês preencherem. Não vê casas, endereços, empréstimos, contatos nem livros escondidos. O dono e os admins da família podem aceitar ou desfazer essa amizade.</li>
         <li>Quem recebe um convite para a sua família e quer juntar as duas vê, antes de aceitar, os nomes das pessoas, as casas com endereço, quantos livros vocês têm e quais aparecem nos dois lados.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. Se você convidar uma conta pela busca, ela também vê o seu e-mail.</li>

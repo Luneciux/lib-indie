@@ -419,6 +419,22 @@ export const bookQueue = pgTable(
   (t) => [primaryKey({ columns: [t.bookId, t.userId] }), index("book_queue_user_idx").on(t.userId)],
 );
 
+/** O que cada pessoa quer ler, tendo o livro em casa ou não. A chave é o título sem acento nem pontuação. */
+export const wish = pgTable(
+  "wish",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    title: text("title").notNull(),
+    author: text("author").notNull().default(""),
+    coverUrl: text("cover_url"),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
 /** Link público para recomendar um livro, com a avaliação de quem mandou. */
 export const bookShare = pgTable(
   "book_share",

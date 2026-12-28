@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { stores, type ToBuy } from "@/lib/suggestions";
+import type { ToBuy } from "@/lib/suggestions";
+import { BuyPanel } from "./buy-panel";
 import { Cover } from "./cover";
 import { Sheet } from "./sheet";
 
@@ -34,28 +35,7 @@ export function BuyReel() {
                     </>
                   }
                 >
-                  <div className="buy">
-                    <Cover title={b.title} author={b.author} url={b.coverUrl} />
-                    <p>
-                      {b.author}
-                      <small>{b.why}</small>
-                    </p>
-                  </div>
-                  <ul className="menu">
-                    {stores(b).map((s) => (
-                      <li key={s.name}>
-                        <a href={s.url} target="_blank" rel="noreferrer">
-                          <span>
-                            {s.name}
-                            <small>{s.hint}</small>
-                          </span>
-                          <svg viewBox="0 0 24 24" aria-hidden>
-                            <path d="M9 5l7 7-7 7" />
-                          </svg>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
+                  <BuyPanel book={b} />
                 </Sheet>
               </li>
             ))

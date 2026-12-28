@@ -18,15 +18,17 @@ import {
   resident,
   review,
   user,
+  wish,
 } from "@/db/schema";
 import { openLibraryCover } from "./covers";
 import { getMyHouse, UserError } from "./library";
 import { scoreFrom } from "./review-score";
+import { titleKey } from "./title";
 
 // Contas, casas, famílias e livros inventados, para experimentar o app sem mexer nos dados de verdade.
 // Ninguém entra nessas contas, porque elas não têm senha. Só quem as criou acha elas na busca, e apaga tudo de uma vez.
 
-type Who = "lucia" | "beto" | "carla" | "rafa" | "marina" | "igor" | "sofia";
+type Who = "lucia" | "beto" | "carla" | "rafa" | "marina" | "igor" | "sofia" | "bruno" | "tereza" | "davi" | "helena" | "caio";
 const NAMES: Record<Who, string> = {
   lucia: "Lúcia (teste)",
   beto: "Beto (teste)",
@@ -35,6 +37,11 @@ const NAMES: Record<Who, string> = {
   marina: "Marina (teste)",
   igor: "Igor (teste)",
   sofia: "Sofia (teste)",
+  bruno: "Bruno (teste)",
+  tereza: "Tereza (teste)",
+  davi: "Davi (teste)",
+  helena: "Helena (teste)",
+  caio: "Caio (teste)",
 };
 
 const BOOKS: [owner: Who, title: string, author: string, genre: string, cover: number][] = [
@@ -59,20 +66,51 @@ const BOOKS: [owner: Who, title: string, author: string, genre: string, cover: n
   ["igor", "1984", "George Orwell", "Ficção científica", 12919343],
   ["igor", "Ensaio Sobre a Cegueira", "José Saramago", "Romance", 14618040],
   ["igor", "O Nome do Vento", "Patrick Rothfuss", "Fantasia", 13234856],
+  ["bruno", "Fahrenheit 451", "Ray Bradbury", "Ficção científica", 15235399],
+  ["bruno", "O Hobbit", "J. R. R. Tolkien", "Fantasia", 14849956],
+  ["tereza", "A Hora da Estrela", "Clarice Lispector", "Romance", 14565305],
+  ["tereza", "O Cortiço", "Aluísio Azevedo", "Romance", 8176059],
+  ["davi", "O Pequeno Príncipe", "Antoine de Saint-Exupéry", "Infantojuvenil", 15096605],
+  ["helena", "Laços de Família", "Clarice Lispector", "Contos e crônicas", 13679980],
+  ["helena", "1984", "George Orwell", "Ficção científica", 12919343],
+  ["caio", "Sapiens", "Yuval Noah Harari", "História", 14540965],
+  ["caio", "O Nome do Vento", "Patrick Rothfuss", "Fantasia", 13234856],
   ["rafa", "Sapiens", "Yuval Noah Harari", "História", 14540965],
   ["rafa", "A Revolução dos Bichos", "George Orwell", "Romance", 15109351],
 ];
 
-const REVIEWS: [who: Who, title: string, answers: Record<string, number>, comment: string][] = [
-  ["lucia", "Capitães da Areia", { geral: 5, historia: 5, personagens: 5, recomenda: 5 }, "Li na escola e reli agora. Continua emocionando."],
-  ["beto", "Capitães da Areia", { geral: 4, personagens: 5, ritmo: 3, recomenda: 4 }, "Personagens ótimos, o meio é mais lento."],
-  ["beto", "Duna", { geral: 5, historia: 5, ritmo: 3, recomenda: 4 }, "Demora para engrenar, mas depois não dá para largar."],
-  ["carla", "O Conto da Aia", { geral: 4, historia: 5, final: 3, recomenda: 4 }, "Pesado e muito atual."],
-  ["marina", "Quarto de Despejo", { geral: 5, escrita: 5, recomenda: 5 }, "Todo mundo deveria ler."],
-  ["marina", "Grande Sertão: Veredas", { geral: 5, escrita: 5, ritmo: 2, recomenda: 4 }, "Difícil no começo, e depois vira música."],
-  ["igor", "1984", { geral: 5, historia: 5, final: 5, recomenda: 5 }, "Fiquei pensando nele por semanas."],
-  ["igor", "O Nome do Vento", { geral: 4, historia: 5, final: 3, recomenda: 4 }, ""],
-  ["rafa", "Sapiens", { geral: 4, historia: 4, recomenda: 5 }, "Bom para conversar depois."],
+const REVIEWS: [who: Who, owner: Who, title: string, answers: Record<string, number>, comment: string][] = [
+  ["lucia", "lucia", "Capitães da Areia", { geral: 5, historia: 5, personagens: 5, recomenda: 5 }, "Li na escola e reli agora. Continua emocionando."],
+  ["beto", "lucia", "Capitães da Areia", { geral: 4, personagens: 5, ritmo: 3, recomenda: 4 }, "Personagens ótimos, o meio é mais lento."],
+  ["beto", "beto", "Duna", { geral: 5, historia: 5, ritmo: 3, recomenda: 4 }, "Demora para engrenar, mas depois não dá para largar."],
+  ["carla", "carla", "O Conto da Aia", { geral: 4, historia: 5, final: 3, recomenda: 4 }, "Pesado e muito atual."],
+  ["marina", "marina", "Quarto de Despejo", { geral: 5, escrita: 5, recomenda: 5 }, "Todo mundo deveria ler."],
+  ["marina", "marina", "Grande Sertão: Veredas", { geral: 5, escrita: 5, ritmo: 2, recomenda: 4 }, "Difícil no começo, e depois vira música."],
+  ["igor", "igor", "1984", { geral: 5, historia: 5, final: 5, recomenda: 5 }, "Fiquei pensando nele por semanas."],
+  ["igor", "igor", "O Nome do Vento", { geral: 4, historia: 5, final: 3, recomenda: 4 }, ""],
+  ["marina", "igor", "1984", { geral: 4, historia: 5, final: 4, recomenda: 4 }, "Li por causa do Igor. Valeu."],
+  ["bruno", "bruno", "O Hobbit", { geral: 5, historia: 5, personagens: 5, recomenda: 5 }, "Leio para o Davi antes de dormir."],
+  ["davi", "davi", "O Pequeno Príncipe", { geral: 5, recomenda: 5 }, "Gostei da raposa."],
+  ["tereza", "tereza", "A Hora da Estrela", { geral: 5, escrita: 5, ritmo: 4, recomenda: 5 }, "Curto e enorme."],
+  ["helena", "helena", "Laços de Família", { geral: 4, escrita: 5, recomenda: 4 }, "Um conto por noite."],
+  ["caio", "caio", "O Nome do Vento", { geral: 5, historia: 5, final: 4, recomenda: 5 }, "Quero o terceiro livro."],
+  ["rafa", "rafa", "Sapiens", { geral: 4, historia: 4, recomenda: 5 }, "Bom para conversar depois."],
+];
+
+/** O que cada um quer ler. */
+const WISHES: [who: Who, title: string][] = [
+  ["lucia", "Quarto de Despejo"],
+  ["beto", "O Nome do Vento"],
+  ["carla", "1984"],
+  ["marina", "Duna"],
+  ["marina", "O Conto da Aia"],
+  ["igor", "Capitães da Areia"],
+  ["bruno", "Duna"],
+  ["tereza", "Laços de Família"],
+  ["davi", "O Hobbit"],
+  ["helena", "Quarto de Despejo"],
+  ["caio", "Fahrenheit 451"],
+  ["rafa", "Cem Anos de Solidão"],
 ];
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
@@ -135,7 +173,18 @@ export async function createDemo(db: Db, userId: string) {
       { userId: ids.sofia, sharesBooks: false },
     ]);
     const amiga = await addFamily("Souza (teste)", "Recife", [souza], [{ userId: ids.marina, role: "dono" }, { userId: ids.igor }]);
-    await tx.insert(familyLink).values(silva < amiga ? { familyA: silva, familyB: amiga } : { familyA: amiga, familyB: silva });
+    const lima = await addFamily("Lima (teste)", "Salvador", [await addHouse("Casa dos Lima (teste)", "", "bruno", "tereza", "davi")], [
+      { userId: ids.bruno, role: "dono" },
+      { userId: ids.tereza },
+      { userId: ids.davi },
+    ]);
+    const costa = await addFamily("Costa (teste)", "Curitiba", [await addHouse("Casa dos Costa (teste)", "", "helena", "caio")], [
+      { userId: ids.helena, role: "dono" },
+      { userId: ids.caio },
+    ]);
+    await tx
+      .insert(familyLink)
+      .values([amiga, lima, costa].map((other) => (silva < other ? { familyA: silva, familyB: other } : { familyA: other, familyB: silva })));
     const clube = await addFamily("Clube do livro (teste)", "", [rafa], [{ userId: ids.rafa, role: "dono" }]);
     await tx.insert(familyInvite).values({ familyId: clube, fromUserId: ids.rafa, toUserId: userId });
     await tx.insert(friendRequest).values({ fromUserId: ids.igor, toUserId: userId });
@@ -183,14 +232,24 @@ export async function createDemo(db: Db, userId: string) {
           ]
         : []),
     ]);
+    await tx.insert(wish).values(
+      WISHES.map(([who, title]) => {
+        const [, , author, , cover] = BOOKS.find((b) => b[1] === title)!;
+        return { userId: ids[who], key: titleKey(title), title, author, coverUrl: openLibraryCover(cover) };
+      }),
+    );
     await tx.insert(reading).values([
+      { userId: ids.igor, bookId: of("Ensaio Sobre a Cegueira"), startedAt: ago(5) },
+      { userId: ids.marina, bookId: of("Laços de Família", "marina"), startedAt: ago(40), finishedAt: ago(20) },
+      { userId: ids.tereza, bookId: of("O Cortiço", "tereza"), startedAt: ago(8) },
+      { userId: ids.caio, bookId: of("Sapiens", "caio"), startedAt: ago(50), finishedAt: ago(30) },
       { userId: ids.carla, bookId: of("Capitães da Areia"), startedAt: ago(4) },
       { userId: ids.lucia, bookId: of("Vidas Secas", "lucia"), startedAt: ago(2) },
     ]);
     await tx.insert(review).values(
-      REVIEWS.map(([who, title, answers, comment], i) => ({
+      REVIEWS.map(([who, owner, title, answers, comment], i) => ({
         userId: ids[who],
-        bookId: of(title),
+        bookId: of(title, owner),
         answers,
         score: scoreFrom(answers)!,
         comment,

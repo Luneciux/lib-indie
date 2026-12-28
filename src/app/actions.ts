@@ -17,6 +17,7 @@ import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 import * as shares from "@/lib/shares";
+import * as wishes from "@/lib/wishes";
 
 export type Result = { error?: string; url?: string; info?: string };
 
@@ -134,6 +135,13 @@ export async function joinQueue(_: Result, form: FormData): Promise<Result> {
 
 export async function leaveQueue(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lending.leaveQueue(getDb(), userId, field(form, "bookId"), field(form, "userId") || userId));
+}
+
+/** Marca ou desmarca um livro que quero ler. */
+export async function setWish(book: { title: string; author: string; coverUrl: string | null }, on: boolean): Promise<Result> {
+  return run((userId) =>
+    wishes.setWish(getDb(), userId, { title: String(book.title), author: String(book.author), coverUrl: book.coverUrl && String(book.coverUrl) }, Boolean(on)),
+  );
 }
 
 /** Link público com a avaliação de quem manda. */

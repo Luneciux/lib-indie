@@ -2,13 +2,17 @@ import { notFound } from "next/navigation";
 import { AudioPlayer } from "@/components/audio-player";
 import { Avatar } from "@/components/avatar";
 import { Cover } from "@/components/cover";
+import { OpenFromHash } from "@/components/open-from-hash";
 import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
+import { WishButton } from "@/components/wish-button";
 import { getDb } from "@/db";
 import { friendsOfMine } from "@/lib/family-links";
 import { friendShelf } from "@/lib/recommendations";
 import { formatScore } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
+import { titleKey } from "@/lib/title";
+import { getWishes } from "@/lib/wishes";
 
 /** A estante de uma família amiga ou de um amigo, com o que acharam de cada livro. */
 export default async function EstanteAmiga({ params }: { params: Promise<{ id: string }> }) {
@@ -16,7 +20,7 @@ export default async function EstanteAmiga({ params }: { params: Promise<{ id: s
   const user = await requireUser(`/amigos/${id}`);
   const group = (await friendsOfMine(getDb(), user.id)).find((g) => g.id === id);
   if (!group) notFound();
-  const books = await friendShelf(getDb(), user.id, group);
+  const [books, wanted] = await Promise.all([friendShelf(getDb(), user.id, group), getWishes(getDb(), [user.id])]);
   const sections = [
     { title: "Com nota", books: books.filter((b) => b.score !== null) },
     { title: "Ainda sem nota", books: books.filter((b) => b.score === null) },
@@ -24,6 +28,7 @@ export default async function EstanteAmiga({ params }: { params: Promise<{ id: s
 
   return (
     <Screen block back="/amigos" title={group.kind === "familia" ? `Família ${group.name}` : group.name} tagline={group.city || "Toque em um livro para ver o que acharam"}>
+      <OpenFromHash />
       {books.length === 0 && <p className="empty">Ainda não tem livros aqui.</p>}
       {sections.map(
         (s) =>
@@ -64,6 +69,7 @@ export default async function EstanteAmiga({ params }: { params: Promise<{ id: s
                           </article>
                         ))}
                       </div>
+                      <WishButton book={{ title: b.title, author: b.author, coverUrl: b.coverUrl }} on={wanted.some((w) => w.key === titleKey(b.title))} />
                     </Sheet>
                   </li>
                 ))}

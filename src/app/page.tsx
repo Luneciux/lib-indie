@@ -17,6 +17,7 @@ import { ReadingNow } from "@/components/reading-now";
 import { ReadingRow } from "@/components/reading-row";
 import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
+import { WishReel } from "@/components/wish-reel";
 import { Showcase } from "@/components/showcase";
 import { getDb } from "@/db";
 import { getLoanNotices } from "@/lib/lending";
@@ -28,6 +29,7 @@ import { getMyReads, getReadingNow } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
+import { getWishes } from "@/lib/wishes";
 import { nextReads } from "@/lib/suggestions";
 
 export default async function Home() {
@@ -42,7 +44,7 @@ export default async function Home() {
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -50,6 +52,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getReadingNow(getDb(), user.id),
     friendsOfMine(getDb(), user.id),
     getMyReads(getDb(), user.id),
+    getWishes(getDb(), [user.id]),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -99,6 +102,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <BookRow title="Fora de casa" href="/buscar?status=fora" books={away} />
       <BookRow title="Adicionados por último" href="/buscar?sort=recentes" books={recent} />
       <Recommended books={recommended} />
+      <WishReel books={wishes} />
       <BuyReel />
       {bare.length > 0 && (
         <section className="reel">
