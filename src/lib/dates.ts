@@ -8,6 +8,13 @@ export const formatDay = (day: string) => short.format(new Date(`${day}T12:00:00
 
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone });
 
+/** Em quantos dias um livro emprestado sem data deve voltar, se o dono não escolher outro prazo. */
+export const RETURN_DAYS = 14;
+
+/** O dia da devolução, contando do empréstimo. */
+export const dueDay = (lentAt: Date, days: number) =>
+  new Date(lentAt.getTime() + days * 86_400_000).toLocaleDateString("en-CA", { timeZone });
+
 export const isLate = (dueOn: string | null) => dueOn !== null && dueOn < today();
 
 /** "dezembro de 2026" */

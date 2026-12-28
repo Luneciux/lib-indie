@@ -16,10 +16,12 @@ type Props = {
   ownerId: string;
   groups: { label: string; options: Option[] }[];
   families: FamilyChoice[];
+  /** Em quantos dias os livros deste dono voltam, sem data marcada. */
+  returnDays: number;
 };
 
 /** Primeiro quem pegou: alguém que já conheço, qualquer pessoa com conta ou só um nome. Depois, o prazo. */
-export function LendForm({ bookId, ownerId, groups, families }: Props) {
+export function LendForm({ bookId, ownerId, groups, families, returnDays }: Props) {
   const [picked, setPicked] = useState<Picked | null>(null);
 
   const button = (p: Picked) => (
@@ -42,7 +44,7 @@ export function LendForm({ bookId, ownerId, groups, families }: Props) {
             g.options
               .filter((o) => titleKey(o.name).includes(titleKey(query)))
               .map((o): Picked => ({ ...o, note: g.label, tone: o.value.startsWith("user:") ? "account" : "saved" })),
-          );
+          ).filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
           const others = found.filter((f) => f.id !== ownerId && !known.some((k) => k.value === `user:${f.id}`));
           return (
             <ul className="picks">
@@ -78,6 +80,7 @@ export function LendForm({ bookId, ownerId, groups, families }: Props) {
       <label>
         Devolver até <i>opcional</i>
         <input name="dueOn" type="date" />
+        <small className="hint">Sem data, o prazo é de {returnDays} dias.</small>
       </label>
     </ActionForm>
   );

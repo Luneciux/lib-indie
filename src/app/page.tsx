@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { BookRow } from "@/components/book-row";
 import { BuyReel } from "@/components/buy-reel";
 import { Cover } from "@/components/cover";
@@ -7,6 +8,8 @@ import { CoverPicker } from "@/components/cover-picker";
 import { Greeting } from "@/components/greeting";
 import { InfoHunter } from "@/components/info-hunter";
 import { InstallCard } from "@/components/install-app";
+import { LoanNotices } from "@/components/loan-notices";
+import { LoadingScreen } from "@/components/loading-screen";
 import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
 import { NextReads } from "@/components/next-reads";
@@ -16,6 +19,7 @@ import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
 import { Showcase } from "@/components/showcase";
 import { getDb } from "@/db";
+import { getLoanNotices } from "@/lib/lending";
 import { booksMissingInfo, getMyHouse, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine } from "@/lib/family-links";
@@ -29,11 +33,20 @@ import { nextReads } from "@/lib/suggestions";
 export default async function Home() {
   const user = await currentUser();
   if (!user) return <Landing />;
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <Shelf user={user} />
+    </Suspense>
+  );
+}
+
+async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, missing, notices, readers, friends, reads] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
+    getLoanNotices(getDb(), user.id),
     getReadingNow(getDb(), user.id),
     friendsOfMine(getDb(), user.id),
     getMyReads(getDb(), user.id),
@@ -43,7 +56,8 @@ export default async function Home() {
   if (items.length === 0)
     return (
       <Screen block title={<Greeting name={user.name} />} tagline="Sua estante está vazia. Comece por uma foto dela, ou adicione um livro.">
-        <Notices notices={notices} />
+        <LoanNotices notices={loans} />
+      <Notices notices={notices} />
         <InstallCard />
         <Link href="/foto" className="button main">
           Importar por foto
@@ -72,6 +86,7 @@ export default async function Home() {
       title={<Greeting name={user.name} />}
       tagline={`${works} ${works === 1 ? "livro" : "livros"}${away.length > 0 ? `, ${away.length} fora de casa` : ""}`}
     >
+      <LoanNotices notices={loans} />
       <Notices notices={notices} />
       <InstallCard />
       <Link href="/buscar" className="button main">

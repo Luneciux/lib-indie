@@ -8,20 +8,27 @@ import {
   cancelHouseInvite,
   cancelHouseRequest,
   createFamily,
+  deleteFamily,
   deletePerson,
   leaveFamily,
+  passFamily,
   passHouse,
   removeFriend,
   removeHouse,
+  removeMember,
   removeResident,
   renameFamily,
+  setAdmin,
   setMyHouse,
+  setSharesBooks,
   updateHouse,
   updatePerson,
 } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { FamilyGraph, HouseIcon } from "@/components/family-graph";
 import { FamilyTabs } from "@/components/family-tabs";
 import { HouseJoiner } from "@/components/house-joiner";
+import { InviteButton } from "@/components/invite-button";
 import { Notices } from "@/components/notices";
 import { PeopleInviter } from "@/components/people-inviter";
 import { PersonFields } from "@/components/person-fields";
@@ -29,6 +36,7 @@ import { PersonNode, type Node } from "@/components/person-node";
 import { Screen } from "@/components/screen";
 import { Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
+import { previewMyBooks } from "@/lib/family-roles";
 import { getMyHouseRequest, getResidents } from "@/lib/house-owner";
 import {
   familyChoices,
@@ -61,6 +69,15 @@ function HouseFields({ name, address }: { name?: string; address?: string }) {
   );
 }
 
+const NoHouse = () => (
+  <span className="node house none">
+    <i className="avatar" aria-hidden>
+      ?
+    </i>
+    <b>Sem casa</b>
+  </span>
+);
+
 const Plus = ({ label }: { label: string }) => (
   <>
     <i className="avatar add" aria-hidden>
@@ -90,6 +107,10 @@ export default async function Familia({ searchParams }: Props) {
   ]);
   const family = families.find((x) => x.id === f) ?? families[0] ?? null;
   const relatives = family?.members ?? [];
+  const myself = relatives.find((m) => m.id === user.id);
+  const owner = myself?.role === "dono";
+  const admin = owner || myself?.role === "admin";
+  const roleOf = (id: string) => relatives.find((m) => m.id === id)?.role;
   // Quem mora comigo aparece mesmo sem ser desta família.
   const members = [...relatives, ...roommates.filter((r) => !relatives.some((m) => m.id === r.id))];
   const houses = family?.houses ?? allHouses;
@@ -101,6 +122,7 @@ export default async function Familia({ searchParams }: Props) {
   const strangers = everyone.filter((p) => !p.inFamily);
   const choices = familyChoices(family ? [family] : [], houses);
   const sent = family ? await getSentInvites(db, family.id) : [];
+  const preview = family && myself?.sharesBooks === false ? await previewMyBooks(db, user.id, family.id) : null;
   const history = (who: string): SheetItem => ({
     label: "Histórico",
     href: `/emprestados/historico?quem=${encodeURIComponent(who)}`,
@@ -138,18 +160,74 @@ export default async function Familia({ searchParams }: Props) {
       ),
     },
   ];
+  /** O que o dono e os admins da família podem fazer com quem está nela. */
+  const govern = (m: (typeof members)[number]): SheetItem[] => {
+    const role = roleOf(m.id);
+    if (!family || !role) return [];
+    const hidden = { familyId: family.id, userId: m.id };
+    return [
+      ...(owner
+        ? [
+            {
+              label: role === "admin" ? "Tirar o admin" : "Dar admin",
+              hint: role === "admin" ? "Volta a ser membro da família" : "Pode convidar, tirar membros e cuidar das casas",
+              panel: (
+                <>
+                  <p>O admin convida pessoas, tira membros, cuida das casas e das famílias amigas. Só você muda o nome, apaga a família e dá admin.</p>
+                  <ActionForm
+                    action={setAdmin}
+                    submit={role === "admin" ? `Tirar o admin de ${m.name}` : `Dar admin para ${m.name}`}
+                    hidden={{ ...hidden, ...(role !== "admin" && { admin: "on" }) }}
+                  />
+                </>
+              ),
+            },
+            {
+              label: "Passar a família para esta pessoa",
+              hint: "Ela vira dona, e você continua como admin",
+              panel: (
+                <>
+                  <p>Só quem é dono pode mudar o nome, apagar a família e dar admin. Você não consegue desfazer isso sozinho.</p>
+                  <ActionForm action={passFamily} submit={`Passar para ${m.name}`} hidden={hidden} />
+                </>
+              ),
+            },
+          ]
+        : []),
+      ...(owner || (admin && role === "membro")
+        ? [
+            {
+              label: "Tirar da família",
+              danger: true,
+              panel: (
+                <>
+                  <p>
+                    A conta, a casa e os livros continuam com {m.name}, mas saem da família {family.name}.
+                  </p>
+                  <ActionForm action={removeMember} submit={`Tirar ${m.name}`} tone="danger" hidden={hidden} />
+                </>
+              ),
+            },
+          ]
+        : []),
+    ];
+  };
   const account = (m: (typeof members)[number]): Node => {
     const isMe = m.id === user.id;
+    const role = roleOf(m.id);
     return {
       key: `user:${m.id}`,
       name: isMe ? "Você" : m.name,
       initial: m.name,
       image: m.image,
       kind: "account",
-      tag: m.ownsHouse ? "responsável" : undefined,
+      tag: role === "dono" ? "dono" : role === "admin" ? "admin" : undefined,
       note: [
         isMe ? `${m.name}, é a sua conta` : "Tem conta no app",
+        role === "dono" && "dono da família",
+        role === "admin" && "admin da família",
         m.ownsHouse && "responsável pela casa",
+        family && relatives.some((r) => r.id === m.id && !r.sharesBooks) && "ainda não mostra os livros aqui",
         family && !relatives.some((r) => r.id === m.id) && "não está nesta família",
       ]
         .filter(Boolean)
@@ -187,7 +265,7 @@ export default async function Familia({ searchParams }: Props) {
               ),
             },
           ]
-        : [history(`user:${m.id}`), ...(ownsMine && m.houseId === myHouseId ? manage(m) : [])],
+        : [history(`user:${m.id}`), ...govern(m), ...(ownsMine && m.houseId === myHouseId ? manage(m) : [])],
     };
   };
   const saved = (p: (typeof people)[number]): Node => ({
@@ -317,7 +395,7 @@ export default async function Familia({ searchParams }: Props) {
         panel: <HouseJoiner house={side(h)} others={others.map(side)} />,
       });
     // A casa de quem tem conta entra e sai da família junto com a pessoa.
-    if (family && !leaves.some((l) => l.kind === "account"))
+    if (family && admin && !leaves.some((l) => l.kind === "account"))
       items.push({
         label: "Tirar da família",
         danger: true,
@@ -330,7 +408,33 @@ export default async function Familia({ searchParams }: Props) {
       });
     return { ...h, leaves, elsewhere, items, owner: members.find((m) => m.houseId === h.id && m.ownsHouse) };
   };
-  const branches = houses.map(house);
+  const branchOf = (id: string) => {
+    const b = house(houses.find((h) => h.id === id)!);
+    return {
+      people: b.leaves,
+      node: (
+        <div className={b.id === myHouseId ? "mine" : undefined}>
+          <Sheet
+            title={b.name}
+            triggerClass="node house"
+            trigger={
+              <>
+                <HouseIcon />
+                <b>{b.name}</b>
+                {b.elsewhere.length > 0 && <small>também em {b.elsewhere.join(" e ")}</small>}
+              </>
+            }
+            items={b.items}
+          >
+            <p className="hint">
+              {b.address || "Sem endereço"}
+              {b.owner && `. Responsável: ${b.owner.id === user.id ? "você" : b.owner.name}`}
+            </p>
+          </Sheet>
+        </div>
+      ),
+    };
+  };
   const loose = residents(null);
 
   const familyForm = (submit: string) => (
@@ -347,8 +451,13 @@ export default async function Familia({ searchParams }: Props) {
       <HouseFields />
     </ActionForm>
   );
+  const inviter = family && admin && (
+    <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id), invited: sent.map((i) => i.toId) }} />
+  );
+  const shares = myself?.sharesBooks !== false;
   const familyItems: SheetItem[] = family
     ? [
+        ...(owner ? [
         {
           label: "Nome e cidade",
           panel: (
@@ -365,6 +474,21 @@ export default async function Familia({ searchParams }: Props) {
             </ActionForm>
           ),
         },
+        ] : []),
+        ...(shares
+          ? [
+              {
+                label: "Parar de mostrar os meus livros",
+                hint: "Você continua na família e vendo os dela",
+                panel: (
+                  <>
+                    <p>Os seus livros somem da estante da família {family.name}. Quem mora com você continua vendo.</p>
+                    <ActionForm action={setSharesBooks} submit="Parar de mostrar" hidden={{ familyId: family.id }} />
+                  </>
+                ),
+              },
+            ]
+          : []),
         { label: "Criar outra família", hint: "A sua casa pode fazer parte de várias", panel: familyForm("Criar família") },
         {
           label: "Juntar com outra família",
@@ -388,7 +512,7 @@ export default async function Familia({ searchParams }: Props) {
                 </ul>
               )}
               <p>Alguém criou outra família? Convide essa pessoa: no aviso dela aparece “Comparar e juntar”.</p>
-              <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id), invited: sent.map((i) => i.toId) }} />
+              {inviter}
             </>
           ),
         },
@@ -399,10 +523,28 @@ export default async function Familia({ searchParams }: Props) {
           panel: (
             <>
               <p>Seus livros, a sua casa e as pessoas que você cadastrou saem da família {family.name} e continuam com você.</p>
+              {owner && family.members.length > 1 && <p>Você é dono desta família. Se sair sem passar para alguém, ela fica com o admin mais antigo ou com quem entrou primeiro.</p>}
               <ActionForm action={leaveFamily} submit="Sair da família" tone="danger" hidden={{ familyId: family.id }} />
             </>
           ),
         },
+        ...(owner
+          ? [
+              {
+                label: "Apagar a família",
+                danger: true,
+                panel: (
+                  <>
+                    <p>
+                      A família {family.name} acaba para todo mundo. Contas, casas e livros continuam com cada um, mas ninguém vê mais a estante dos
+                      outros por ela. Não dá para desfazer.
+                    </p>
+                    <ActionForm action={deleteFamily} submit={`Apagar a família ${family.name}`} tone="danger" hidden={{ familyId: family.id }} />
+                  </>
+                ),
+              },
+            ]
+          : []),
       ]
     : [];
 
@@ -417,81 +559,60 @@ export default async function Familia({ searchParams }: Props) {
         </p>
       )}
 
-      <div className="tree-scroll">
-        <div className="tree">
-          {family && (
-            <Sheet title={`Família ${family.name}`} triggerClass="node root" trigger={<b>{family.name}</b>} items={familyItems} />
-          )}
-          <ul className={family ? "branches" : "branches rootless"}>
-            {branches.map((b) => (
-              <li key={b.id} className={b.id === myHouseId ? "mine" : undefined}>
-                <Sheet
-                  title={b.name}
-                  triggerClass="node house"
-                  trigger={
-                    <>
-                      <i className="avatar" aria-hidden>
-                        <svg viewBox="0 0 24 24">
-                          <path d="M4 11l8-7 8 7M6 9.5V20h12V9.5" />
-                        </svg>
-                      </i>
-                      <b>{b.name}</b>
-                      {b.elsewhere.length > 0 && <small>também em {b.elsewhere.join(" e ")}</small>}
-                    </>
-                  }
-                  items={b.items}
-                >
-                  <p className="hint">
-                    {b.address || "Sem endereço"}
-                    {b.owner && `. Responsável: ${b.owner.id === user.id ? "você" : b.owner.name}`}
-                  </p>
-                </Sheet>
-                <ul className="leaves">
-                  {b.leaves.map((l) => (
-                    <li key={l.key}>
-                      <PersonNode node={l} />
-                    </li>
-                  ))}
-                  <li>
-                    <Sheet title={`Adicionar em ${b.name}`} triggerClass="node" trigger={<Plus label="Pessoa" />} items={b.id === myHouseId && ownsMine ? b.items.slice(0, 2) : []}>
-                      {!(b.id === myHouseId && ownsMine) && personForm(b.id, true)}
-                    </Sheet>
-                  </li>
-                </ul>
-              </li>
-            ))}
-            {loose.length > 0 && (
-              <li>
-                <span className="node house none">
-                  <i className="avatar" aria-hidden>
-                    ?
-                  </i>
-                  <b>Sem casa</b>
-                </span>
-                <ul className="leaves">
-                  {loose.map((l) => (
-                    <li key={l.key}>
-                      <PersonNode node={l} />
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            )}
-            {family && (
-              <li>
-                <Sheet title="Adicionar casa" triggerClass="node house" trigger={<Plus label="Casa" />}>
-                  {housePanel}
-                </Sheet>
-              </li>
-            )}
-          </ul>
-        </div>
-      </div>
-
       {family ? (
-        <Sheet title={`Convidar para a família ${family.name}`} trigger="Convidar quem tem conta" triggerClass="button main">
-          <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id), invited: sent.map((i) => i.toId) }} />
-        </Sheet>
+        <FamilyGraph
+          byHouse
+          families={[
+            {
+              id: family.id,
+              houses,
+              node: <Sheet title={`Família ${family.name}`} triggerClass="node root" trigger={<b>{family.name}</b>} items={familyItems} />,
+            },
+          ]}
+          loose={loose.length ? [family.id] : []}
+          branch={(id, isLoose) => (isLoose ? { node: <NoHouse />, people: loose } : branchOf(id))}
+          extra={
+            admin && (
+              <Sheet title="Adicionar casa" triggerClass="node house" trigger={<Plus label="Casa" />}>
+                {housePanel}
+              </Sheet>
+            )
+          }
+        />
+      ) : (
+        <FamilyGraph byHouse families={[{ id: "", houses, node: null }]} loose={[]} branch={branchOf} />
+      )}
+
+      {preview && family && (
+        <section className="card notice">
+          <h2>Seus livros ainda não aparecem aqui</h2>
+          <p>
+            {preview.total === 0
+              ? "Quando você adicionar livros, eles só entram nesta família depois que você tocar no botão."
+              : `Você tem ${preview.total} ${preview.total === 1 ? "livro" : "livros"} para juntar à estante da família ${family.name}.`}
+            {preview.repeated.length > 0 &&
+              ` ${preview.repeated.length} ${preview.repeated.length === 1 ? "já existe lá e vira mais um exemplar" : "já existem lá e viram mais um exemplar de cada"}: ${preview.repeated.slice(0, 5).join(", ")}${preview.repeated.length > 5 ? "…" : "."}`}
+          </p>
+          <ActionForm action={setSharesBooks} submit="Mostrar os meus livros" hidden={{ familyId: family.id, shares: "on" }} />
+          <Link href="/adicionar" className="button quiet">
+            Adicionar livros
+          </Link>
+        </section>
+      )}
+
+      {family && admin ? (
+        <section className="card">
+          <h2>Chamar alguém para a família</h2>
+          <p className="hint">Mande o link por mensagem. A pessoa entra, dá um nome para a casa dela e pronto. Os livros podem vir depois.</p>
+          <InviteButton kind="familia" familyId={family.id} label="Convidar por link" />
+          <Sheet title={`Convidar para a família ${family.name}`} trigger="Buscar quem já tem conta" triggerClass="button quiet">
+            {inviter}
+          </Sheet>
+        </section>
+      ) : family ? (
+        <p className="hint">
+          Quem convida é o dono ou um admin: {relatives.filter((m) => m.role !== "membro").map((m) => m.name).join(", ")}.
+        </p>
       ) : (
         <section className="card">
           <h2>Criar a família</h2>
@@ -523,7 +644,7 @@ export default async function Familia({ searchParams }: Props) {
             {sent.map((i) => (
               <li key={i.id}>
                 <span className="who">{i.name}</span>
-                <ActionForm action={cancelFamilyInvite} submit="Cancelar" pendingLabel="Cancelando…" tone="quiet" hidden={{ inviteId: i.id }} />
+                {admin && <ActionForm action={cancelFamilyInvite} submit="Cancelar" pendingLabel="Cancelando…" tone="quiet" hidden={{ inviteId: i.id }} />}
               </li>
             ))}
           </ul>

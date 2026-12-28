@@ -26,6 +26,7 @@ import {
   leave,
   moveTo,
   notHiddenFrom,
+  requireOwner,
   UserError,
   withPeople,
   type Tx,
@@ -96,6 +97,8 @@ export async function compareFamilies(db: Db, userId: string, target: MergeTarge
   const others = to.members.filter((m) => m.id !== userId);
   const same = <T extends { name: string }>(name: string, all: T[]) => all.find((x) => titleKey(x.name) === titleKey(name));
   return {
+    /** Só o dono de uma família muda o nome dela. */
+    canRename: to.members.some((m) => m.id === userId && m.role === "dono"),
     to: { id: to.id, name: to.name, members: others, houses: to.houses, people: theirPeople, bookCount: theirBooks.length },
     from: { id: from.id, name: from.name },
     choices: choices.map(({ id, name }) => ({ id, name })),
@@ -202,6 +205,9 @@ export async function mergeFamilies(db: Db, userId: string, target: MergeTarget,
   const name = clean(input.name, 80);
   if (!name) throw new UserError("Dê um nome para a família.");
 
+  // A minha família deixa de existir: isso é decisão do dono dela.
+  if (plan.whole) await requireOwner(db, userId, plan.from.id);
+
   // Só vale o que a comparação mostrou.
   const houses = new Map<string, string>();
   for (const h of plan.houses) {
@@ -298,7 +304,7 @@ export async function mergeFamilies(db: Db, userId: string, target: MergeTarget,
     if (asks) await askHouse(tx, userId, asks, true);
 
     for (const b of books) await dropCopy(tx, b.id, b.keep);
-    await tx.update(family).set({ name }).where(eq(family.id, to));
+    if (plan.canRename) await tx.update(family).set({ name }).where(eq(family.id, to));
   });
   return plan.to.id;
 }

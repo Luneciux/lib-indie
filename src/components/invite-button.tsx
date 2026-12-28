@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { createInvite } from "@/app/actions";
+import { sendLink } from "./share-link";
 
 export function InviteButton({ kind, familyId, label }: { kind: "amigo" | "familia"; familyId?: string; label: string }) {
   const [pending, start] = useTransition();
@@ -15,17 +16,7 @@ export function InviteButton({ kind, familyId, label }: { kind: "amigo" | "famil
       setUrl(result.url ?? "");
     });
 
-  const share = async () => {
-    try {
-      if (navigator.share) return await navigator.share({ title: "Minha estante", url });
-      await navigator.clipboard.writeText(url);
-      setMessage("Link copiado.");
-    } catch (error) {
-      // Fechar a janela de compartilhar não é erro.
-      if (!(error instanceof DOMException && error.name === "AbortError"))
-        setMessage("Não deu para copiar. Selecione o link acima.");
-    }
-  };
+  const share = async () => setMessage(await sendLink({ title: "Minha estante", url }));
 
   return (
     <div className="invite">
@@ -38,7 +29,7 @@ export function InviteButton({ kind, familyId, label }: { kind: "amigo" | "famil
           <p className="hint">Vale por 7 dias, para uma pessoa.</p>
         </>
       ) : (
-        <button className="button quiet" onClick={create} disabled={pending}>
+        <button type="button" className={kind === "familia" ? "button main" : "button quiet"} onClick={create} disabled={pending}>
           {pending ? "Criando link…" : label}
         </button>
       )}

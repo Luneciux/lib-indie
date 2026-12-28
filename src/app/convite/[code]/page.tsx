@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { acceptInvite, compareInvite } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { WithoutBooks } from "@/components/without-books";
 import { getDb, isConfigured } from "@/db";
-import { getFamilies, getInvite } from "@/lib/library";
+import { getFamilies, getInvite, getMyHouse } from "@/lib/library";
 import { currentUser } from "@/lib/session";
 
 export const metadata = { title: "Convite para a estante", robots: { index: false } };
@@ -25,6 +26,8 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
   // Quem já tem família compara as duas antes de entrar.
   const mine = user && invite.familyId ? await getFamilies(getDb(), user.id) : [];
   const others = mine.some((f) => f.id === invite.familyId) ? [] : mine;
+
+  const home = user && (await getMyHouse(getDb(), user.id));
 
   return (
     <main className="welcome">
@@ -50,16 +53,31 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
       {user ? (
         <ActionForm
           action={acceptInvite}
-          submit={others.length ? "Ficar nas duas" : "Aceitar convite"}
+          submit={!home ? "Criar a minha casa e entrar" : others.length ? "Ficar nas duas" : "Aceitar convite"}
           tone={others.length ? "quiet" : "main"}
           pendingLabel="Entrando…"
           hidden={{ code }}
-        />
+        >
+          {!home && (
+            <>
+              <label>
+                Nome da sua casa
+                <input name="name" required maxLength={80} defaultValue={`Casa de ${user.name.split(" ")[0]}`} autoComplete="off" />
+              </label>
+              <label>
+                Endereço <i>opcional</i>
+                <input name="address" maxLength={300} autoComplete="street-address" />
+              </label>
+            </>
+          )}
+          {home && invite.familyId && <WithoutBooks />}
+        </ActionForm>
       ) : (
         <Link href={`/entrar?next=${encodeURIComponent(`/convite/${code}`)}`} className="button main">
           Entrar para aceitar
         </Link>
       )}
+      {!user && invite.familyId && <p>Depois de entrar, você só dá um nome para a sua casa. Os livros podem vir depois.</p>}
     </main>
   );
 }

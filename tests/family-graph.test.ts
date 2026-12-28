@@ -20,7 +20,7 @@ describe("grafo de todas as famílias", () => {
   });
 
   it("dá uma coluna a quem está sem casa, na família dele", () => {
-    const { houses } = layoutFamilies([family("a", "a1"), family("b", "b1")], ["b"]);
+    const { houses } = layoutFamilies([family("a", "a1"), family("b", "b1")], { loose: ["b"] });
     expect(houses.map((h) => [h.id, h.loose])).toEqual([["a1", false], ["b1", false], ["b", true]]);
   });
 });

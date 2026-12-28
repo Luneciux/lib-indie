@@ -68,8 +68,9 @@ test("junta as duas famílias de um casal sem repetir casa, pessoa nem livro", a
     books: [mine],
   }));
 
+  // Quem entra não muda o nome da família do outro.
   const families = await lib.getFamilies(db, "bia");
-  expect(families.map((f) => [f.id, f.name])).toEqual([[silva, "Silva Souza"]]);
+  expect(families.map((f) => [f.id, f.name])).toEqual([[silva, "Silva"]]);
   expect(families[0]!.houses).toEqual([{ id: home, name: "Nossa casa", address: "Rua A, 10" }]);
   expect(families[0]!.members.every((m) => m.houseId === home)).toBe(true);
   expect(await db.select().from(schema.house)).toHaveLength(1);
@@ -180,7 +181,7 @@ test("junta duas casas repetidas; com outras contas nas duas, só depois do acei
   await lib.addPerson(db, "ana", { name: "Vó", inFamily: true, familyId: silva, houseId: ana.id });
 
   // Casa sem conta nenhuma entra na minha direto. O nome é o escolhido.
-  await lib.addHouse(db, "bia", silva, { name: "Repetida", address: "Rua Z" });
+  await lib.addHouse(db, "ana", silva, { name: "Repetida", address: "Rua Z" });
   const spare = (await lib.getFamilies(db, "ana"))[0]!.houses.find((h) => h.name === "Repetida")!;
   expect(await lib.joinHouses(db, "bia", { houseId: spare.id, otherId: bia.id, name: "Lar" })).toEqual([]);
   // A ana mora em outra casa: ela precisa aceitar, e leva quem está na dela.

@@ -318,7 +318,8 @@ test("família com várias casas: o livro mostra a casa e o endereço de quem es
   await lib.addHouse(db, "ana", fam, { name: "Sítio", address: "Rua C, 3" });
   const farm = (await familyOf("bia")).houses[2]!.id;
   await lib.updatePerson(db, "bia", (await lib.getPeople(db, "bia"))[0]!.id, { name: "Vó Lu", inFamily: true, houseId: farm });
-  await lib.removeHouse(db, "bia", fam, farm);
+  await expect(lib.removeHouse(db, "bia", fam, farm)).rejects.toThrow("Só o dono e os admins");
+  await lib.removeHouse(db, "ana", fam, farm);
   expect((await lib.getPeople(db, "ana")).map((p) => [p.name, p.houseId, p.address])).toEqual([["Vó Lu", null, "Rua C, 3"]]);
   expect(await db.select().from(schema.house)).toHaveLength(2);
 });
@@ -419,7 +420,7 @@ test("convite para a família: avisa a pessoa certa, que aceita ou recusa", asyn
   // Outra pessoa não aceita, não recusa e não cancela o convite.
   await expect(lib.answerFamilyInvite(db, "caio", notice!.id, true)).rejects.toThrow("cancelado");
   await lib.answerFamilyInvite(db, "caio", notice!.id, false);
-  await lib.cancelFamilyInvite(db, "caio", notice!.id);
+  await expect(lib.cancelFamilyInvite(db, "caio", notice!.id)).rejects.toThrow("não está nessa família");
   expect(await lib.answerFamilyInvite(db, "bia", notice!.id, true)).toBe(fam);
   expect((await familyOf("ana")).members.map((m) => m.id)).toEqual(["ana", "bia"]);
   expect((await familyOf("ana")).houses.map((h) => h.name)).toEqual(["Casa da Bia"]);

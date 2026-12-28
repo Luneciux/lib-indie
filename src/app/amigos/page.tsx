@@ -39,7 +39,7 @@ export default async function Amigos() {
           {groups.map((g, i) => {
             const books = shelves[i]!;
             const rated = books.filter((b) => b.score !== null).length;
-            const through = linked.find((f) => f.id === g.id)?.through ?? [];
+            const through = (linked.find((f) => f.id === g.id)?.through ?? []).filter((f) => f.members.find((m) => m.id === user.id)?.role !== "membro");
             return (
               <li key={`${g.kind}:${g.id}`} className="card friend-card">
                 <Link href={`/amigos/${g.id}`}>
@@ -80,7 +80,7 @@ export default async function Amigos() {
           Criar a minha família primeiro
         </Link>
       ) : (
-        families.map((f) => (
+        families.filter((f) => f.members.find((m) => m.id === user.id)?.role !== "membro").map((f) => (
           <Sheet
             key={f.id}
             title={`Família amiga da ${f.name}`}

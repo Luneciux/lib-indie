@@ -5,14 +5,18 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { appUrl } from "@/lib/auth";
 import { lookUp } from "@/lib/book-search";
+import { createDemo, deleteDemo } from "@/lib/demo";
 import * as links from "@/lib/family-links";
+import * as roles from "@/lib/family-roles";
 import * as owners from "@/lib/house-owner";
+import * as lending from "@/lib/lending";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
 import { mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
+import * as shares from "@/lib/shares";
 
 export type Result = { error?: string; url?: string; info?: string };
 
@@ -110,6 +114,35 @@ export async function lendBook(_: Result, form: FormData): Promise<Result> {
 
 export async function returnBook(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.returnBook(getDb(), userId, field(form, "bookId")));
+}
+
+export async function recallBook(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lending.recallBook(getDb(), userId, field(form, "bookId")));
+}
+
+export async function cancelRecall(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lending.cancelRecall(getDb(), userId, field(form, "bookId")));
+}
+
+export async function setReturnDays(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lending.setReturnDays(getDb(), userId, Number(field(form, "days"))));
+}
+
+export async function joinQueue(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lending.joinQueue(getDb(), userId, field(form, "bookId")));
+}
+
+export async function leaveQueue(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lending.leaveQueue(getDb(), userId, field(form, "bookId"), field(form, "userId") || userId));
+}
+
+/** Link público com a avaliação de quem manda. */
+export async function shareBook(bookId: string, withAudio: boolean): Promise<Result> {
+  return run(async (userId) => ({ url: `${appUrl()}/r/${await shares.shareBook(getDb(), userId, String(bookId), Boolean(withAudio))}` }));
+}
+
+export async function unshareBook(bookId: string): Promise<Result> {
+  return run((userId) => shares.unshareBook(getDb(), userId, String(bookId)));
 }
 
 export async function addPerson(_: Result, form: FormData): Promise<Result> {
@@ -305,7 +338,7 @@ export async function cancelFamilyInvite(_: Result, form: FormData): Promise<Res
 export async function acceptFamilyInvite(_: Result, form: FormData): Promise<Result> {
   let id: string | undefined;
   const result = await run(async (userId) => {
-    id = await lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), true);
+    id = await lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), true, !form.has("withoutBooks"));
   });
   if (result.error) return result;
   redirect(familyPage(id));
@@ -325,6 +358,40 @@ export async function leaveFamily(_: Result, form: FormData): Promise<Result> {
   redirect("/familia");
 }
 
+export async function setAdmin(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => roles.setAdmin(getDb(), userId, field(form, "familyId"), field(form, "userId"), form.has("admin")));
+}
+
+export async function passFamily(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => roles.passFamily(getDb(), userId, field(form, "familyId"), field(form, "userId")));
+}
+
+export async function removeMember(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => roles.removeMember(getDb(), userId, field(form, "familyId"), field(form, "userId")));
+}
+
+export async function deleteFamily(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => roles.deleteFamily(getDb(), userId, field(form, "familyId")));
+  if (result.error) return result;
+  redirect("/familia");
+}
+
+export async function setSharesBooks(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => roles.setSharesBooks(getDb(), userId, field(form, "familyId"), form.has("shares")));
+}
+
+// ---- Dados de teste ----
+
+export async function startDemo(): Promise<Result> {
+  const result = await run((userId) => createDemo(getDb(), userId));
+  if (result.error) return result;
+  redirect("/familia");
+}
+
+export async function endDemo(): Promise<Result> {
+  return run((userId) => deleteDemo(getDb(), userId));
+}
+
 export async function removeFriend(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.removeFriend(getDb(), userId, field(form, "friendId")));
 }
@@ -338,7 +405,10 @@ export async function createInvite(kind: "amigo" | "familia", familyId?: string)
 export async function acceptInvite(_: Result, form: FormData): Promise<Result> {
   let id: string | null = null;
   const result = await run(async (userId) => {
-    id = await lib.acceptInvite(getDb(), userId, field(form, "code"));
+    id = await lib.acceptInvite(getDb(), userId, field(form, "code"), {
+      house: form.has("name") ? houseFrom(form) : undefined,
+      sharesBooks: !form.has("withoutBooks"),
+    });
   });
   if (result.error) return result;
   redirect(familyPage(id));

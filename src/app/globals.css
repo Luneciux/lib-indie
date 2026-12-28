@@ -68,7 +68,7 @@ h3 { font-size: 1.05rem; font-weight: 550; }
 h2 { font-size: 1.2rem; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; }
 p { margin: 0; }
 b { font-weight: 550; }
-ul { list-style: none; margin: 0; padding: 0; }
+ul, .queue { list-style: none; margin: 0; padding: 0; }
 ul:empty { display: none; }
 a { color: inherit; text-underline-offset: .2em; }
 small { font-size: .85rem; color: var(--soft); }
@@ -204,7 +204,7 @@ input.search { border-radius: 2rem; padding-inline: 1.25rem; }
 .lock { position: absolute; top: .4rem; right: .4rem; width: 1.8rem; height: 1.8rem; display: grid; place-items: center; border-radius: 50%; background: #141416a6; color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .lock svg { width: 1rem; }
 
-.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.25rem; background: var(--glass); border: 1px solid var(--line); border-radius: 1.5rem; text-decoration: none; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.25rem; background: var(--glass); border: 1px solid var(--line); border-radius: 1.5rem; text-decoration: none; }
 .notice { border-color: var(--ink); }
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; align-items: end; }
 .answers:has(.check) { grid-template-columns: minmax(0, 1fr); }
@@ -456,24 +456,6 @@ progress::-moz-progress-bar { background: var(--blue); }
 .node.house .avatar.add, .node.none .avatar { border: 2px dashed var(--field); background: var(--bg); color: var(--soft); }
 .node.none { cursor: default; }
 .mine > .node.house .avatar { background: var(--leaf); }
-.tree-scroll { margin: 0 -1.25rem; overflow-x: auto; scrollbar-width: none; }
-.tree { --wire: 2px solid var(--field); width: max-content; min-width: 100%; display: grid; justify-items: center; padding: .25rem 1.25rem .5rem; }
-.branches { display: flex; justify-content: center; }
-.branches > li { position: relative; display: grid; align-content: start; justify-items: center; padding: 2.4rem .1rem 0; }
-/* O fio desce da família, corre na horizontal até cada casa e entra nela com o canto arredondado. */
-.branches > li::before, .branches > li::after { content: ""; position: absolute; top: 1.2rem; height: 1.2rem; width: 50%; border-top: var(--wire); }
-.branches > li::before { right: 50%; }
-.branches > li::after { left: 50%; border-left: var(--wire); }
-.branches > li:first-child::before { display: none; }
-.branches > li:last-child::after { border-top: 0; }
-.branches > li:first-child:not(:last-child)::after { border-top-left-radius: 1rem; }
-.branches > li:last-child:not(:first-child)::after { display: none; }
-.branches > li:last-child:not(:first-child)::before { width: calc(50% + 1px); right: calc(50% - 1px); border-right: var(--wire); border-top-right-radius: 1rem; }
-.node.root::after { content: ""; position: absolute; top: 100%; left: calc(50% - 1px); height: 1.25rem; border-left: var(--wire); }
-.branches.rootless > li { padding-top: 0; }
-.branches.rootless > li::before, .branches.rootless > li::after { display: none; }
-.leaves > li { position: relative; padding-top: 1.5rem; }
-.leaves > li::before { content: ""; position: absolute; top: .3rem; left: calc(50% - 1px); height: .95rem; border-left: var(--wire); }
 .families { justify-content: safe center; }
 .families a[aria-current] { background: var(--blue); border-color: var(--blue); color: #fff; }
 .outsiders { border: 2px dashed var(--field); }
@@ -490,15 +472,23 @@ progress::-moz-progress-bar { background: var(--blue); }
 .zoom-bar > * { flex: none; width: auto; }
 .zoom-bar .round { width: 2.75rem; }
 .zoom-bar button:disabled { opacity: .4; }
-.tree.graph { display: block; justify-items: normal; padding: 0; }
 .graph-families { position: relative; height: 3.4rem; }
 .graph-families > div { position: absolute; top: 0; translate: -50%; }
-.graph .node.root { width: 9.6rem; padding: .5rem .9rem; background: var(--tone); color: var(--on-block); line-height: 1.15; }
-.graph .node.root b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.graph .node.root::after { display: none; }
-.wires { display: block; width: 100%; stroke-width: 3; }
-.graph-houses { display: grid; justify-content: center; align-items: start; }
-.graph-houses > li { display: grid; justify-items: center; }
+.graph-families .node.root { width: 10rem; padding: .5rem .9rem; background: var(--tone); color: var(--on-block); line-height: 1.15; }
+.graph-families .node.root b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.wires { display: block; fill: none; stroke-width: 3; stroke-linecap: round; }
+.graph-houses { display: flex; justify-content: center; align-items: start; }
+.graph-houses > li { flex: none; display: grid; justify-items: center; }
+.graph-people { display: flex; align-items: start; }
+.toned .node.house:not(.none) .avatar { background: var(--tone); }
+.graph-people > li { display: grid; justify-items: center; }
+/* A borda da foto tem a cor da linha que sai dela. Quem é de mais de uma família tem as duas. */
+.graph-people > li { --fill: var(--main); }
+.graph-people .avatar { width: 3.9rem; height: 3.9rem; padding: 3px; border: 4px solid transparent; background: linear-gradient(var(--fill), var(--fill)) padding-box, var(--ring) border-box; }
+.graph-people .avatar:has(img) { --fill: var(--bg); }
+.graph-people .avatar img { border-radius: 50%; }
+.graph-people .avatar.saved { --fill: var(--yellow); }
+.graph-people .node { width: 5.2rem; }
 .pair > .button { flex: 1; width: auto; }
 
 .install { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
@@ -678,23 +668,15 @@ details.outside { width: 100%; text-align: left; }
 
 /* Animações sutis, só para quem não pediu menos movimento no aparelho. */
 @media (prefers-reduced-motion: no-preference) {
-  .head.block::before { animation: unroll .55s cubic-bezier(.2, .8, .3, 1) backwards; }
-  .screen > :not(.head, .sticky), .headline { animation: rise .45s cubic-bezier(.2, .8, .3, 1) backwards; }
-  .screen > :nth-child(3) { animation-delay: .05s; }
-  .screen > :nth-child(4) { animation-delay: .1s; }
-  .screen > :nth-child(n + 5) { animation-delay: .15s; }
+  .screen:not(.loading) > :not(.head, .sticky), .headline { animation: rise .28s cubic-bezier(.2, .8, .3, 1) backwards; }
   .showcase { animation: deal .6s cubic-bezier(.2, 1.1, .4, 1) backwards; }
   .showcase .focus .cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, #fff0 35%, #ffffff59 50%, #fff0 65%) 0 0 / 300% 100% no-repeat; animation: shine 1.2s .5s ease-out both; }
   .greeting span { animation: letter .55s calc(var(--i) * 45ms + .1s) cubic-bezier(.2, 1.4, .4, 1) backwards; }
   .ghost { animation: shimmer 1.4s linear infinite; }
-  .shelf li { animation: rise .4s cubic-bezier(.2, .8, .3, 1) backwards; }
-  .shelf li:nth-child(3n + 2) { animation-delay: .05s; }
-  .shelf li:nth-child(3n) { animation-delay: .1s; }
-  .tree .node { animation: pop .45s cubic-bezier(.2, 1.3, .4, 1) backwards; }
-  .branches > li > .node { animation-delay: .1s; }
-  .leaves .node { animation-delay: .2s; }
-  .wires { animation: fade .6s .1s backwards; }
-  .branches > li::before, .branches > li::after, .leaves > li::before { animation: fade .5s .15s backwards; }
+  .shelf li { animation: fade .25s backwards; }
+  .graph .node { animation: pop .45s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+  .graph-people .node { animation-delay: .15s; }
+  .wires path { stroke-dasharray: 1; animation: trace .6s .1s ease-out backwards; }
   .picks > li { animation: fade .25s; }
   .book > .cover { animation: deal .55s cubic-bezier(.2, 1.1, .4, 1) backwards; }
   .bell b { animation: pop .4s .3s backwards; }
@@ -729,7 +711,6 @@ details.outside { width: 100%; text-align: left; }
 @keyframes rise { from { opacity: 0; transform: translateY(1rem); } }
 @keyframes deal { from { opacity: 0; transform: translateY(2rem) scale(.9); } }
 @keyframes pop { from { opacity: 0; transform: scale(.6); } }
-@keyframes unroll { from { transform: translateY(-3rem); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes up { from { transform: translateY(40%); opacity: 0; } }
 @keyframes leave { from { transform: translateX(var(--from)) rotate(calc(var(--way) * 4deg)); } to { transform: translateX(calc(var(--way) * 110vw)) rotate(calc(var(--way) * 24deg)); opacity: .4; } }
@@ -737,4 +718,33 @@ details.outside { width: 100%; text-align: left; }
 @keyframes float { from { translate: 0 -.3rem; } to { translate: 0 .3rem; } }
 @keyframes toss { 0%, 35% { translate: 0; rotate: 0deg; opacity: 1; } 60%, 75% { translate: 9rem -.5rem; rotate: 12deg; opacity: 0; } 76% { translate: 0 .8rem; rotate: 0deg; opacity: 0; } 100% { translate: 0; opacity: 1; } }
 @keyframes draw { 0% { stroke-dashoffset: 1; } 35%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes speak { to { scale: 1 .4; } }
+
+/* Enquanto a tela carrega. */
+.loading .ghost { border-radius: 1.5rem; aspect-ratio: auto; }
+.loading .headline .ghost { height: 2.6rem; width: 13rem; border-radius: 1rem; }
+.loading .top .ghost { width: 2.75rem; height: 2.75rem; border-radius: 50%; }
+
+/* Devolução e fila */
+.due { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: 1rem; align-items: center; text-decoration: none; }
+.due .cover { border-radius: .45rem; }
+.due span:not(.cover) { display: grid; gap: .2rem; line-height: 1.3; overflow-wrap: anywhere; }
+.notice.urgent { border: 2px solid var(--main); }
+.queue { display: grid; gap: .8rem; counter-reset: place; }
+.queue li { display: flex; align-items: center; gap: .8rem; counter-increment: place; }
+.queue li::before { content: counter(place); min-width: 1.2rem; font-size: 1.15rem; font-weight: 700; text-align: center; }
+.queue .avatar { width: 2.6rem; height: 2.6rem; font-size: 1rem; }
+.queue li > span { flex: 1; display: grid; line-height: 1.3; }
+.queue form { flex: none; }
+.queue form .button { width: auto; min-height: 2.6rem; }
+
+/* Livro recomendado por link */
+.shared .cover { width: min(12rem, 55vw); margin: 0 auto; border-radius: .8rem; box-shadow: var(--lift); }
+.shared .card { text-align: left; }
+.shared .from { display: flex; align-items: center; gap: .8rem; }
+.shared .from .avatar { width: 2.6rem; height: 2.6rem; font-size: 1rem; }
+.shared .from .score { margin-left: auto; }
+.shared dl { display: grid; gap: .6rem; margin: 0; }
+.shared dt { color: var(--soft); font-size: .9rem; }
+.shared dd { margin: 0; }

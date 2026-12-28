@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteBook, deleteReview, finishReading, returnBook, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
+import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, recallBook, returnBook, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { AudioPlayer } from "@/components/audio-player";
 import { Avatar } from "@/components/avatar";
 import { Backdrop } from "@/components/backdrop";
+import { BookSharer } from "@/components/book-sharer";
 import { Cover } from "@/components/cover";
 import { CoverPicker } from "@/components/cover-picker";
 import { LendForm } from "@/components/lend-form";
@@ -12,15 +13,19 @@ import { ListToggles } from "@/components/list-toggles";
 import { PdfButton } from "@/components/pdf-button";
 import { PublicRating } from "@/components/public-rating";
 import { Screen } from "@/components/screen";
+import { SendText } from "@/components/share-link";
 import { Dots, Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
 import { formatDate, formatDay, isLate } from "@/lib/dates";
 import { GENRES, THEMES } from "@/lib/genres";
+import { appUrl } from "@/lib/auth";
+import { getQueue } from "@/lib/lending";
 import { familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
 import { getCopies, getReadingNow, reviewsOf } from "@/lib/reading";
 import { ANSWERS, average, formatScore, QUESTIONS } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
+import { getMyShare } from "@/lib/shares";
 
 const PRIVACY = [
   { value: "aberto", label: "Aberto", hint: "A família vê e pode emprestar" },
@@ -33,12 +38,14 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses, members }, copies, readers] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share] = await Promise.all([
     getBorrowers(getDb(), user.id, book.ownerId),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
     getCopies(getDb(), user.id, book),
     getReadingNow(getDb(), user.id),
+    getQueue(getDb(), book),
+    getMyShare(getDb(), user.id, book.id),
   ]);
   const reviews = await reviewsOf(getDb(), copies.map((c) => c.id), members.map((m) => m.id));
   const score = average(reviews.map((r) => r.score));
@@ -48,6 +55,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const homeOf = (ownerId: string) => houses.find((h) => h.id === members.find((m) => m.id === ownerId)?.houseId)?.name;
   const { loan } = book;
   const blocked = book.privacy === "bloqueado" && !book.isMine;
+  const canQueue = !queue.some((q) => q.id === user.id) && loan?.borrowerId !== user.id && (!book.isMine || loan !== null);
   const privacy = PRIVACY.find((p) => p.value === book.privacy)!;
 
   const items: SheetItem[] = [
@@ -60,7 +68,44 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         />
       ),
     },
+    {
+      label: "Recomendar por link",
+      hint: "Com a sua avaliação, para qualquer pessoa",
+      panel: (
+        <BookSharer
+          bookId={book.id}
+          title={book.title}
+          author={book.author}
+          url={share && `${appUrl()}/r/${share.code}`}
+          audio={share?.withAudio ?? false}
+          hasReview={Boolean(mine)}
+          hasAudio={mine?.hasAudio ?? false}
+        />
+      ),
+    },
   ];
+  if (loan && loan.borrowerId !== user.id) {
+    const asked = loan.recalledAt !== null;
+    const message = `Oi, ${loan.borrowerName.split(" ")[0]}! Você ainda está com o livro ${book.title}? Precisamos dele de volta, quando puder.`;
+    items.unshift({
+      label: asked ? "Mandado de busca enviado" : "Pedir de volta",
+      hint: asked ? `Pedido em ${formatDate(loan.recalledAt!)}` : `Mandado de busca para ${loan.borrowerName}`,
+      panel: (
+        <>
+          <p>
+            {loan.borrowerId
+              ? `${loan.borrowerName} vê o aviso na tela inicial sempre que abre o app, até o livro voltar.`
+              : `${loan.borrowerName} não tem conta no app, então não vê o aviso. Mande a mensagem abaixo.`}
+          </p>
+          {!asked && <ActionForm action={recallBook} submit="Pedir de volta" pendingLabel="Pedindo…" hidden={{ bookId: book.id }} />}
+          <SendText title={`Pedir ${book.title} de volta`} text={message} label="Mandar por mensagem" />
+          {asked && (book.isMine || loan.recalledBy === user.id) && (
+            <ActionForm action={cancelRecall} submit="Cancelar o pedido" pendingLabel="Cancelando…" tone="quiet" hidden={{ bookId: book.id }} />
+          )}
+        </>
+      ),
+    });
+  }
   if (mine)
     items.push({
       label: "Apagar a minha avaliação",
@@ -141,7 +186,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
 
   const ownsHouse = book.houseOwner?.id === user.id;
   if (ownsHouse && book.privacy !== "escondido")
-    items.splice(1, 0, {
+    items.push({
       label: book.houseOnly ? "Mostrar para a família" : "Esconder da família",
       hint: book.houseOnly ? "Agora só a casa vê" : `Só quem mora em ${book.house} continua vendo`,
       panel: (
@@ -197,7 +242,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       <div className="actions">
         {!loan && !blocked && (
           <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
-            <LendForm bookId={book.id} ownerId={book.ownerId} groups={borrowers} families={familyChoices(families, houses)} />
+            <LendForm bookId={book.id} ownerId={book.ownerId} groups={queue.length ? [{ label: "Na fila para ler", options: queue.filter((q) => q.id !== book.ownerId).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image })) }, ...borrowers] : borrowers} families={familyChoices(families, houses)} returnDays={book.returnDays} />
           </Sheet>
         )}
         <PdfButton bookId={book.id} />
@@ -274,7 +319,35 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
               </>
             )}
           </dl>
+          {loan.recalledAt && (
+            <p className="doubt">
+              {loan.recalledBy === user.id ? "Você" : (members.find((m) => m.id === loan.recalledBy)?.name ?? "A família")} pediu de volta em{" "}
+              {formatDate(loan.recalledAt)}
+            </p>
+          )}
           <ActionForm action={returnBook} submit="Voltou para a estante" hidden={{ bookId: book.id }} />
+        </section>
+      )}
+
+      {(queue.length > 0 || canQueue) && (
+        <section className="card">
+          <h2>Fila para ler</h2>
+          {queue.length === 0 && <p className="hint">Ninguém pediu ainda. {loan ? "Entre na fila e o app avisa quando o livro voltar." : `Entre na fila e ${book.ownerName} recebe o aviso.`}</p>}
+          <ol className="queue">
+            {queue.map((q) => (
+              <li key={q.id}>
+                <Avatar name={q.name} image={q.image} />
+                <span>
+                  <b>{q.id === user.id ? "Você" : q.name}</b>
+                  <small>Pediu em {formatDate(q.since)}</small>
+                </span>
+                {(q.id === user.id || book.isMine) && (
+                  <ActionForm action={leaveQueue} submit={q.id === user.id ? "Sair" : "Tirar"} pendingLabel="…" tone="quiet" hidden={{ bookId: book.id, userId: q.id }} />
+                )}
+              </li>
+            ))}
+          </ol>
+          {canQueue && <ActionForm action={joinQueue} submit="Quero ler" pendingLabel="Entrando na fila…" tone="quiet" hidden={{ bookId: book.id }} />}
         </section>
       )}
 

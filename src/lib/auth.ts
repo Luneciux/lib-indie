@@ -44,6 +44,8 @@ function createAuth() {
       : {},
     // O e-mail do cadastro com senha não é confirmado, então uma conta Google
     // nunca é unida automaticamente a uma conta de senha com o mesmo e-mail.
+    // A sessão vai assinada no cookie por alguns minutos: nem toda tela precisa perguntar ao banco quem é.
+    session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
     account: { accountLinking: { enabled: false } },
     plugins: [nextCookies()],
   });

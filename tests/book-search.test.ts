@@ -67,9 +67,9 @@ test("capa automática não aceita livro diferente; opções vêm com as ediçõ
   ];
   vi.stubGlobal("fetch", async (url: string) => Response.json(url.includes("/works/Y/") ? { entries } : { docs }));
   const wanted = { title: "Capitães da Areia", author: "Jorge Amado" };
-  expect(await lookUp(wanted)).toEqual({ coverUrl: cover(1), genre: "Romance", themes: ["Infância e escola", "Brasil"] });
+  expect(await lookUp(wanted)).toEqual({ coverUrl: cover(2), genre: "Romance", themes: ["Infância e escola", "Brasil"] });
   expect(await lookUp({ title: "Gabriela", author: "Jorge Amado" })).toEqual({ coverUrl: null, genre: "", themes: [] });
-  expect(await coverOptions(wanted)).toEqual([cover(1), cover(2), cover(3)]);
+  expect(await coverOptions(wanted)).toEqual([cover(2), cover(1), cover(3)]);
 });
 
 test("gênero sai dos assuntos do catálogo", () => {
@@ -108,4 +108,23 @@ test("artigo no começo não atrapalha, e tradução usa a capa da edição em p
   expect((await lookUp(wanted)).coverUrl).toBe(cover(7));
   expect(await coverOptions(wanted)).toEqual([cover(7), cover(1)]);
   expect((await lookUp({ ...wanted, author: "" })).coverUrl).toBeNull();
+});
+
+test("capa em outra língua só entra quando não há em português", async () => {
+  const docs = [{ key: "/works/S", title: "Sapiens", author_name: ["Yuval Noah Harari"], cover_i: 1 }];
+  const volume = (language: string) => ({
+    volumeInfo: { title: "Sapiens", language, authors: ["Yuval Noah Harari"], imageLinks: { thumbnail: `https://books.google.com/${language}` } },
+  });
+  const answer = (items: unknown[]) =>
+    vi.stubGlobal("fetch", async (url: string) =>
+      Response.json(url.includes("googleapis") ? { items } : url.includes("/works/") ? { entries: [] } : { docs }),
+    );
+  const wanted = { title: "Sapiens", author: "Yuval Noah Harari" };
+  answer([volume("en"), volume("pt-BR")]);
+  expect((await lookUp(wanted)).coverUrl).toBe("https://books.google.com/pt-BR");
+  expect((await coverOptions(wanted))[0]).toBe("https://books.google.com/pt-BR");
+  answer([volume("en")]);
+  expect((await lookUp(wanted)).coverUrl).toBe("https://books.google.com/en");
+  answer([]);
+  expect((await lookUp(wanted)).coverUrl).toBe(cover(1));
 });

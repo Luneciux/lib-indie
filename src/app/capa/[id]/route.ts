@@ -3,12 +3,14 @@ import { coverOfIsbn } from "@/lib/book-search";
 import { openLibraryCover } from "@/lib/covers";
 import { getCoverPhoto, isUuid } from "@/lib/library";
 import { currentUser } from "@/lib/session";
+import { isSharedCover } from "@/lib/shares";
 
 const MAX_IMAGE = 5_000_000;
 
-/** A foto do dono fica só no cache do aparelho de quem está logado. */
-async function photo(id: string) {
-  const data = (await currentUser()) && (await getCoverPhoto(getDb(), id));
+/** A foto do dono abre para quem está logado ou veio por um link do livro, e fica só no cache do aparelho. */
+async function photo(id: string, link: string | null) {
+  const allowed = (await currentUser()) || (link && (await isSharedCover(getDb(), link, id)));
+  const data = allowed && (await getCoverPhoto(getDb(), id));
   if (!data) return new Response(null, { status: 404 });
   return new Response(new Uint8Array(data), {
     headers: {
@@ -20,9 +22,9 @@ async function photo(id: string) {
 }
 
 /** Entrega a capa com cache longo: do Open Library pelo id dela, ou da BrasilAPI pelo ISBN de 13 dígitos. */
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (isUuid(id)) return photo(id);
+  if (isUuid(id)) return photo(id, new URL(request.url).searchParams.get("link"));
   const isbn = /^97[89]\d{10}$/.test(id);
   if (!isbn && !/^[1-9]\d{0,9}$/.test(id)) return new Response(null, { status: 404 });
   try {

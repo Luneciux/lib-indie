@@ -5,6 +5,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { friendsOfMine } from "@/lib/family-links";
+import { setAdmin } from "@/lib/family-roles";
 import * as owners from "@/lib/house-owner";
 import * as lib from "@/lib/library";
 import { compareFamilies, mergeFamilies } from "@/lib/merge";
@@ -128,7 +129,8 @@ test("juntar famílias não coloca ninguém na casa sem o aceite de quem respond
   await live("duda", "Apê", "Rua D");
   const souza = await lib.createFamily(db, "duda", "Souza");
   const apt = (await lib.getMyHouse(db, "duda"))!.id;
-  // Quem convida é o caio, que não mora na casa.
+  // Quem convida é o caio, admin que não mora na casa.
+  await setAdmin(db, "ana", silva, "caio", true);
   await lib.inviteToFamily(db, "caio", silva, "duda");
   const inviteId = (await lib.getNotices(db, "duda")).families[0]!.id;
   expect(await compareFamilies(db, "duda", { inviteId })).not.toBeNull();

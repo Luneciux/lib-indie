@@ -13,9 +13,12 @@ import {
 } from "@/app/actions";
 import type { getNotices } from "@/lib/library";
 import { ActionForm } from "./action-form";
+import { WithoutBooks } from "./without-books";
 
 /** Convites e pedidos que a pessoa recebeu e ainda não respondeu. */
 export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNotices>> }) {
+  // Família amiga é decisão de quem cuida da minha.
+  const mayAccept = notices.mine.filter((f) => f.role !== "membro");
   return (
     <>
       {notices.houses.map((h) => (
@@ -82,7 +85,9 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
           )}
           <div className="answers">
             <ActionForm action={declineFamilyInvite} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ inviteId: i.id }} />
-            <ActionForm action={acceptFamilyInvite} submit={notices.mine.length ? "Ficar nas duas" : "Aceitar"} tone={notices.mine.length ? "quiet" : "main"} pendingLabel="Entrando…" hidden={{ inviteId: i.id }} />
+            <ActionForm action={acceptFamilyInvite} submit={notices.mine.length ? "Ficar nas duas" : "Aceitar"} tone={notices.mine.length ? "quiet" : "main"} pendingLabel="Entrando…" hidden={{ inviteId: i.id }}>
+              <WithoutBooks />
+            </ActionForm>
           </div>
         </section>
       ))}
@@ -96,7 +101,9 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
             Pedido de {l.fromName}, {l.fromEmail}. Famílias amigas veem os livros e as avaliações uma da outra, com os áudios. Não
             veem casas, endereços nem com quem está cada livro.
           </p>
-          {notices.mine.length === 0 ? (
+          {mayAccept.length === 0 && notices.mine.length > 0 ? (
+            <p>Só o dono ou um admin da sua família pode aceitar. Peça para ele, ou recuse.</p>
+          ) : mayAccept.length === 0 ? (
             <Link href="/familia" className="button main">
               Criar a minha família para aceitar
             </Link>
@@ -105,7 +112,7 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
               <label>
                 Aceitar com a família
                 <select name="withId">
-                  {notices.mine.map((f) => (
+                  {mayAccept.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name}
                     </option>

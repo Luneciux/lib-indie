@@ -30,8 +30,11 @@ export default function Privacidade() {
         <li>Suas listas, só você vê.</li>
         <li>Um livro que você marca como escondido, só você vê.</li>
         <li>Cada casa tem uma pessoa responsável. Ela edita a casa, decide quem mora nela, pode tirar você da casa e das famílias em comum, e pode esconder da família um livro de quem mora na casa. Livro escondido assim só aparece para a casa, e o dono dele é avisado na página do livro.</li>
+        <li>Cada família tem um dono, que muda o nome, apaga a família e escolhe os admins. O dono e os admins convidam e tiram pessoas. Você pode entrar em uma família sem mostrar os seus livros, e mudar isso quando quiser.</li>
+        <li>Sua família vê se você entrou na fila para ler um livro e se pediu um livro de volta. Quem está com o livro vê quem pediu.</li>
+        <li>Se você criar um link para recomendar um livro, qualquer pessoa com o link vê o livro com a capa, o seu primeiro nome, a sua foto e a sua avaliação, e o áudio só se você marcar. Ela não vê de quem é o livro, a sua família nem as casas. Você pode desligar o link na página do livro.</li>
         <li>Seus amigos no app veem seus livros, se estão livres, e suas avaliações com os áudios, mas não com quem os livros estão.</li>
-        <li>Uma família amiga vê os livros e as avaliações da sua, com os áudios, o nome de quem avaliou e a cidade, se vocês preencherem. Não vê casas, endereços, empréstimos, contatos nem livros escondidos. Qualquer pessoa da família pode aceitar ou desfazer essa amizade.</li>
+        <li>Uma família amiga vê os livros e as avaliações da sua, com os áudios, o nome de quem avaliou e a cidade, se vocês preencherem. Não vê casas, endereços, empréstimos, contatos nem livros escondidos. O dono e os admins da família podem aceitar ou desfazer essa amizade.</li>
         <li>Quem recebe um convite para a sua família e quer juntar as duas vê, antes de aceitar, os nomes das pessoas, as casas com endereço, quantos livros vocês têm e quais aparecem nos dois lados.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. Se você convidar uma conta pela busca, ela também vê o seu e-mail.</li>

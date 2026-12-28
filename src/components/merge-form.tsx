@@ -63,7 +63,7 @@ export function MergeForm({ plan, target }: { plan: Comparison; target: MergeTar
         ))}
       </ul>
 
-      <section className="card">
+      {plan.canRename && <section className="card">
         <h2>Nome da família</h2>
         <div className="chips wrap" role="group" aria-label="Sugestões de nome">
           {[...new Set([to.name, from.name, `${to.name} ${from.name}`])].map((n) => (
@@ -73,7 +73,7 @@ export function MergeForm({ plan, target }: { plan: Comparison; target: MergeTar
           ))}
         </div>
         <input value={name} maxLength={80} aria-label="Nome da família" onChange={(e) => setName(e.target.value)} />
-      </section>
+      </section>}
 
       <section className="card">
         <h2>Casas</h2>

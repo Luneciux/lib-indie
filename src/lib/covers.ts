@@ -12,6 +12,7 @@ export const openLibraryCover = (id: number) => `https://covers.openlibrary.org/
 
 /** Foto tirada pelo dono. O id é sorteado, então só chega nela quem vê o livro. */
 export const photoCover = (id: string) => `/capa/${id}`;
+export const isPhotoCover = (url: string) => url.startsWith("/capa/");
 
 /** Guarda de onde tirar a capa. Quem abre o endereço e acha a imagem é /capa/<isbn>. */
 export const brasilCover = (isbn: string) => `https://brasilapi.com.br/api/isbn/v1/${isbn}`;

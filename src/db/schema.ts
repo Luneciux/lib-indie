@@ -209,8 +209,18 @@ export const familyMember = pgTable(
     /** Sem uso desde a migração 0005: a casa de cada pessoa está em resident. */
     houseId: uuid("house_id").references(() => house.id, { onDelete: "set null" }),
     joinedAt: now("joined_at"),
+    /** O dono edita, apaga e dá admin. O admin cuida de quem entra, das casas e das famílias amigas. */
+    role: text("role", { enum: ["dono", "admin", "membro"] })
+      .notNull()
+      .default("membro"),
+    /** Dá para entrar na família sem mostrar os livros, e mostrar depois. */
+    sharesBooks: boolean("shares_books").notNull().default(true),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.familyId] }), index("family_member_family_idx").on(t.familyId)],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.familyId] }),
+    index("family_member_family_idx").on(t.familyId),
+    uniqueIndex("family_one_owner_idx").on(t.familyId).where(sql`${t.role} = 'dono'`),
+  ],
 );
 
 /** Convite para morar na mesma casa. Quem aceita entra também nas famílias dela. */
@@ -342,9 +352,9 @@ export const book = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     genreCheckedAt: when("genre_checked_at"),
-    /** aberto: a família vê e empresta; bloqueado: vê, mas só o dono empresta; escondido: só o dono vê. */
     /** O responsável pela casa escondeu da família: só quem mora com o dono do livro vê. */
     houseOnly: boolean("house_only").notNull().default(false),
+    /** aberto: a família vê e empresta; bloqueado: vê, mas só o dono empresta; escondido: só o dono vê. */
     privacy: text("privacy", { enum: ["aberto", "bloqueado", "escondido"] })
       .notNull()
       .default("aberto"),
@@ -370,6 +380,9 @@ export const loan = pgTable(
     dueOn: date("due_on", { mode: "string" }),
     lentAt: now("lent_at"),
     returnedAt: when("returned_at"),
+    /** Alguém pediu o livro de volta. Quem está com ele vê o aviso até devolver. */
+    recalledAt: when("recalled_at"),
+    recalledBy: text("recalled_by").references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [
     index("loan_book_idx").on(t.bookId),
@@ -377,6 +390,65 @@ export const loan = pgTable(
     // Um livro físico só pode estar com uma pessoa por vez.
     uniqueIndex("loan_one_open_per_book").on(t.bookId).where(sql`${t.returnedAt} is null`),
   ],
+);
+
+/** Em quantos dias os livros de uma pessoa devem voltar, quando o empréstimo não tem data. Sem linha, vale o padrão. */
+export const loanRule = pgTable(
+  "loan_rule",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    days: integer("days").notNull(),
+  },
+  (t) => [check("loan_rule_days", sql`${t.days} between 1 and 365`)],
+);
+
+/** Quem pediu para ler um livro, na ordem em que pediu. */
+export const bookQueue = pgTable(
+  "book_queue",
+  {
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.bookId, t.userId] }), index("book_queue_user_idx").on(t.userId)],
+);
+
+/** Link público para recomendar um livro, com a avaliação de quem mandou. */
+export const bookShare = pgTable(
+  "book_share",
+  {
+    code: text("code").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    /** O áudio da avaliação só vai junto se a pessoa quiser. */
+    withAudio: boolean("with_audio").notNull().default(false),
+    createdAt: now("created_at"),
+  },
+  (t) => [uniqueIndex("book_share_once").on(t.userId, t.bookId)],
+);
+
+/** Contas inventadas para experimentar o app. Só aparecem para quem pediu, que pode apagar todas. */
+export const demoAccount = pgTable(
+  "demo_account",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    forUserId: text("for_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("demo_account_for_idx").on(t.forUserId)],
 );
 
 /** Listas pessoais: só quem criou vê. */
