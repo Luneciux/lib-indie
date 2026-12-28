@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignIn } from "@/components/sign-in";
 import { isConfigured } from "@/db";
@@ -24,6 +25,9 @@ export default async function Entrar({ searchParams }: Props) {
       ) : (
         <p className="card">O app está no ar, mas ainda falta ligar o banco de dados para criar contas.</p>
       )}
+      <p className="hint">
+        <Link href="/privacidade">Privacidade</Link> · <Link href="/termos">Termos</Link>
+      </p>
     </main>
   );
 }
