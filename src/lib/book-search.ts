@@ -218,9 +218,14 @@ export async function publicRating(book: Wanted): Promise<{ score: number; count
 
 /** O Google costuma conhecer a edição pelo ISBN sem ter a imagem, e ter a capa em outro registro do mesmo título. */
 async function googleCovers(book: Wanted): Promise<string[]> {
-  const author = book.author.split(",")[0]!.trim();
-  const found = await googleBooks(queryFor({ title: book.title, author }), 10);
-  return found.filter((f) => sameBook({ title: book.title, author }, f)).flatMap((f) => f.coverUrl ?? []);
+  const title = book.title.replace(/\s*(\([^)]*\)|[-–:]\s*edição\b.*)\s*$/iu, "") || book.title;
+  // O catálogo às vezes põe o tradutor ou a editora na frente do autor.
+  for (const name of book.author.split(",").slice(0, 2)) {
+    const wanted = { title, author: name.trim() };
+    const covers = (await googleBooks(queryFor(wanted), 10)).filter((f) => sameBook(wanted, f)).flatMap((f) => f.coverUrl ?? []);
+    if (covers.length) return covers;
+  }
+  return [];
 }
 
 /** Pontuação e artigo do começo atrapalham a busca do Open Library. */
