@@ -5,16 +5,33 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { getPdf, savePdf, type StoredPdf } from "@/lib/pdf-store";
 
-/** Abre o PDF guardado neste aparelho ou deixa escolher um arquivo. */
-export function PdfButton({ bookId }: { bookId: string }) {
-  const router = useRouter();
+/** O PDF deste livro guardado neste aparelho, se houver. */
+function usePdf(bookId: string) {
   const [pdf, setPdf] = useState<StoredPdf | undefined>();
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-
   useEffect(() => {
     getPdf(bookId).then(setPdf, () => setPdf(undefined));
   }, [bookId]);
+  return pdf;
+}
+
+const Read = ({ bookId, pdf }: { bookId: string; pdf: StoredPdf }) => (
+  <Link href={`/ler/${bookId}`} className="button quiet">
+    {pdf.page > 1 ? `Continuar na página ${pdf.page}` : "Ler PDF"}
+  </Link>
+);
+
+/** Só aparece quando já tem PDF guardado. */
+export function PdfLink({ bookId }: { bookId: string }) {
+  const pdf = usePdf(bookId);
+  return pdf ? <Read bookId={bookId} pdf={pdf} /> : null;
+}
+
+/** Abre o PDF guardado neste aparelho ou deixa escolher um arquivo. */
+export function PdfButton({ bookId }: { bookId: string }) {
+  const router = useRouter();
+  const pdf = usePdf(bookId);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const add = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -36,9 +53,7 @@ export function PdfButton({ bookId }: { bookId: string }) {
   return (
     <>
       {pdf ? (
-        <Link href={`/ler/${bookId}`} className="button quiet">
-          {pdf.page > 1 ? `Continuar na página ${pdf.page}` : "Ler PDF"}
-        </Link>
+        <Read bookId={bookId} pdf={pdf} />
       ) : (
         <label className="button quiet file">
           {saving ? "Guardando…" : "Adicionar PDF"}

@@ -23,7 +23,7 @@ export default async function Emprestados() {
   return (
     <Screen block title="Emprestados" tagline="O que está fora e o que está com você">
       <LoanTabs current="agora" />
-      <Sheet title="Prazo dos seus livros" trigger={`Prazo dos seus livros: ${days} ${days === 1 ? "dia" : "dias"}`} triggerClass="button quiet">
+      <Sheet title="Prazo dos seus livros" trigger={`Prazo dos seus livros: ${days} ${days === 1 ? "dia" : "dias"}`} triggerClass="button quiet small">
         <ActionForm action={setReturnDays} submit="Salvar">
           <p>Depois desse prazo, quem está com um livro seu vê o aviso para devolver sempre que abre o app. Vale para os empréstimos sem data marcada.</p>
           <label>

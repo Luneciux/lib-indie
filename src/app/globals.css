@@ -235,8 +235,10 @@ button.row, label.row { cursor: pointer; }
 .book .notes { white-space: pre-wrap; color: var(--ink); }
 .book .chips { justify-content: center; margin-top: .4rem; }
 .book .chips > * { min-height: 2.2rem; display: flex; align-items: center; padding: .1rem .9rem; border: 1px solid var(--glass-line); border-radius: 2rem; background: var(--glass); font-size: .88rem; }
-.actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .6rem; }
-.actions .error { grid-row: 2; grid-column: 1 / -1; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; width: 100%; margin-top: 1.2rem; }
+.actions > :is(.button, .form) { flex: 1 1 8.5rem; }
+.actions .round { width: 3.25rem; height: 3.25rem; background: var(--wash); }
+.actions .round[aria-pressed=true] { background: var(--yellow); color: var(--on-block); }
 .file { position: relative; }
 .file input { position: absolute; inset: 0; opacity: 0; min-height: 0 !important; cursor: pointer; }
 .file:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -544,6 +546,8 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; text-align: 
 .readers li, .reviews header { display: flex; align-items: center; gap: .8rem; }
 .readers span:not(.avatar), .reviews header > span:not(.avatar, .score) { flex: 1; display: grid; line-height: 1.3; }
 :is(.readers, .reviews) .avatar { width: 2.6rem; height: 2.6rem; font-size: 1rem; }
+.scores > .button { align-self: center; }
+.screen > .button.small { justify-self: center; }
 .scores { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
 .scores p { display: grid; line-height: 1.3; }
 .big-score { font-size: 2.8rem; font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
@@ -632,17 +636,23 @@ details.outside { width: 100%; text-align: left; }
   .screen:has(> .book) { grid-template-columns: 20rem minmax(0, 1fr); column-gap: 4rem; align-items: start; grid-auto-rows: max-content; }
   .screen:has(> .book) > * { grid-column: 2; }
   .screen:has(> .book) > .head { grid-column: 1 / -1; }
-  .book { position: relative; justify-items: start; min-height: 19rem; align-content: center; text-align: left; }
+  .screen:has(> .book) { min-height: 38rem; }
+  .book { position: relative; justify-items: start; padding-top: 1.5rem; text-align: left; }
   .book > .cover { position: absolute; right: calc(100% + 4rem); top: 1rem; width: 20rem; border-radius: 1.4rem; }
   .book h1 { margin-top: 0; font-size: 3.2rem; }
   .book .chips { justify-content: flex-start; }
-  .actions { max-width: 34rem; }
+  .actions > :is(.button, .form) { flex: none; min-width: 11rem; width: auto; }
+  /* Botão do tamanho do texto, e não da tela. */
+  .card .button:not(.small, dialog *, .queue *, .people *) { width: auto; min-width: 12rem; justify-self: start; }
+  .card > .form:has(label):not(dialog *) { max-width: 34rem; }
+  /* Livro, e o que fazer com ele, na mesma linha. */
+  :is(.rows > .card, .notice:has(> .due)) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .scores > .button { margin-left: auto; }
   /* Formulários não precisam da largura toda. */
-  .screen:is(:has(> .finder), :has(> .scanner), :has(> .steps), :has(> .notice:only-child)) > :not(.head) { width: 100%; max-width: 42rem; justify-self: center; }
+  .screen:is(:has(.finder), :has(> .scanner), :has(> .steps), :has(> .notice:only-child)) > :not(.head) { width: 100%; max-width: 42rem; justify-self: center; }
   .merge { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .merge > .diff-key, .merge > p { grid-column: 1 / -1; }
   .answers { max-width: 28rem; }
-  .notice > .button, .notice > .form { max-width: 28rem; }
   /* O convite de instalar é para o celular. No computador ele fica só no menu. */
   .install { display: none; }
   /* A entrada e a apresentação em duas colunas. */

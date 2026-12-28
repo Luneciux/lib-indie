@@ -10,7 +10,7 @@ import { Cover } from "@/components/cover";
 import { CoverPicker } from "@/components/cover-picker";
 import { LendForm } from "@/components/lend-form";
 import { ListToggles } from "@/components/list-toggles";
-import { PdfButton } from "@/components/pdf-button";
+import { PdfButton, PdfLink } from "@/components/pdf-button";
 import { PublicRating } from "@/components/public-rating";
 import { Screen } from "@/components/screen";
 import { SendText } from "@/components/share-link";
@@ -62,7 +62,33 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const canQueue = !queue.some((q) => q.id === user.id) && loan?.borrowerId !== user.id && (!book.isMine || loan !== null);
   const privacy = PRIVACY.find((p) => p.value === book.privacy)!;
 
+  const waiting = queue.filter((q) => q.id !== book.ownerId).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image }));
+
+  // Na página fica só o que se usa sempre. O resto mora aqui.
   const items: SheetItem[] = [
+    ...(myReading
+      ? [
+          {
+            label: "Parei de ler",
+            hint: "Sai da lista de quem está lendo, sem avaliar",
+            panel: <ActionForm action={stopReading} submit="Parei de ler" hidden={{ bookId: myReading.bookId }} />,
+          },
+        ]
+      : []),
+    ...(canQueue && !loan && !blocked
+      ? [
+          {
+            label: "Entrar na fila para ler",
+            hint: `${book.ownerName} recebe o aviso`,
+            panel: (
+              <>
+                <p>O livro está em casa. Entre na fila para pedir, e {book.ownerName} combina com você.</p>
+                <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" hidden={{ bookId: book.id }} />
+              </>
+            ),
+          },
+        ]
+      : []),
     {
       label: "Listas",
       panel: (
@@ -70,6 +96,16 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           bookId={book.id}
           lists={lists.map((l) => ({ id: l.id, name: l.name, has: l.books.some((b) => b.id === book.id) }))}
         />
+      ),
+    },
+    {
+      label: "PDF do livro",
+      hint: "Para ler neste aparelho",
+      panel: (
+        <>
+          <p>O arquivo fica só neste aparelho. Ninguém mais recebe.</p>
+          <PdfButton bookId={book.id} />
+        </>
       ),
     },
     {
@@ -241,36 +277,26 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           <p className="hint">{book.houseOwner?.name ?? "O responsável pela casa"} escondeu este livro da família.</p>
         )}
         {book.notes && <p className="notes">{book.notes}</p>}
+        <div className="actions">
+          {!loan && !blocked ? (
+            <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
+              <LendForm bookId={book.id} ownerId={book.ownerId} groups={waiting.length ? [{ label: "Na fila para ler", options: waiting }, ...borrowers] : borrowers} families={familyChoices(families, houses)} returnDays={book.returnDays} />
+            </Sheet>
+          ) : (
+            canQueue && <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" hidden={{ bookId: book.id }} />
+          )}
+          {myReading ? (
+            <ActionForm action={finishReading} submit="Terminei de ler" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: myReading.bookId }} />
+          ) : (
+            <ActionForm action={startReading} submit="Estou lendo" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
+          )}
+          <PdfLink bookId={book.id} />
+          {!mine && !myReading && (
+            <WishButton round book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={wanted.some((w) => w.key === titleKey(book.title))} />
+          )}
+        </div>
       </section>
 
-      <div className="actions">
-        {!loan && !blocked && (
-          <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
-            <LendForm bookId={book.id} ownerId={book.ownerId} groups={queue.length ? [{ label: "Na fila para ler", options: queue.filter((q) => q.id !== book.ownerId).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image })) }, ...borrowers] : borrowers} families={familyChoices(families, houses)} returnDays={book.returnDays} />
-          </Sheet>
-        )}
-        <PdfButton bookId={book.id} />
-      </div>
-      {!mine && !myReading && (
-        <WishButton book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={wanted.some((w) => w.key === titleKey(book.title))} />
-      )}
-      <div className="actions">
-        {myReading ? (
-          <>
-            <ActionForm action={finishReading} submit="Terminei de ler" pendingLabel="Um instante…" hidden={{ bookId: myReading.bookId }} />
-            <ActionForm action={stopReading} submit="Parei de ler" tone="quiet" hidden={{ bookId: myReading.bookId }} />
-          </>
-        ) : (
-          <>
-            <ActionForm action={startReading} submit="Estou lendo" tone="quiet" hidden={{ bookId: book.id }} />
-            {!mine && (
-              <Link href={`/livro/${book.id}/avaliar`} className="button quiet">
-                Já li, avaliar
-              </Link>
-            )}
-          </>
-        )}
-      </div>
       {reading.length > 0 && (
         <ul className="readers">
           {reading.map((r) => (
@@ -336,10 +362,9 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         </section>
       )}
 
-      {(queue.length > 0 || canQueue) && (
+      {queue.length > 0 && (
         <section className="card">
           <h2>Fila para ler</h2>
-          {queue.length === 0 && <p className="hint">Ninguém pediu ainda. {loan ? "Entre na fila e o app avisa quando o livro voltar." : `Entre na fila e ${book.ownerName} recebe o aviso.`}</p>}
           <ol className="queue">
             {queue.map((q) => (
               <li key={q.id}>
@@ -354,7 +379,6 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
               </li>
             ))}
           </ol>
-          {canQueue && <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" tone="quiet" hidden={{ bookId: book.id }} />}
         </section>
       )}
 
@@ -390,6 +414,9 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             <small>{reviews.length ? `Nota da família, ${reviews.length} ${reviews.length === 1 ? "opinião" : "opiniões"}` : "Ninguém da família avaliou"}</small>
           </p>
           <PublicRating bookId={book.id} />
+          <Link href={`/livro/${book.id}/avaliar`} className="button quiet small">
+            {mine ? "Mudar a minha nota" : "Já li, avaliar"}
+          </Link>
         </div>
         {reviews.map((r) => (
           <article key={r.userId}>
@@ -418,11 +445,6 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             )}
           </article>
         ))}
-        {mine && (
-          <Link href={`/livro/${book.id}/avaliar`} className="button quiet">
-            Mudar a minha avaliação
-          </Link>
-        )}
       </section>
 
       {book.history.length > 0 && (
