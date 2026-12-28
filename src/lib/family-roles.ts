@@ -5,7 +5,7 @@ import { dropEmptyHouses, getFamilies, getShelf, leave, requireAdmin, requireOwn
 import { sameWork } from "./title";
 
 // Cada família tem um dono. Ele edita, apaga, dá admin e pode passar a família para outra pessoa.
-// O admin convida, tira membros e cuida das casas e das famílias amigas.
+// O admin convida, tira membros e cuida das casas.
 
 const isMember = (familyId: string, userId: string) => and(eq(familyMember.familyId, familyId), eq(familyMember.userId, userId));
 

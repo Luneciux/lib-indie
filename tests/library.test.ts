@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
-import { friendsOfMine } from "@/lib/family-links";
+import { friendsOfMine } from "@/lib/friends";
 import * as owners from "@/lib/house-owner";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";

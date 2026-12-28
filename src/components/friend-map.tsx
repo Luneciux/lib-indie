@@ -2,19 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import type { MapBook, MapPerson, Planet } from "@/lib/friend-map";
+import type { PersonBooks, Planet } from "@/lib/friends";
 import { frameAll, frameOne, layoutMap, zoomAt, type Camera } from "@/lib/map-layout";
-import { formatScore } from "@/lib/review-score";
 import { Avatar } from "./avatar";
 import { Cover } from "./cover";
 import { tone } from "./family-graph";
+import { BooksOf, KINDS } from "./person-books";
 import { Sheet } from "./sheet";
 
-const KINDS = [
-  { key: "read", label: "Leu", icon: "M5 12.5l4.5 4.5L19 7.5" },
-  { key: "wants", label: "Quer ler", icon: "M7 4h10v16l-5-4-5 4z" },
-  { key: "has", label: "Tem", icon: "M4 11l8-7 8 7M6 9.5V20h12V9.5" },
-] as const;
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden>
     <path d={d} />
@@ -24,7 +19,7 @@ const Icon = ({ d }: { d: string }) => (
 const nameOf = (p: Planet) => (p.kind === "amigo" || p.id === "eu" ? p.name : `Família ${p.name}`);
 
 /** Um livro de cada tipo, sem repetir. */
-function highlights(person: MapPerson) {
+function highlights(person: PersonBooks) {
   const used = new Set<string>();
   return KINDS.flatMap((kind) => {
     const book = person[kind.key].find((b) => !used.has(b.key));
@@ -34,55 +29,14 @@ function highlights(person: MapPerson) {
   });
 }
 
-function Book({ book, mine }: { book: MapBook; mine: boolean }) {
-  const inside = (
-    <>
-      <Cover title={book.title} author={book.author} url={book.coverUrl} />
-      {book.score !== null && <span className="score">{formatScore(book.score)}</span>}
-      {book.reading ? <span className="tag">lendo agora</span> : !mine && book.owned && <span className="copies">vocês têm</span>}
-      <span className="caption">{book.title}</span>
-    </>
-  );
-  return book.href ? (
-    <Link href={book.href} className="tile">
-      {inside}
-    </Link>
-  ) : (
-    <span className="tile">{inside}</span>
-  );
-}
-
-function PersonBooks({ person, mine }: { person: MapPerson; mine: boolean }) {
-  return (
-    <div className="person-sheet">
-      {KINDS.map(({ key, label }) => (
-        <section key={key} className="reel">
-          <h2>{label}</h2>
-          {person[key].length === 0 ? (
-            <p className="hint">Nada por aqui ainda.</p>
-          ) : (
-            <ul>
-              {person[key].map((b) => (
-                <li key={b.key}>
-                  <Book book={b} mine={mine} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
-    </div>
-  );
-}
-
 const inDialog = (target: EventTarget | null) => target instanceof Element && target.closest("dialog") !== null;
 
-/** A minha família no meio e as amigas em volta. Afasta para ver todas e aproxima para ver as pessoas e os livros de uma. */
+/** A minha família no meio e os amigos em volta. Afasta para ver todos e aproxima para ver os livros de um. */
 export function FriendMap({ planets }: { planets: Planet[] }) {
   const area = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ width: 0, height: 0 });
-  /** Família em foco, "todas", ou null quando a pessoa moveu o mapa com a mão. */
-  const [target, setTarget] = useState<number | "todas" | null>(0);
+  /** Família em foco, "todos", ou null quando a pessoa moveu o mapa com a mão. */
+  const [target, setTarget] = useState<number | "todos" | null>(0);
   const [free, setFree] = useState<Camera>({ x: 0, y: 0, k: 1 });
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false);
@@ -106,9 +60,9 @@ export function FriendMap({ planets }: { planets: Planet[] }) {
     return { spots, all, ones, limits: [all.k * 0.8, 2] as [number, number], far: Math.sqrt(all.k * Math.max(near, all.k)) };
   }, [planets, ready, view]);
 
-  const camera = !map || target === null ? free : target === "todas" ? map.all : map.ones[target]!;
+  const camera = !map || target === null ? free : target === "todos" ? map.all : map.ones[target]!;
   // Com uma família só no mapa não existe "de longe".
-  const far = map !== null && planets.length > 1 && target !== 0 && (target === "todas" || (target === null && camera.k < map.far));
+  const far = map !== null && planets.length > 1 && target !== 0 && (target === "todos" || (target === null && camera.k < map.far));
   /** A família mais perto do meio da tela. */
   const closest = !map
     ? 0
@@ -178,7 +132,7 @@ export function FriendMap({ planets }: { planets: Planet[] }) {
   };
 
   return (
-    <section aria-label="Mapa das famílias amigas">
+    <section aria-label="Mapa dos amigos">
       <div
         ref={area}
         className="map"
@@ -220,7 +174,6 @@ export function FriendMap({ planets }: { planets: Planet[] }) {
                   {p.kind !== "amigo" && (
                     <span className="planet-core" aria-hidden>
                       <b>{p.name}</b>
-                      {p.city && <small>{p.city}</small>}
                     </span>
                   )}
                   {p.people.map((person, n) => (
@@ -246,7 +199,7 @@ export function FriendMap({ planets }: { planets: Planet[] }) {
                           </>
                         }
                       >
-                        <PersonBooks person={person} mine={p.kind === "minha"} />
+                        <BooksOf person={person} mine={p.kind === "minha"} />
                       </Sheet>
                     </div>
                   ))}
@@ -260,13 +213,13 @@ export function FriendMap({ planets }: { planets: Planet[] }) {
         )}
         <div className="map-bar">
           {planets.length > 1 && (
-            <button type="button" className="button main small" onClick={() => setTarget(far ? 0 : "todas")}>
-              {far ? "Minha família" : "Ver todas"}
+            <button type="button" className="button main small" onClick={() => setTarget(far ? 0 : "todos")}>
+              {far ? "Minha família" : "Ver amigos"}
             </button>
           )}
           {focused !== null && planets[focused]!.kind !== "minha" && (
             <Link href={`/amigos/${planets[focused]!.id}`} className="button quiet small">
-              Estante completa
+              Todos os livros
             </Link>
           )}
         </div>

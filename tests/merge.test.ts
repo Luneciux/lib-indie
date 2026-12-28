@@ -5,7 +5,6 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
-import * as links from "@/lib/family-links";
 import * as lib from "@/lib/library";
 import { compareFamilies, mergeFamilies, type MergeInput } from "@/lib/merge";
 import * as reads from "@/lib/reading";
@@ -142,29 +141,6 @@ test("lê, termina e avalia uma vez por obra", async () => {
   expect(await reads.getReviewAudio(db, "duda", "ana", a)).toBeNull();
   await expect(reads.saveReview(db, "ana", a, { answers: {}, comment: "" })).rejects.toThrow("pelo menos uma");
   await expect(reads.saveReview(db, "duda", a, { answers: { geral: 5 }, comment: "" })).rejects.toThrow("não encontrado");
-});
-
-test("famílias ligadas veem livros e notas, e nada além disso", async () => {
-  const silva = await lib.createFamily(db, "ana", "Silva");
-  const souza = await lib.createFamily(db, "bia", "Souza");
-  await lib.renameFamily(db, "ana", silva, "Silva", "Recife");
-  const book = await add("ana", "Vidas Secas");
-  await lib.setPrivacy(db, "ana", await add("ana", "Diário"), "escondido");
-  await reads.saveReview(db, "ana", book, { answers: { geral: 5 }, comment: "", audio: { type: "audio/webm", data: new Uint8Array([7]) } });
-  await db.insert(schema.familyLinkRequest).values({ familyId: silva, fromUserId: "ana", toUserId: "bia" });
-  expect((await lib.getNotices(db, "bia")).links).toMatchObject([{ id: silva, familyName: "Silva", city: "Recife" }]);
-  expect(await links.friendsOfMine(db, "bia")).toEqual([]);
-  await expect(links.answerFamilyLink(db, "bia", silva, silva)).rejects.toThrow("outra família");
-  await expect(links.answerFamilyLink(db, "caio", silva, souza)).rejects.toThrow("não está nessa");
-  await links.answerFamilyLink(db, "bia", silva, souza);
-  const [group] = await links.friendsOfMine(db, "bia");
-  expect(group).toMatchObject({ kind: "familia", name: "Silva", city: "Recife", members: ["ana"] });
-  expect(group!.books.map((b) => b.title)).toEqual(["Vidas Secas"]);
-  expect(await reads.getReviewAudio(db, "bia", "ana", book)).not.toBeNull();
-  expect(await lib.getBook(db, "bia", book)).toBeNull();
-  await links.removeFamilyLink(db, "bia", souza, silva);
-  expect(await links.friendsOfMine(db, "ana")).toEqual([]);
-  expect(await db.select().from(schema.familyLink).where(eq(schema.familyLink.familyA, silva))).toEqual([]);
 });
 
 test("junta duas casas repetidas; com outras contas nas duas, só depois do aceite", async () => {

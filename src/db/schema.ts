@@ -87,10 +87,13 @@ export const verification = pgTable(
 export const family = pgTable("family", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  /** Aparece para as famílias amigas. */
+  /** Aparece junto do nome da família. */
   city: text("city").notNull().default(""),
   createdAt: now("created_at"),
 });
+
+// As três tabelas abaixo e invite.viewer são das famílias amigas, que saíram do app em dezembro de 2026.
+// Ninguém mais lê nem grava nelas. Podem ser apagadas junto com a limpeza da base.
 
 /** Famílias amigas: uma linha por par, sempre com familyA < familyB. */
 export const familyLink = pgTable(
@@ -225,7 +228,7 @@ export const familyMember = pgTable(
     /** Sem uso desde a migração 0005: a casa de cada pessoa está em resident. */
     houseId: uuid("house_id").references(() => house.id, { onDelete: "set null" }),
     joinedAt: now("joined_at"),
-    /** O dono edita, apaga e dá admin. O admin cuida de quem entra, das casas e das famílias amigas. */
+    /** O dono edita, apaga e dá admin. O admin cuida de quem entra, e das casas. */
     role: text("role", { enum: ["dono", "admin", "membro"] })
       .notNull()
       .default("membro"),
@@ -300,7 +303,7 @@ export const invite = pgTable("invite", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   familyId: uuid("family_id").references(() => family.id, { onDelete: "cascade" }),
-  /** Convite para só olhar a família, sem entrar nela. */
+  /** Só em links antigos, que não valem mais. */
   viewer: boolean("viewer").notNull().default(false),
   expiresAt: when("expires_at").notNull(),
   createdAt: now("created_at"),

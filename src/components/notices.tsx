@@ -1,17 +1,13 @@
 import Link from "next/link";
 import {
   acceptFamilyInvite,
-  acceptFamilyLink,
   acceptFriend,
   acceptHouseInvite,
   acceptHouseRequest,
-  acceptView,
   declineFamilyInvite,
-  declineFamilyLink,
   declineFriend,
   declineHouseInvite,
   declineHouseRequest,
-  removeViewer,
 } from "@/app/actions";
 import type { getNotices } from "@/lib/library";
 import { ActionForm } from "./action-form";
@@ -19,8 +15,6 @@ import { WithoutBooks } from "./without-books";
 
 /** Convites e pedidos que a pessoa recebeu e ainda não respondeu. */
 export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNotices>> }) {
-  // Família amiga é decisão de quem cuida da minha.
-  const mayAccept = notices.mine.filter((f) => f.role !== "membro");
   return (
     <>
       {notices.houses.map((h) => (
@@ -93,59 +87,10 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
           </div>
         </section>
       ))}
-      {notices.views.map((v) => (
-        <section key={v.id} className="card notice">
-          <h2>
-            {v.ownerName} chamou você para ver a família {v.familyName}
-            {v.city && `, de ${v.city}`}
-          </h2>
-          <p className="hint">
-            {v.ownerEmail}. Você vê os livros, as notas e o que cada um quer ler, mas não entra na família. Ela não passa a ver os
-            seus livros.
-          </p>
-          <div className="answers">
-            <ActionForm action={removeViewer} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ familyId: v.id }} />
-            <ActionForm action={acceptView} submit="Aceitar" pendingLabel="Aceitando…" hidden={{ familyId: v.id }} />
-          </div>
-        </section>
-      ))}
-      {notices.links.map((l) => (
-        <section key={l.id} className="card notice">
-          <h2>
-            A família {l.familyName}
-            {l.city && `, de ${l.city},`} quer ser amiga da sua
-          </h2>
-          <p className="hint">
-            Pedido de {l.fromName}, {l.fromEmail}. Famílias amigas veem os livros e as avaliações uma da outra, com os áudios. Não
-            veem casas, endereços nem com quem está cada livro.
-          </p>
-          {mayAccept.length === 0 && notices.mine.length > 0 ? (
-            <p>Só o dono ou um admin da sua família pode aceitar. Peça para ele, ou recuse.</p>
-          ) : mayAccept.length === 0 ? (
-            <Link href="/familia" className="button main">
-              Criar a minha família para aceitar
-            </Link>
-          ) : (
-            <ActionForm action={acceptFamilyLink} submit="Aceitar" pendingLabel="Aceitando…" hidden={{ familyId: l.id }}>
-              <label>
-                Aceitar com a família
-                <select name="withId">
-                  {mayAccept.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </ActionForm>
-          )}
-          <ActionForm action={declineFamilyLink} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ familyId: l.id }} />
-        </section>
-      ))}
       {notices.friends.map((f) => (
         <section key={f.id} className="card notice">
           <h2>{f.fromName} quer ser seu amigo na estante</h2>
-          <p className="hint">{f.fromEmail}. Amigos veem os livros um do outro, mas não com quem está cada um.</p>
+          <p className="hint">{f.fromEmail}. Amigos veem o que o outro leu, quer ler e tem, e podem pedir um livro emprestado. Não veem com quem está cada um.</p>
           <div className="answers">
             <ActionForm action={declineFriend} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ fromId: f.id }} />
             <ActionForm action={acceptFriend} submit="Aceitar" pendingLabel="Aceitando…" hidden={{ fromId: f.id }} />

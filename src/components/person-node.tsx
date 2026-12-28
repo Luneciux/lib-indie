@@ -1,11 +1,13 @@
 import Link from "next/link";
+import type { PersonBooks } from "@/lib/friends";
 import type { ShelfBook } from "@/lib/library";
 import { Avatar } from "./avatar";
 import { Cover } from "./cover";
+import { BooksOf } from "./person-books";
 import { Sheet, type SheetItem } from "./sheet";
 
 type Kind = "account" | "saved" | "outside";
-export type Node = { key: string; name: string; initial?: string; image?: string | null; kind: Kind; /** Aparece embaixo do nome. */ tag?: string; note: string; items: SheetItem[]; books: ShelfBook[] };
+export type Node = { key: string; name: string; initial?: string; image?: string | null; kind: Kind; /** Aparece embaixo do nome. */ tag?: string; note: string; items: SheetItem[]; books: ShelfBook[]; /** O que um amigo leu, quer ler e tem. */ reads?: PersonBooks };
 
 /** Os livros que estão com a pessoa agora. */
 function Holding({ books }: { books: ShelfBook[] }) {
@@ -46,6 +48,7 @@ export function PersonNode({ node }: { node: Node }) {
     >
       <p className="hint">{node.note}</p>
       <Holding books={node.books} />
+      {node.reads && <BooksOf person={node.reads} />}
     </Sheet>
   );
 }

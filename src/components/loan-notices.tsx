@@ -45,9 +45,13 @@ export function LoanNotices({ notices }: { notices: Notices }) {
       ))}
       {notices.turns.map((b) => (
         <section key={b.id} className="card notice">
-          <Due book={b}>
-            <h2>É a sua vez de ler {b.title}</h2>
-            <small>Está livre com {b.ownerName}. Combine com a pessoa e marque o empréstimo na página do livro.</small>
+          <Due book={b} link={!b.friend}>
+            <h2>{b.friend ? `Você pediu ${b.title} para ${b.ownerName}` : `É a sua vez de ler ${b.title}`}</h2>
+            <small>
+              {b.friend
+                ? "O livro está livre. Combine com a pessoa, que marca o empréstimo quando entregar."
+                : `Está livre com ${b.ownerName}. Combine com a pessoa e marque o empréstimo na página do livro.`}
+            </small>
           </Due>
           <ActionForm action={leaveQueue} submit="Não quero mais" pendingLabel="Saindo…" tone="quiet" hidden={{ bookId: b.id }} />
         </section>

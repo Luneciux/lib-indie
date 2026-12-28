@@ -1,10 +1,10 @@
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import type { Db } from "@/db";
 import { book, bookQueue, loan, loanRule, user } from "@/db/schema";
 import { isLate, RETURN_DAYS } from "./dates";
-import { getBook, getBorrowed, householdIds, UserError, visibleTo } from "./library";
+import { getBook, getBorrowed, getFriends, householdIds, isUuid, UserError, visibleTo } from "./library";
 
 // Fila de quem quer ler, pedido de volta e prazo. Tudo aparece dentro do app, quando a pessoa abre.
 
@@ -45,19 +45,42 @@ export async function cancelRecall(db: Db, userId: string, bookId: string) {
 
 // ---- Fila ----
 
-/** Quem pediu para ler, em ordem. Quem saiu da família do dono do livro perde o lugar. */
+/** Livro de um amigo que ele deixa ver, para eu pedir emprestado. */
+const fromFriend = (friends: string[]) => and(inArray(book.ownerId, friends), ne(book.privacy, "escondido"), eq(book.houseOnly, false));
+const friendIds = async (db: Db, userId: string) => (await getFriends(db, userId)).map((f) => f.id);
+/** Quem pode pedir um livro desta pessoa: a família e os amigos dela. */
+const mayAsk = async (db: Db, ownerId: string) => (await Promise.all([householdIds(db, ownerId), friendIds(db, ownerId)])).flat();
+
+/** Os livros que pedi e ainda não peguei. */
+export async function getMyRequests(db: Db, userId: string) {
+  return (await db.select({ id: bookQueue.bookId }).from(bookQueue).where(eq(bookQueue.userId, userId))).map((r) => r.id);
+}
+
+/** Quem pediu para ler, em ordem. Quem deixou de ser da família ou amigo do dono do livro perde o lugar. */
 export async function getQueue(db: Db, target: { id: string; ownerId: string }) {
   return db
     .select({ id: user.id, name: user.name, image: user.image, since: bookQueue.createdAt })
     .from(bookQueue)
     .innerJoin(user, eq(user.id, bookQueue.userId))
-    .where(and(eq(bookQueue.bookId, target.id), inArray(bookQueue.userId, await householdIds(db, target.ownerId))))
+    .where(and(eq(bookQueue.bookId, target.id), inArray(bookQueue.userId, await mayAsk(db, target.ownerId))))
     .orderBy(asc(bookQueue.createdAt), asc(user.id));
 }
 
 export async function joinQueue(db: Db, userId: string, bookId: string) {
   const found = await getBook(db, userId, bookId);
-  if (!found) throw new UserError("Livro não encontrado.");
+  if (!found) {
+    const [theirs] = isUuid(bookId)
+      ? await db
+          .select({ borrowerId: loan.borrowerId })
+          .from(book)
+          .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
+          .where(and(eq(book.id, bookId), fromFriend(await friendIds(db, userId))))
+      : [];
+    if (!theirs) throw new UserError("Livro não encontrado.");
+    if (theirs.borrowerId === userId) throw new UserError("O livro já está com você.");
+    await db.insert(bookQueue).values({ bookId, userId }).onConflictDoNothing();
+    return;
+  }
   if (found.loan?.borrowerId === userId) throw new UserError("O livro já está com você.");
   if (found.isMine && !found.loan) throw new UserError("O livro é seu e está em casa.");
   await db.insert(bookQueue).values({ bookId, userId }).onConflictDoNothing();
@@ -72,7 +95,7 @@ export async function leaveQueue(db: Db, userId: string, bookId: string, targetI
 // ---- Avisos ----
 
 export const getLoanNotices = cache(async (db: Db, userId: string) => {
-  const household = await householdIds(db, userId);
+  const [household, friends] = await Promise.all([householdIds(db, userId), friendIds(db, userId)]);
   const recaller = alias(user, "recaller");
   const queued = { bookId: bookQueue.bookId, id: user.id, name: user.name };
   const [borrowed, recalls, waiting, mine] = await Promise.all([
@@ -89,7 +112,7 @@ export const getLoanNotices = cache(async (db: Db, userId: string) => {
       .innerJoin(book, eq(book.id, bookQueue.bookId))
       .innerJoin(user, eq(user.id, book.ownerId))
       .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
-      .where(and(eq(bookQueue.userId, userId), isNull(loan.id), visibleTo(userId, household))),
+      .where(and(eq(bookQueue.userId, userId), isNull(loan.id), or(visibleTo(userId, household), fromFriend(friends)))),
     // Os meus livros que estão em casa e alguém quer ler.
     db
       .select({ id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl })
@@ -120,9 +143,9 @@ export const getLoanNotices = cache(async (db: Db, userId: string) => {
       };
     })
     .filter((b) => b.late || b.recalledBy);
-  const turns = waiting.filter((b) => line(b.id)[0]?.id === userId);
+  const turns = waiting.filter((b) => line(b.id)[0]?.id === userId).map((b) => ({ ...b, friend: !household.includes(b.ownerId) }));
   const wanted = mine.flatMap((b) => {
-    const others = line(b.id).filter((q) => household.includes(q.id));
+    const others = line(b.id).filter((q) => household.includes(q.id) || friends.includes(q.id));
     return others.length ? [{ ...b, first: others[0]!.name, more: others.length - 1 }] : [];
   });
   return { returns, turns, wanted, count: returns.length + turns.length + wanted.length };

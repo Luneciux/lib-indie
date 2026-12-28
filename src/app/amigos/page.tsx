@@ -1,109 +1,79 @@
 import Link from "next/link";
-import { removeFamilyLink, removeViewer } from "@/app/actions";
+import { cancelFriendRequest, removeFriend } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Cover } from "@/components/cover";
 import { FamilyTabs } from "@/components/family-tabs";
 import { FriendMap } from "@/components/friend-map";
 import { Notices } from "@/components/notices";
 import { PeopleInviter } from "@/components/people-inviter";
-import { Recommended } from "@/components/recommended";
 import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
-import { ViewerList } from "@/components/viewer-list";
 import { getDb } from "@/db";
-import { friendsOfMine, getLinkedFamilies, getViewers } from "@/lib/family-links";
-import { getFriendMap } from "@/lib/friend-map";
-import { getFamilies, getNotices } from "@/lib/library";
-import { friendShelf, recommendations } from "@/lib/recommendations";
+import { getFriendBooks, getFriendMap } from "@/lib/friends";
+import { getFamilies, getNotices, getSentFriendRequests } from "@/lib/library";
 import { requireUser } from "@/lib/session";
 
-/** Famílias amigas e amigos, para olhar a estante deles e pegar recomendações. */
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Os amigos de fora da família, com o que cada um leu, quer ler e tem. */
 export default async function Amigos() {
   const user = await requireUser("/amigos");
   const db = getDb();
-  const [groups, linked, families, notices] = await Promise.all([
-    friendsOfMine(db, user.id),
-    getLinkedFamilies(db, user.id),
+  const [friends, families, notices, asked] = await Promise.all([
+    getFriendBooks(db, user.id),
     getFamilies(db, user.id),
     getNotices(db, user.id),
+    getSentFriendRequests(db, user.id),
   ]);
-  // Só o dono chama quem vê a família de fora.
-  const owned = families.filter((f) => f.members.find((m) => m.id === user.id)?.role === "dono");
-  const [shelves, recommended, map, viewers] = await Promise.all([
-    Promise.all(groups.map((g) => friendShelf(db, user.id, g))),
-    recommendations(db, user.id, groups),
-    getFriendMap(db, user.id),
-    Promise.all(owned.map((f) => getViewers(db, user.id, f.id))),
-  ]);
+  const map = await getFriendMap(db, user.id, friends);
 
   return (
-    <Screen block title="Famílias amigas" tagline="Você não faz parte, mas pode ver o que elas leram e gostaram">
-      <FamilyTabs families={families} current="amigas" />
-      <Notices notices={{ ...notices, families: [], friends: [], houses: [] }} />
-      {groups.length > 0 && <FriendMap planets={map} />}
-      <Recommended books={recommended} />
-      {groups.length === 0 ? (
-        <p className="empty">Quando o dono de uma família chamar você para ver, os livros e as notas dela aparecem aqui. Peça para os seus amigos de outra cidade.</p>
+    <Screen block title="Amigos" tagline="Veja o que eles leram, querem ler e têm">
+      <FamilyTabs families={families} current="amigos" />
+      <Notices notices={{ ...notices, families: [], houses: [], requests: [] }} />
+      {map.length > 1 && <FriendMap planets={map} />}
+      {friends.length === 0 ? (
+        <p className="empty">Adicione alguém de fora da família para ver o que essa pessoa lê e pedir um livro emprestado.</p>
       ) : (
         <ul className="friend-grid">
-          {groups.map((g, i) => {
-            const books = shelves[i]!;
-            const rated = books.filter((b) => b.score !== null).length;
-            const seen = linked.find((f) => f.id === g.id);
-            const through = (seen?.through ?? []).filter((f) => f.members.find((m) => m.id === user.id)?.role !== "membro");
-            return (
-              <li key={`${g.kind}:${g.id}`} className="card friend-card">
-                <Link href={`/amigos/${g.id}`}>
-                  <span className="fan">
-                    {books.slice(0, 3).map((b) => (
-                      <Cover key={b.id} title={b.title} author={b.author} url={b.coverUrl} />
-                    ))}
-                  </span>
-                  <span>
-                    <b>{g.kind === "familia" ? `Família ${g.name}` : g.name}</b>
-                    <small>{[g.kind === "amigo" && "Amigo", g.city].filter(Boolean).join(", ")}</small>
-                    <small>
-                      {books.length} {books.length === 1 ? "livro" : "livros"}, {rated} com nota
-                    </small>
-                  </span>
-                </Link>
-                {(through.length > 0 || seen?.viewer) && (
-                  <Sheet title={`Família ${g.name}`} trigger={<Dots />} triggerLabel={`Opções da família ${g.name}`}>
-                    {seen?.viewer && (
-                      <>
-                        <p>Para ver de novo, o dono precisa chamar você outra vez.</p>
-                        <ActionForm action={removeViewer} submit="Deixar de ver esta família" tone="danger" hidden={{ familyId: g.id }} />
-                      </>
-                    )}
-                    {through.length > 0 && <p>As duas famílias estão ligadas. Se desfizer, uma deixa de ver a estante e as notas da outra.</p>}
-                    {through.map((f) => (
-                      <ActionForm
-                        key={f.id}
-                        action={removeFamilyLink}
-                        submit={through.length > 1 ? `Desfazer com ${f.name}` : "Desfazer a amizade"}
-                        tone="danger"
-                        hidden={{ familyId: f.id, otherId: g.id }}
-                      />
-                    ))}
-                  </Sheet>
-                )}
-              </li>
-            );
-          })}
+          {friends.map((f) => (
+            <li key={f.id} className="card friend-card">
+              <Link href={`/amigos/${f.id}`}>
+                <span className="fan">
+                  {[...new Map([...f.read, ...f.has].map((b) => [b.key, b])).values()].slice(0, 3).map((b) => (
+                    <Cover key={b.key} title={b.title} author={b.author} url={b.coverUrl} />
+                  ))}
+                </span>
+                <span>
+                  <b>{f.name}</b>
+                  <small>Leu {count(f.read.length, "livro", "livros")}</small>
+                  <small>Tem {count(f.has.length, "livro", "livros")}</small>
+                </span>
+              </Link>
+              <Sheet title={f.name} trigger={<Dots />} triggerLabel={`Opções de ${f.name}`}>
+                <p>Vocês deixam de ver os livros um do outro. Quem está com livro emprestado continua com ele.</p>
+                <ActionForm action={removeFriend} submit={`Remover ${f.name}`} tone="danger" hidden={{ friendId: f.id }} />
+              </Sheet>
+            </li>
+          ))}
         </ul>
       )}
-      {owned.map((f, i) => (
-        <Sheet
-          key={f.id}
-          title={`Quem vê a família ${f.name}`}
-          trigger={owned.length > 1 ? `Chamar alguém para ver a ${f.name}` : "Chamar alguém para ver a minha família"}
-          triggerClass="button quiet"
-        >
-          <p>A pessoa vê os livros, as notas e o que cada um quer ler. Não entra na família nem vê casas, endereços e empréstimos.</p>
-          <ViewerList familyId={f.id} viewers={viewers[i]!} owner />
-          <PeopleInviter viewers={{ id: f.id, members: f.members.map((m) => m.id), invited: viewers[i]!.map((v) => v.id) }} />
-        </Sheet>
-      ))}
+      <Sheet title="Adicionar amigo" trigger="Adicionar amigo" triggerClass="button main">
+        <PeopleInviter />
+      </Sheet>
+      {asked.length > 0 && (
+        <section className="card">
+          <h2>Pedidos sem resposta</h2>
+          <ul className="people">
+            {asked.map((a) => (
+              <li key={a.id}>
+                <span className="who">{a.name}</span>
+                <ActionForm action={cancelFriendRequest} submit="Cancelar" pendingLabel="Cancelando…" tone="quiet" hidden={{ toId: a.id }} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </Screen>
   );
 }

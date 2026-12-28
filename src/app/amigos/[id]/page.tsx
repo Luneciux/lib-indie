@@ -1,83 +1,126 @@
 import { notFound } from "next/navigation";
+import { joinQueue, leaveQueue } from "@/app/actions";
+import { ActionForm } from "@/components/action-form";
 import { AudioPlayer } from "@/components/audio-player";
-import { Avatar } from "@/components/avatar";
-import { StoreLinks } from "@/components/buy-panel";
+import { BuyPanel, StoreLinks } from "@/components/buy-panel";
 import { Cover } from "@/components/cover";
 import { OpenFromHash } from "@/components/open-from-hash";
 import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
 import { WishButton } from "@/components/wish-button";
 import { getDb } from "@/db";
-import { friendsOfMine } from "@/lib/family-links";
-import { friendShelf } from "@/lib/recommendations";
+import { friendShelf, friendsOfMine, type FriendBook } from "@/lib/friends";
+import { getMyRequests } from "@/lib/lending";
 import { formatScore } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
 import { titleKey } from "@/lib/title";
 import { getWishes } from "@/lib/wishes";
 
-/** A estante de uma família amiga ou de um amigo, com o que acharam de cada livro. */
-export default async function EstanteAmiga({ params }: { params: Promise<{ id: string }> }) {
+/** Os livros de um amigo: o que leu, quer ler e tem. */
+export default async function Amigo({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const db = getDb();
   const user = await requireUser(`/amigos/${id}`);
-  const group = (await friendsOfMine(getDb(), user.id)).find((g) => g.id === id);
-  if (!group) notFound();
-  const [books, wanted] = await Promise.all([friendShelf(getDb(), user.id, group), getWishes(getDb(), [user.id])]);
-  const sections = [
-    { title: "Com nota", books: books.filter((b) => b.score !== null) },
-    { title: "Ainda sem nota", books: books.filter((b) => b.score === null) },
-  ];
+  const friend = (await friendsOfMine(db, user.id)).find((f) => f.id === id);
+  if (!friend) notFound();
+  const [books, wishes, asked] = await Promise.all([friendShelf(db, user.id, friend), getWishes(db, [user.id, id]), getMyRequests(db, user.id)]);
+  const iWant = (title: string) => wishes.some((w) => w.userId === user.id && w.key === titleKey(title));
+  const wants = wishes.filter((w) => w.userId === id && !books.some((b) => titleKey(b.title) === w.key));
+  const wanted = (b: FriendBook) => wishes.some((w) => w.userId === id && w.key === titleKey(b.title));
+  const first = friend.name.split(" ")[0];
+
+  const card = (b: FriendBook) => {
+    const pending = b.copyId !== null && asked.includes(b.copyId);
+    return (
+      <li key={b.id} id={b.id}>
+        <Sheet
+          title={b.title}
+          triggerClass={b.lent && !b.read ? "tile away" : "tile"}
+          triggerLabel={[b.title, b.score !== null && `nota ${formatScore(b.score)}`, b.reading && "lendo agora", b.lent && "emprestado", b.owned && "vocês já têm"].filter(Boolean).join(", ")}
+          trigger={
+            <>
+              <Cover title={b.title} author={b.author} url={b.coverUrl} />
+              {b.score !== null && <span className="score">{formatScore(b.score)}</span>}
+              {b.reading ? <span className="tag">lendo agora</span> : b.owned && <span className="copies">vocês têm</span>}
+              <span className="caption">{b.title}</span>
+            </>
+          }
+        >
+          <p className="hint">{[b.author, b.genre].filter(Boolean).join(", ")}</p>
+          {b.reviews.map((r) => (
+            <div key={r.bookId} className="reviews">
+              <article>
+                <header>
+                  <b>O que {first} achou</b>
+                  <b className="score">{formatScore(r.score)}</b>
+                </header>
+                {r.comment && <p className="notes">{r.comment}</p>}
+                {r.hasAudio && <AudioPlayer src={`/api/avaliacao/audio?livro=${r.bookId}&de=${encodeURIComponent(r.userId)}&v=${r.updatedAt.getTime()}`} />}
+              </article>
+            </div>
+          ))}
+          {b.copyId &&
+            (pending ? (
+              <>
+                <p>Você pediu este livro. {first} vê o aviso e marca o empréstimo quando entregar.</p>
+                <ActionForm action={leaveQueue} submit="Cancelar o pedido" pendingLabel="Cancelando…" tone="quiet" hidden={{ bookId: b.copyId }} />
+              </>
+            ) : (
+              <>
+                {b.lent && <p>Está emprestado agora. O app avisa você quando voltar.</p>}
+                <ActionForm action={joinQueue} submit="Pedir emprestado" pendingLabel="Pedindo…" hidden={{ bookId: b.copyId }} />
+              </>
+            ))}
+          <WishButton book={{ title: b.title, author: b.author, coverUrl: b.coverUrl }} on={iWant(b.title)} />
+          {!b.owned && <StoreLinks book={b} />}
+        </Sheet>
+      </li>
+    );
+  };
+  const read = books.filter((b) => b.read);
+  const toRead = books.filter((b) => !b.read && wanted(b));
+  const rest = books.filter((b) => !b.read && !wanted(b));
 
   return (
-    <Screen block back="/amigos" title={group.kind === "familia" ? `Família ${group.name}` : group.name} tagline={group.city || "Toque em um livro para ver o que acharam"}>
+    <Screen block back="/amigos" title={friend.name} tagline="Toque em um livro para ver a nota ou pedir emprestado">
       <OpenFromHash />
-      {books.length === 0 && <p className="empty">Ainda não tem livros aqui.</p>}
-      {sections.map(
-        (s) =>
-          s.books.length > 0 && (
-            <section key={s.title} className="group">
-              <h2>{s.title}</h2>
-              <ul className="shelf">
-                {s.books.map((b) => (
-                  <li key={b.id} id={b.id}>
-                    <Sheet
-                      title={b.title}
-                      triggerClass={b.lent ? "tile away" : "tile"}
-                      triggerLabel={[b.title, b.score !== null && `nota ${formatScore(b.score)}`, b.lent && "emprestado", b.owned && "vocês já têm"].filter(Boolean).join(", ")}
-                      trigger={
-                        <>
-                          <Cover title={b.title} author={b.author} url={b.coverUrl} />
-                          {b.score !== null && <span className="score">{formatScore(b.score)}</span>}
-                          {b.lent && <span className="tag">emprestado</span>}
-                          {b.owned && <span className="copies">vocês têm</span>}
-                          <span className="caption">{b.title}</span>
-                        </>
-                      }
-                    >
-                      <p className="hint">{[b.author, b.genre].filter(Boolean).join(", ")}</p>
-                      <div className="reviews">
-                        {b.reviews.length === 0 && <p>Ninguém de lá avaliou este ainda.</p>}
-                        {b.reviews.map((r) => (
-                          <article key={r.userId}>
-                            <header>
-                              <Avatar name={r.name} image={r.image} />
-                              <b>{r.name}</b>
-                              <b className="score">{formatScore(r.score)}</b>
-                            </header>
-                            {r.comment && <p className="notes">{r.comment}</p>}
-                            {r.hasAudio && (
-                              <AudioPlayer src={`/api/avaliacao/audio?livro=${r.bookId}&de=${encodeURIComponent(r.userId)}&v=${r.updatedAt.getTime()}`} />
-                            )}
-                          </article>
-                        ))}
-                      </div>
-                      <WishButton book={{ title: b.title, author: b.author, coverUrl: b.coverUrl }} on={wanted.some((w) => w.key === titleKey(b.title))} />
-                      {!b.owned && <StoreLinks book={b} />}
-                    </Sheet>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ),
+      {books.length + wants.length === 0 && <p className="empty">Ainda não tem livros aqui.</p>}
+      {read.length > 0 && (
+        <section className="group">
+          <h2>Leu</h2>
+          <ul className="shelf">{read.map(card)}</ul>
+        </section>
+      )}
+      {wants.length + toRead.length > 0 && (
+        <section className="group">
+          <h2>Quer ler</h2>
+          <ul className="shelf">
+            {toRead.map(card)}
+            {wants.map((w) => (
+              <li key={w.key}>
+                <Sheet
+                  title={w.title}
+                  triggerClass="tile"
+                  triggerLabel={w.title}
+                  trigger={
+                    <>
+                      <Cover title={w.title} author={w.author} url={w.coverUrl} />
+                      <span className="caption">{w.title}</span>
+                    </>
+                  }
+                >
+                  <BuyPanel book={w} wanted={iWant(w.title)} />
+                </Sheet>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {rest.length > 0 && (
+        <section className="group">
+          <h2>{read.length + toRead.length > 0 ? "Também tem" : "Tem"}</h2>
+          <ul className="shelf">{rest.map(card)}</ul>
+        </section>
       )}
     </Screen>
   );

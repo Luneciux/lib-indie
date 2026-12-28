@@ -1,9 +1,9 @@
 import Link from "next/link";
-import type { Recommendation } from "@/lib/recommendations";
+import type { Recommendation } from "@/lib/friends";
 import { formatScore } from "@/lib/review-score";
 import { Cover } from "./cover";
 
-/** Livros bem avaliados por famílias amigas e amigos, que ainda não temos. */
+/** Livros bem avaliados por amigos, que ainda não temos. */
 export function Recommended({ books }: { books: Recommendation[] }) {
   if (!books.length) return null;
   return (

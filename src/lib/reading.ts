@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, reading, review, reviewAudio, user } from "@/db/schema";
-import { friendsOfMine } from "./family-links";
+import { friendsOfMine } from "./friends";
 import { getBook, getShelf, householdIds, UserError, visibleTo } from "./library";
 import { cleanAnswers, scoreFrom } from "./review-score";
 import { sameWork } from "./title";
@@ -138,12 +138,12 @@ export async function reviewsOf(db: Db, bookIds: string[], reviewers: string[]) 
     .orderBy(asc(review.updatedAt));
 }
 
-/** O áudio, se eu puder ver o livro e quem falou for da minha família, amigo ou de família amiga. */
+/** O áudio, se eu puder ver o livro e quem falou for da minha família ou meu amigo. */
 export async function getReviewAudio(db: Db, viewerId: string, reviewerId: string, bookId: string) {
   const mine = await getBook(db, viewerId, bookId);
   const allowed =
     (mine && (await householdIds(db, viewerId)).includes(reviewerId)) ||
-    (await friendsOfMine(db, viewerId)).some((g) => g.books.some((b) => b.id === bookId) && g.members.includes(reviewerId));
+    (await friendsOfMine(db, viewerId)).some((f) => f.id === reviewerId && f.books.some((b) => b.id === bookId));
   if (!allowed) return null;
   const [found] = await db
     .select({ type: reviewAudio.type, data: reviewAudio.data })

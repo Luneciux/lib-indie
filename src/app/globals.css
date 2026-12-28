@@ -759,7 +759,7 @@ details.outside { width: 100%; text-align: left; }
 .shared dt { color: var(--soft); font-size: .9rem; }
 .shared dd { margin: 0; }
 
-/* Mapa das famílias amigas */
+/* Mapa dos amigos */
 .chips a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .wish .button { width: 100%; display: flex; align-items: center; justify-content: center; gap: .5rem; }
 .wish svg { width: 1.2rem; }

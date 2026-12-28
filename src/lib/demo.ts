@@ -8,7 +8,6 @@ import {
   familyHouse,
   familyInvite,
   familyMember,
-  familyViewer,
   friendRequest,
   friendship,
   house,
@@ -161,7 +160,7 @@ export async function createDemo(db: Db, userId: string) {
       return familyId;
     };
     // Uma família em que sou dono, com um admin, e outra em que sou só membro.
-    const silva = await addFamily("Silva (teste)", "", [home.id, vo, casal], [
+    await addFamily("Silva (teste)", "", [home.id, vo, casal], [
       { userId, role: "dono" },
       { userId: ids.beto, role: "admin" },
       { userId: ids.lucia },
@@ -172,27 +171,23 @@ export async function createDemo(db: Db, userId: string) {
       { userId },
       { userId: ids.sofia, sharesBooks: false },
     ]);
-    const amiga = await addFamily("Souza (teste)", "Recife", [souza], [{ userId: ids.marina, role: "dono" }, { userId: ids.igor }]);
-    const lima = await addFamily("Lima (teste)", "Salvador", [await addHouse("Casa dos Lima (teste)", "", "bruno", "tereza", "davi")], [
+    // Famílias dos amigos, de que eu não faço parte.
+    await addFamily("Souza (teste)", "Recife", [souza], [{ userId: ids.marina, role: "dono" }, { userId: ids.igor }]);
+    await addFamily("Lima (teste)", "Salvador", [await addHouse("Casa dos Lima (teste)", "", "bruno", "tereza", "davi")], [
       { userId: ids.bruno, role: "dono" },
       { userId: ids.tereza },
       { userId: ids.davi },
     ]);
-    const costa = await addFamily("Costa (teste)", "Curitiba", [await addHouse("Casa dos Costa (teste)", "", "helena", "caio")], [
+    await addFamily("Costa (teste)", "Curitiba", [await addHouse("Casa dos Costa (teste)", "", "helena", "caio")], [
       { userId: ids.helena, role: "dono" },
       { userId: ids.caio },
-    ]);
-    // Duas famílias que já vejo de fora, um convite para ver a terceira, e uma visita na minha.
-    await tx.insert(familyViewer).values([
-      { familyId: amiga, userId, acceptedAt: ago(9) },
-      { familyId: lima, userId, acceptedAt: ago(4) },
-      { familyId: costa, userId },
-      { familyId: silva, userId: ids.marina, acceptedAt: ago(9) },
     ]);
     const clube = await addFamily("Clube do livro (teste)", "", [rafa], [{ userId: ids.rafa, role: "dono" }]);
     await tx.insert(familyInvite).values({ familyId: clube, fromUserId: ids.rafa, toUserId: userId });
     await tx.insert(friendRequest).values({ fromUserId: ids.igor, toUserId: userId });
-    await tx.insert(friendship).values(userId < ids.rafa ? { userA: userId, userB: ids.rafa } : { userA: ids.rafa, userB: userId });
+    await tx.insert(friendship).values(
+      [ids.rafa, ids.marina, ids.bruno, ids.helena].map((id) => (userId < id ? { userA: userId, userB: id } : { userA: id, userB: userId })),
+    );
 
     const created = await tx
       .insert(book)

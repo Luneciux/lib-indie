@@ -6,7 +6,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { createDemo, deleteDemo } from "@/lib/demo";
-import { friendsOfMine } from "@/lib/family-links";
+import { friendsOfMine } from "@/lib/friends";
 import * as roles from "@/lib/family-roles";
 import * as lending from "@/lib/lending";
 import * as lib from "@/lib/library";
@@ -168,7 +168,7 @@ test("dados de teste entram e saem sem mexer no que é de verdade", async () => 
   expect((await lib.getFamilies(db, "ana")).map((f) => f.name)).toEqual(expect.arrayContaining(["Silva", "Silva (teste)", "Primos (teste)"]));
   const seen = await notices("ana");
   expect([seen.returns.length, seen.turns.length, seen.wanted.length]).toEqual([2, 1, 1]);
-  expect((await friendsOfMine(db, "ana")).map((g) => g.name)).toEqual(["Lima (teste)", "Souza (teste)", "Rafa (teste)"]);
+  expect((await friendsOfMine(db, "ana")).map((g) => g.name)).toEqual(["Bruno (teste)", "Helena (teste)", "Marina (teste)", "Rafa (teste)"]);
   // Só quem pediu acha as contas, e a família de verdade não vê nada disso.
   expect((await lib.searchUsers(db, "ana", "Beto")).length).toBe(1);
   expect(await lib.searchUsers(db, "bia", "Beto")).toEqual([]);
