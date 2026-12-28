@@ -163,9 +163,12 @@ export async function searchBooks(query: string, limit = 8): Promise<FoundBook[]
 
 type Wanted = { title: string; author: string };
 
+/** "O Auto da Compadecida" está no catálogo como "Auto da Compadecida". */
+const bare = (title: string) => title.replace(/^\s*(os?|as?|uma?|the)\s+/i, "");
+
 /** Mesmo livro: títulos iguais, ou um começando pelo outro (subtítulo), e autor compatível. */
 export function sameBook(a: Wanted, b: Wanted): boolean {
-  const [x, y] = [titleKey(a.title), titleKey(b.title)].sort((m, n) => m.length - n.length) as [string, string];
+  const [x, y] = [titleKey(bare(a.title)), titleKey(bare(b.title))].sort((m, n) => m.length - n.length) as [string, string];
   if (!x || !(x === y || (x.length >= 5 && y.startsWith(x)))) return false;
   return sameAuthor(a.author, b.author);
 }
@@ -187,17 +190,30 @@ export async function publicRating(book: Wanted): Promise<{ score: number; count
   return best ? { score: Math.round(best.ratings_average! * 20) / 10, count: best.ratings_count! } : null;
 }
 
-const queryFor = (book: Wanted) => `${book.title} ${book.author}`.trim();
+/** Pontuação e artigo do começo atrapalham a busca do Open Library. */
+const queryFor = (book: Wanted) => `${bare(book.title)} ${book.author}`.replace(/[^\p{L}\p{N}\p{M}'’]+/gu, " ").trim();
+
+/** Os resultados que são o livro procurado. */
+function worksOf(book: Wanted, docs: OpenLibraryDoc[]): { works: OpenLibraryDoc[]; translated: boolean } {
+  const works = docs.filter((d) => fromOpenLibrary([d], null).some((f) => sameBook(book, f)));
+  // Um resultado só, do mesmo autor, com o título em outra língua: é a obra original da tradução.
+  const [only] = docs;
+  const author = only?.author_name?.[0];
+  if (!works.length && docs.length === 1 && book.author && author && sameAuthor(book.author, author))
+    return { works: [only!], translated: true };
+  return { works, translated: false };
+}
 
 /** Capa, gênero e temas de um livro já guardado. Só falha se nenhum catálogo responder. */
 export async function lookUp(book: Wanted): Promise<{ coverUrl: string | null; genre: string; themes: string[] }> {
   const docs = await openLibraryDocs(queryFor(book), 5).catch(() => null);
-  const matches = (docs ?? []).flatMap((doc) =>
+  const { works, translated } = worksOf(book, docs ?? []);
+  const matches = works.flatMap((doc) =>
     fromOpenLibrary([doc], null)
-      .filter((f) => sameBook(book, f))
       .map((f) => ({ ...f, subjects: doc.subject ?? [], isbns: doc.editions?.docs?.[0]?.isbn ?? [] })),
   );
   let coverUrl = matches.find((m) => m.coverUrl)?.coverUrl ?? null;
+  if (translated) coverUrl = (await editionCovers(works))[0] ?? coverUrl;
   if (!coverUrl) {
     // O Open Library às vezes conhece a edição brasileira sem ter a imagem dela.
     const isbn = matches.flatMap((m) => m.isbns).find((n) => /^(97[89])?(85|65)/.test(n));
@@ -213,11 +229,8 @@ export async function lookUp(book: Wanted): Promise<{ coverUrl: string | null; g
 
 type EditionRecord = { covers?: number[]; languages?: { key: string }[] };
 
-/** Capas de várias edições do livro, com as em português primeiro. */
-export async function coverOptions(book: Wanted, limit = 18): Promise<string[]> {
-  const docs = await openLibraryDocs(queryFor(book), 5);
-  const works = docs.filter((d) => fromOpenLibrary([d], null).some((f) => sameBook(book, f))).slice(0, 2);
-  const main = works.flatMap((d) => [d.editions?.docs?.[0]?.cover_i, d.cover_i]);
+/** Capas das edições destas obras, com as em português primeiro. */
+async function editionCovers(works: OpenLibraryDoc[]): Promise<string[]> {
   const editions = await Promise.all(
     works.map((d) =>
       getJson<{ entries?: EditionRecord[] }>(`https://openlibrary.org${d.key}/editions.json?limit=100`)
@@ -227,8 +240,17 @@ export async function coverOptions(book: Wanted, limit = 18): Promise<string[]> 
   );
   const rank = (e: EditionRecord) => (e.languages?.some((l) => l.key.endsWith("/por")) ? 0 : 1);
   const rest = editions.flat().sort((a, b) => rank(a) - rank(b)).map((e) => e.covers?.[0]);
-  const ids = new Set([...main, ...rest].filter((id): id is number => typeof id === "number" && id > 0));
-  if (ids.size) return [...ids].slice(0, limit).map(openLibraryCover);
+  return rest.filter((id): id is number => typeof id === "number" && id > 0).map(openLibraryCover);
+}
+
+/** Capas para o dono escolher. */
+export async function coverOptions(book: Wanted, limit = 18): Promise<string[]> {
+  const { works, translated } = worksOf(book, await openLibraryDocs(queryFor(book), 5));
+  const top = works.slice(0, 2);
+  const main = top.flatMap((d) => [d.editions?.docs?.[0]?.cover_i, d.cover_i]).flatMap((id) => (id ? openLibraryCover(id) : []));
+  const rest = await editionCovers(top);
+  const covers = [...new Set(translated ? [...rest, ...main] : [...main, ...rest])];
+  if (covers.length) return covers.slice(0, limit);
   const google = await googleBooks(queryFor(book), 5).catch(() => []);
   return google.filter((f) => sameBook(book, f)).flatMap((f) => f.coverUrl ?? []);
 }

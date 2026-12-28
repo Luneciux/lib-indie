@@ -98,3 +98,14 @@ test("BrasilAPI completa o livro e a capa pelo ISBN", async () => {
   record.cover_url = "https://127.0.0.1/a.jpg";
   expect(await coverOfIsbn("9786500000009")).toBeNull();
 });
+
+test("artigo no começo não atrapalha, e tradução usa a capa da edição em português", async () => {
+  expect(sameBook({ title: "O Auto da Compadecida", author: "Ariano Suassuna" }, { title: "Auto da compadecida", author: "Ariano Suassuna" })).toBe(true);
+  const docs = [{ key: "/works/M", title: "The Midnight Library", author_name: ["Matt Haig"], cover_i: 1 }];
+  const entries = [{ covers: [1] }, { covers: [7], languages: [{ key: "/languages/por" }] }];
+  vi.stubGlobal("fetch", async (url: string) => Response.json(url.includes("/works/M/") ? { entries } : { docs }));
+  const wanted = { title: "A Biblioteca da Meia-Noite", author: "Matt Haig" };
+  expect((await lookUp(wanted)).coverUrl).toBe(cover(7));
+  expect(await coverOptions(wanted)).toEqual([cover(7), cover(1)]);
+  expect((await lookUp({ ...wanted, author: "" })).coverUrl).toBeNull();
+});
