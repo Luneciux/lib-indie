@@ -1,0 +1,29 @@
+import { redirect } from "next/navigation";
+import { SignIn } from "@/components/sign-in";
+import { isConfigured } from "@/db";
+import { googleEnabled } from "@/lib/auth";
+import { safePath } from "@/lib/safe-path";
+import { currentUser } from "@/lib/session";
+
+type Props = { searchParams: Promise<{ next?: string | string[]; erro?: string | string[] }> };
+
+export default async function Entrar({ searchParams }: Props) {
+  const { next, erro } = await searchParams;
+  const target = safePath(typeof next === "string" ? next : undefined);
+  if (await currentUser()) redirect(target);
+
+  return (
+    <main className="welcome">
+      <div className="spines" aria-hidden>
+        <i /><i /><i /><i /><b>com a Bia</b><i /><i /><i />
+      </div>
+      <h1>Cada livro seu, e com quem ele está</h1>
+      <p>Monte sua estante no celular, empreste para amigos e família e saiba onde buscar quando precisar.</p>
+      {isConfigured() ? (
+        <SignIn google={googleEnabled()} next={target} googleFailed={erro === "google"} />
+      ) : (
+        <p className="card">O app está no ar, mas ainda falta ligar o banco de dados para criar contas.</p>
+      )}
+    </main>
+  );
+}
