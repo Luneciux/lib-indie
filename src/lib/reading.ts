@@ -1,0 +1,144 @@
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import { book, reading, review, reviewAudio, user } from "@/db/schema";
+import { friendsOfMine } from "./family-links";
+import { getBook, getShelf, householdIds, UserError, visibleTo } from "./library";
+import { cleanAnswers, scoreFrom } from "./review-score";
+import { sameWork } from "./title";
+
+/** O livro e os outros exemplares dele nas minhas casas. */
+export async function getCopies(db: Db, userId: string, target: { title: string; author: string }) {
+  return (await getShelf(db, userId)).filter((b) => sameWork(b, target));
+}
+
+async function requireBook(db: Db, userId: string, bookId: string) {
+  const found = await getBook(db, userId, bookId);
+  if (!found) throw new UserError("Livro não encontrado.");
+  return found;
+}
+
+// ---- Lendo agora ----
+
+export async function startReading(db: Db, userId: string, bookId: string) {
+  await requireBook(db, userId, bookId);
+  await db.insert(reading).values({ userId, bookId }).onConflictDoNothing();
+}
+
+const openReading = (userId: string, bookId: string) =>
+  and(eq(reading.userId, userId), eq(reading.bookId, bookId), isNull(reading.finishedAt));
+
+export async function finishReading(db: Db, userId: string, bookId: string) {
+  await requireBook(db, userId, bookId);
+  await db.update(reading).set({ finishedAt: new Date() }).where(openReading(userId, bookId));
+}
+
+/** Largou o livro: a leitura não conta como terminada. */
+export async function stopReading(db: Db, userId: string, bookId: string) {
+  await requireBook(db, userId, bookId);
+  await db.delete(reading).where(openReading(userId, bookId));
+}
+
+/** O que cada pessoa das minhas casas está lendo, do mais recente para o mais antigo. */
+export async function getReadingNow(db: Db, userId: string) {
+  const household = await householdIds(db, userId);
+  return db
+    .select({ bookId: reading.bookId, userId: reading.userId, name: user.name, image: user.image, startedAt: reading.startedAt })
+    .from(reading)
+    .innerJoin(user, eq(user.id, reading.userId))
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .where(and(isNull(reading.finishedAt), inArray(reading.userId, household), visibleTo(userId, household)))
+    .orderBy(desc(reading.startedAt));
+}
+
+// ---- Avaliações ----
+
+export const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/aac"];
+export const MAX_AUDIO = 2_000_000;
+
+export async function readAudio(file: File) {
+  const type = file.type.split(";")[0]!.trim().toLowerCase();
+  if (!AUDIO_TYPES.includes(type)) throw new UserError("Esse formato de áudio não funciona aqui.");
+  if (file.size > MAX_AUDIO) throw new UserError("O áudio ficou grande demais. Grave até 2 minutos.");
+  return { type, data: new Uint8Array(await file.arrayBuffer()) };
+}
+
+export type ReviewInput = {
+  answers: unknown;
+  /** Nota ajustada pela pessoa, de 0 a 100. Sem ela, vale a que sai das respostas. */
+  score?: number | null;
+  comment: string;
+  /** null apaga o áudio, undefined deixa como está. */
+  audio?: { type: string; data: Uint8Array } | null;
+};
+
+export async function saveReview(db: Db, userId: string, bookId: string, input: ReviewInput) {
+  const target = await requireBook(db, userId, bookId);
+  const answers = cleanAnswers(input.answers);
+  const score = input.score ?? scoreFrom(answers);
+  if (score === null) throw new UserError("Responda pelo menos uma pergunta para ter uma nota.");
+  if (!Number.isInteger(score) || score < 0 || score > 100) throw new UserError("Nota inválida.");
+  const copies = (await getCopies(db, userId, target)).map((b) => b.id);
+
+  await db.transaction(async (tx) => {
+    // Uma opinião por obra: se avaliei outro exemplar, é aquela que muda.
+    const [before] = await tx
+      .select({ bookId: review.bookId })
+      .from(review)
+      .where(and(eq(review.userId, userId), inArray(review.bookId, copies)))
+      .limit(1);
+    const id = before?.bookId ?? bookId;
+    const values = { answers, score, comment: input.comment.trim().slice(0, 4000), updatedAt: new Date() };
+    await tx
+      .insert(review)
+      .values({ userId, bookId: id, ...values })
+      .onConflictDoUpdate({ target: [review.userId, review.bookId], set: values });
+    if (input.audio === undefined) return;
+    await tx.delete(reviewAudio).where(and(eq(reviewAudio.userId, userId), eq(reviewAudio.bookId, id)));
+    if (input.audio) await tx.insert(reviewAudio).values({ userId, bookId: id, ...input.audio });
+  });
+}
+
+export async function deleteReview(db: Db, userId: string, bookId: string) {
+  const target = await requireBook(db, userId, bookId);
+  const copies = (await getCopies(db, userId, target)).map((b) => b.id);
+  await db.transaction(async (tx) => {
+    await tx.delete(review).where(and(eq(review.userId, userId), inArray(review.bookId, copies)));
+    await tx.delete(reviewAudio).where(and(eq(reviewAudio.userId, userId), inArray(reviewAudio.bookId, copies)));
+  });
+}
+
+/** Avaliações destes livros feitas por estas pessoas. Quem chama confere o que pode ser visto. */
+export async function reviewsOf(db: Db, bookIds: string[], reviewers: string[]) {
+  if (!bookIds.length || !reviewers.length) return [];
+  return db
+    .select({
+      bookId: review.bookId,
+      userId: review.userId,
+      name: user.name,
+      image: user.image,
+      answers: review.answers,
+      score: review.score,
+      comment: review.comment,
+      updatedAt: review.updatedAt,
+      hasAudio: sql<boolean>`${reviewAudio.userId} is not null`,
+    })
+    .from(review)
+    .innerJoin(user, eq(user.id, review.userId))
+    .leftJoin(reviewAudio, and(eq(reviewAudio.userId, review.userId), eq(reviewAudio.bookId, review.bookId)))
+    .where(and(inArray(review.bookId, bookIds), inArray(review.userId, reviewers)))
+    .orderBy(asc(review.updatedAt));
+}
+
+/** O áudio, se eu puder ver o livro e quem falou for da minha família, amigo ou de família amiga. */
+export async function getReviewAudio(db: Db, viewerId: string, reviewerId: string, bookId: string) {
+  const mine = await getBook(db, viewerId, bookId);
+  const allowed =
+    (mine && (await householdIds(db, viewerId)).includes(reviewerId)) ||
+    (await friendsOfMine(db, viewerId)).some((g) => g.books.some((b) => b.id === bookId) && g.members.includes(reviewerId));
+  if (!allowed) return null;
+  const [found] = await db
+    .select({ type: reviewAudio.type, data: reviewAudio.data })
+    .from(reviewAudio)
+    .where(and(eq(reviewAudio.userId, reviewerId), eq(reviewAudio.bookId, bookId)));
+  return found ?? null;
+}

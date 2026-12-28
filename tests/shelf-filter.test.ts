@@ -15,7 +15,7 @@ const item = (title: string, extra: Partial<ShelfItem> = {}): ShelfItem => ({
   themes: [],
   privacy: "aberto",
   late: false,
-  lists: [],
+  lists: [], score: null,
   ...extra,
 });
 const items = [

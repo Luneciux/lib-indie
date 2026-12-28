@@ -1,6 +1,6 @@
 import { cleanCoverUrl, openLibraryCover } from "./covers";
 import { classify } from "./genres";
-import { titleKey } from "./title";
+import { sameAuthor, titleKey } from "./title";
 
 export type FoundBook = {
   title: string;
@@ -112,9 +112,24 @@ type Wanted = { title: string; author: string };
 export function sameBook(a: Wanted, b: Wanted): boolean {
   const [x, y] = [titleKey(a.title), titleKey(b.title)].sort((m, n) => m.length - n.length) as [string, string];
   if (!x || !(x === y || (x.length >= 5 && y.startsWith(x)))) return false;
-  const words = (name: string) => new Set(name.split(/[\s,.]+/).map(titleKey).filter((w) => w.length > 2));
-  const [mine, theirs] = [words(a.author), words(b.author)];
-  return mine.size === 0 || theirs.size === 0 || [...mine].some((w) => theirs.has(w));
+  return sameAuthor(a.author, b.author);
+}
+
+type Rated = OpenLibraryDoc & { ratings_average?: number; ratings_count?: number };
+
+/** Nota média (de 0 a 10) que leitores do mundo todo deram no Open Library. Poucas notas não dizem nada. */
+export async function publicRating(book: Wanted): Promise<{ score: number; count: number } | null> {
+  const params = new URLSearchParams({
+    q: queryFor(book),
+    fields: "key,title,author_name,editions,editions.title,ratings_average,ratings_count",
+    lang: "pt",
+    limit: "5",
+  });
+  const { docs = [] } = await getJson<{ docs?: Rated[] }>(`https://openlibrary.org/search.json?${params}`);
+  const [best] = docs
+    .filter((d) => (d.ratings_count ?? 0) >= 5 && fromOpenLibrary([d], null).some((f) => sameBook(book, f)))
+    .sort((a, b) => b.ratings_count! - a.ratings_count!);
+  return best ? { score: Math.round(best.ratings_average! * 20) / 10, count: best.ratings_count! } : null;
 }
 
 const queryFor = (book: Wanted) => `${book.title} ${book.author}`.trim();

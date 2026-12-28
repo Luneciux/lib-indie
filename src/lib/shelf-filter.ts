@@ -1,4 +1,4 @@
-import { titleKey } from "./title";
+import { groupWorks, titleKey } from "./title";
 
 export type ShelfItem = {
   id: string;
@@ -16,9 +16,18 @@ export type ShelfItem = {
   privacy: "aberto" | "bloqueado" | "escondido";
   late: boolean;
   lists: string[];
+  /** Média das avaliações da família, de 0 a 100. */
+  score: number | null;
 };
 
-export const SORTS = { titulo: "Título", autor: "Autor", recentes: "Adicionados por último" } as const;
+/** Uma obra na estante, com todos os exemplares dela. */
+export type ShelfWork = ShelfItem & { copies: number };
+
+/** Um cartão por obra. Mostra o exemplar que está em casa, se houver. */
+export const groupCopies = (items: ShelfItem[]): ShelfWork[] =>
+  groupWorks(items).map((copies) => ({ ...(copies.find((c) => !c.withWhom) ?? copies[0]!), copies: copies.length }));
+
+export const SORTS = { titulo: "Título", autor: "Autor", recentes: "Adicionados por último", nota: "Nota da família" } as const;
 export const STATUSES = { todos: "Todos", casa: "Em casa", fora: "Emprestados", atrasados: "Atrasados" } as const;
 
 export type Filters = {
@@ -87,6 +96,7 @@ export function applyFilters(items: ShelfItem[], filters: Filters) {
     .filter((i) => matchesStatus(i, filters.status))
     .sort((a, b) => {
       if (filters.sort === "recentes") return b.addedAt - a.addedAt || byText(a.title, b.title);
+      if (filters.sort === "nota") return (b.score ?? -1) - (a.score ?? -1) || byText(a.title, b.title);
       // Sem autor vai para o fim.
       if (filters.sort === "autor")
         return Number(!a.author) - Number(!b.author) || byText(a.author, b.author) || byText(a.title, b.title);

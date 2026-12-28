@@ -1,0 +1,167 @@
+import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { beforeEach, expect, test } from "vitest";
+import type { Db } from "@/db";
+import * as schema from "@/db/schema";
+import * as links from "@/lib/family-links";
+import * as lib from "@/lib/library";
+import { compareFamilies, mergeFamilies, type MergeInput } from "@/lib/merge";
+import * as reads from "@/lib/reading";
+
+let db: Db;
+
+beforeEach(async () => {
+  const pglite = drizzle(new PGlite(), { schema });
+  await migrate(pglite, { migrationsFolder: "./drizzle" });
+  db = pglite as unknown as Db;
+  await db
+    .insert(schema.user)
+    .values(["ana", "bia", "caio", "duda"].map((id) => ({ id, name: id, email: `${id}@example.com` })));
+});
+
+const add = async (owner: string, title: string) => (await lib.addBooks(db, owner, [{ title }]))[0]!.id;
+const live = (who: string, name: string, address = "") => lib.setMyHouse(db, who, "", { name, address });
+const input = (fromId: string, extra: Partial<MergeInput> = {}): MergeInput => ({
+  fromId, name: "Silva", houses: {}, people: {}, me: "", books: [], ...extra,
+});
+
+/** A ana e a bia criaram cada uma a sua família, com a mesma casa e gente repetida. */
+async function couple() {
+  await live("ana", "Nossa casa");
+  await live("bia", "Apê", "Rua A, 10");
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  const souza = await lib.createFamily(db, "bia", "Souza");
+  const home = (await lib.getMyHouse(db, "ana"))!.id;
+  const apt = (await lib.getMyHouse(db, "bia"))!.id;
+  await lib.addPerson(db, "ana", { name: "Bia", inFamily: true, familyId: silva });
+  await lib.addPerson(db, "ana", { name: "Vó", inFamily: true, familyId: silva, contact: "1" });
+  await lib.addPerson(db, "bia", { name: "Ana", inFamily: true, familyId: souza, houseId: apt });
+  await lib.addPerson(db, "bia", { name: "vo", inFamily: true, familyId: souza, address: "Rua B" });
+  await lib.addPerson(db, "bia", { name: "Tio Zé", inFamily: true, familyId: souza, houseId: apt });
+  await lib.inviteToFamily(db, "ana", silva, "bia");
+  const inviteId = (await lib.getNotices(db, "bia")).families[0]!.id;
+  return { silva, souza, home, apt, inviteId };
+}
+
+test("junta as duas famílias de um casal sem repetir casa, pessoa nem livro", async () => {
+  const { silva, souza, home, apt, inviteId } = await couple();
+  const kept = await add("ana", "Dom Casmurro");
+  const mine = await add("bia", "Dom casmurro");
+  const other = await add("bia", "Vidas Secas");
+  const ana = (await lib.getPeople(db, "bia")).find((p) => p.name === "Ana")!;
+  await lib.lendBook(db, "bia", other, { borrower: `person:${ana.id}` });
+  await reads.saveReview(db, "bia", mine, { answers: { geral: 5 }, comment: "bom" });
+
+  const plan = (await compareFamilies(db, "bia", { inviteId }))!;
+  expect(plan).toMatchObject({ whole: true, to: { name: "Silva" }, from: { name: "Souza" } });
+  expect(plan.people.map((p) => [p.name, p.suggestion.split(":")[0]])).toEqual([["Ana", "user"], ["Tio Zé", ""], ["vo", "person"]]);
+  expect(plan.me.suggestion).not.toBe("");
+  expect(plan.repeated).toMatchObject([{ id: mine, keep: kept, owner: "ana" }]);
+
+  await mergeFamilies(db, "bia", { inviteId }, input(souza, {
+    name: "Silva Souza",
+    houses: { [apt]: home },
+    people: Object.fromEntries(plan.people.map((p) => [p.id, p.suggestion])),
+    me: plan.me.suggestion,
+    books: [mine],
+  }));
+
+  const families = await lib.getFamilies(db, "bia");
+  expect(families.map((f) => [f.id, f.name])).toEqual([[silva, "Silva Souza"]]);
+  expect(families[0]!.houses).toEqual([{ id: home, name: "Nossa casa", address: "Rua A, 10" }]);
+  expect(families[0]!.members.every((m) => m.houseId === home)).toBe(true);
+  expect(await db.select().from(schema.house)).toHaveLength(1);
+  expect(await db.select().from(schema.family)).toHaveLength(1);
+  const people = await lib.getPeople(db, "ana");
+  expect(people.map((p) => [p.name, p.contact, p.address, p.houseId])).toEqual([["Tio Zé", "", "", home], ["Vó", "1", "Rua B", null]]);
+  expect((await lib.getShelf(db, "ana")).map((b) => [b.id, b.loan?.borrowerId ?? null])).toEqual([[kept, null], [other, "ana"]]);
+  expect(await reads.reviewsOf(db, [kept], ["bia"])).toMatchObject([{ score: 100, comment: "bom" }]);
+});
+
+test("sem escolher nada, tudo entra do lado", async () => {
+  const { souza, inviteId } = await couple();
+  await mergeFamilies(db, "bia", { inviteId }, input(souza));
+  const [family] = await lib.getFamilies(db, "ana");
+  expect(family!.houses.map((h) => h.name)).toEqual(["Nossa casa", "Apê"]);
+  expect(await lib.getPeople(db, "ana")).toHaveLength(5);
+});
+
+test("quem mais está na minha família recebe um convite, e a família continua com ele", async () => {
+  const { silva, souza, inviteId } = await couple();
+  await live("caio", "Casa do Caio");
+  await lib.acceptInvite(db, "caio", await lib.createInvite(db, "bia", "familia", souza));
+  const plan = (await compareFamilies(db, "bia", { inviteId }))!;
+  expect(plan).toMatchObject({ whole: false, stay: [{ id: "caio" }] });
+  expect(plan.houses.map((h) => h.name)).toEqual(["Apê"]);
+  await mergeFamilies(db, "bia", { inviteId }, input(souza));
+  expect((await lib.getFamilies(db, "bia")).map((f) => f.id)).toEqual([silva]);
+  expect((await lib.getFamilies(db, "caio")).map((f) => f.id)).toEqual([souza]);
+  expect((await lib.getNotices(db, "caio")).families).toMatchObject([{ familyName: "Silva" }]);
+});
+
+test("junta duas famílias em que já estou, mas não a dos outros", async () => {
+  const { silva, souza, inviteId } = await couple();
+  await expect(mergeFamilies(db, "caio", { inviteId }, input(souza))).rejects.toThrow("cancelado");
+  await expect(mergeFamilies(db, "bia", { familyId: silva }, input(souza))).rejects.toThrow("duas famílias suas");
+  await expect(mergeFamilies(db, "bia", { inviteId }, input(souza, { books: [], me: "x" }))).rejects.toThrow("mudou");
+  await lib.answerFamilyInvite(db, "bia", inviteId, true);
+  await lib.acceptInvite(db, "ana", await lib.createInvite(db, "bia", "familia", souza));
+  await mergeFamilies(db, "bia", { familyId: silva }, input(souza));
+  // A ana estava nas duas: a repetida some para ela também.
+  expect((await lib.getFamilies(db, "ana")).map((f) => f.id)).toEqual([silva]);
+});
+
+test("não tira um livro que está emprestado", async () => {
+  const { souza, inviteId } = await couple();
+  await add("ana", "Dom Casmurro");
+  const mine = await add("bia", "Dom Casmurro");
+  await lib.lendBook(db, "bia", mine, { borrower: "new", newPerson: { name: "Zeca" } });
+  await expect(mergeFamilies(db, "bia", { inviteId }, input(souza, { books: [mine] }))).rejects.toThrow("emprestado");
+  expect(await lib.getFamilies(db, "bia")).toHaveLength(1);
+});
+
+test("lê, termina e avalia uma vez por obra", async () => {
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  await lib.acceptInvite(db, "bia", await lib.createInvite(db, "ana", "familia", silva));
+  const a = await add("ana", "Vidas Secas");
+  const b = await add("bia", "Vidas secas");
+  await reads.startReading(db, "ana", a);
+  await reads.startReading(db, "ana", a);
+  expect(await reads.getReadingNow(db, "bia")).toMatchObject([{ bookId: a, name: "ana" }]);
+  expect(await reads.getReadingNow(db, "duda")).toEqual([]);
+  await reads.finishReading(db, "ana", a);
+  expect(await reads.getReadingNow(db, "ana")).toEqual([]);
+  const audio = { type: "audio/webm", data: new Uint8Array([1, 2, 3]) };
+  await reads.saveReview(db, "ana", a, { answers: { geral: 5, ritmo: 1, x: 9 }, comment: "", audio });
+  await reads.saveReview(db, "ana", b, { answers: { geral: 3 }, comment: "mudei" });
+  expect(await reads.reviewsOf(db, [a, b], ["ana", "bia"])).toMatchObject([{ bookId: a, score: 50, comment: "mudei", hasAudio: true }]);
+  expect([...(await reads.getReviewAudio(db, "bia", "ana", a))!.data]).toEqual([1, 2, 3]);
+  expect(await reads.getReviewAudio(db, "duda", "ana", a)).toBeNull();
+  await expect(reads.saveReview(db, "ana", a, { answers: {}, comment: "" })).rejects.toThrow("pelo menos uma");
+  await expect(reads.saveReview(db, "duda", a, { answers: { geral: 5 }, comment: "" })).rejects.toThrow("não encontrado");
+});
+
+test("família amiga vê livros e notas, e nada além disso", async () => {
+  const silva = await lib.createFamily(db, "ana", "Silva");
+  const souza = await lib.createFamily(db, "bia", "Souza");
+  await lib.renameFamily(db, "ana", silva, "Silva", "Recife");
+  const book = await add("ana", "Vidas Secas");
+  await lib.setPrivacy(db, "ana", await add("ana", "Diário"), "escondido");
+  await reads.saveReview(db, "ana", book, { answers: { geral: 5 }, comment: "", audio: { type: "audio/webm", data: new Uint8Array([7]) } });
+  await links.askFamilyLink(db, "ana", silva, "bia");
+  expect((await lib.getNotices(db, "bia")).links).toMatchObject([{ id: silva, familyName: "Silva", city: "Recife" }]);
+  expect(await links.friendsOfMine(db, "bia")).toEqual([]);
+  await expect(links.answerFamilyLink(db, "bia", silva, silva)).rejects.toThrow("outra família");
+  await expect(links.answerFamilyLink(db, "caio", silva, souza)).rejects.toThrow("não está nessa");
+  await links.answerFamilyLink(db, "bia", silva, souza);
+  const [group] = await links.friendsOfMine(db, "bia");
+  expect(group).toMatchObject({ kind: "familia", name: "Silva", city: "Recife", members: ["ana"] });
+  expect(group!.books.map((b) => b.title)).toEqual(["Vidas Secas"]);
+  expect(await reads.getReviewAudio(db, "bia", "ana", book)).not.toBeNull();
+  expect(await lib.getBook(db, "bia", book)).toBeNull();
+  await links.removeFamilyLink(db, "bia", souza, silva);
+  expect(await links.friendsOfMine(db, "ana")).toEqual([]);
+  expect(await db.select().from(schema.familyLink).where(eq(schema.familyLink.familyA, silva))).toEqual([]);
+});

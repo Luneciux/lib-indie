@@ -30,6 +30,7 @@ async function AppMenu() {
       trigger={<Dots />}
       triggerLabel="Menu"
       items={[
+        { label: "Famílias amigas", hint: "Recomendações de livros", href: "/amigos" },
         { label: "Minhas listas", href: "/listas" },
         { label: "Histórico de empréstimos", href: "/emprestados/historico" },
         { label: "Importar por foto", href: "/foto" },

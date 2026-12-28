@@ -2,7 +2,10 @@ import type { Db } from "@/db";
 import { isLate } from "./dates";
 import { getHousehold, getShelf } from "./library";
 import { getLists } from "./lists";
+import { reviewsOf } from "./reading";
+import { average } from "./review-score";
 import type { ShelfItem } from "./shelf-filter";
+import { groupWorks } from "./title";
 
 /** A estante pronta para as telas de início e busca. */
 export async function getShelfItems(db: Db, userId: string) {
@@ -11,6 +14,14 @@ export async function getShelfItems(db: Db, userId: string) {
     getHousehold(db, userId),
     getLists(db, userId),
   ]);
+  const reviews = await reviewsOf(db, books.map((b) => b.id), members.map((m) => m.id));
+  // A nota é da obra: vale para todos os exemplares.
+  const scores = new Map(
+    groupWorks(books).flatMap((copies) => {
+      const score = average(reviews.filter((r) => copies.some((c) => c.id === r.bookId)).map((r) => r.score));
+      return copies.map((c) => [c.id, score] as const);
+    }),
+  );
   const homes = new Map(members.map((m) => [m.id, m.houseId]));
   const items: ShelfItem[] = books.map((b) => ({
     id: b.id,
@@ -27,6 +38,7 @@ export async function getShelfItems(db: Db, userId: string) {
     outside: b.loan?.outside ?? false,
     late: isLate(b.loan?.dueOn ?? null),
     lists: lists.filter((l) => l.books.some((x) => x.id === b.id)).map((l) => l.id),
+    score: scores.get(b.id) ?? null,
   }));
   return { items, families, members, houses, lists };
 }

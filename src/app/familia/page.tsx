@@ -173,7 +173,7 @@ export default async function Familia({ searchParams }: Props) {
     note: "Amigo com conta: vê sua estante, mas não com quem está cada livro",
     books: lent.filter((b) => b.loan!.borrowerId === f.id),
     items: [
-      { label: "Ver a estante", href: `/amigo/${f.id}` },
+      { label: "Ver a estante", href: `/amigos/${f.id}` },
       history(`user:${f.id}`),
       {
         label: "Remover dos amigos",
@@ -274,17 +274,49 @@ export default async function Familia({ searchParams }: Props) {
   const familyItems: SheetItem[] = family
     ? [
         {
-          label: "Mudar o nome",
+          label: "Nome e cidade",
           panel: (
             <ActionForm action={renameFamily} submit="Salvar" hidden={{ familyId: family.id }}>
               <label>
                 Nome da família
                 <input name="name" required maxLength={80} defaultValue={family.name} autoComplete="off" />
               </label>
+              <label>
+                Cidade <i>opcional</i>
+                <input name="city" maxLength={80} defaultValue={family.city} placeholder="Recife" autoComplete="off" />
+              </label>
+              <p className="hint">A cidade aparece para as famílias amigas.</p>
             </ActionForm>
           ),
         },
         { label: "Criar outra família", hint: "A sua casa pode fazer parte de várias", panel: familyForm("Criar família") },
+        {
+          label: "Juntar com outra família",
+          hint: "Quando a mesma família foi criada duas vezes",
+          panel: (
+            <>
+              {families.length > 1 && (
+                <ul className="menu">
+                  {families
+                    .filter((x) => x.id !== family.id)
+                    .map((x) => (
+                      <li key={x.id}>
+                        <Link href={`/familia/juntar?para=${family.id}&de=${x.id}`}>
+                          <span>
+                            Trazer a família {x.name} para cá
+                            <small>Você compara antes de confirmar</small>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                </ul>
+              )}
+              <p>Alguém criou outra família? Convide essa pessoa: no aviso dela aparece “Comparar e juntar”.</p>
+              <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id) }} />
+            </>
+          ),
+        },
+        { label: "Famílias amigas", hint: "Ver a estante e as notas delas", href: "/amigos" },
         {
           label: "Sair da família",
           danger: true,

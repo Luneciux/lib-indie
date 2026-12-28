@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatScore } from "@/lib/review-score";
 import type { ShelfItem } from "@/lib/shelf-filter";
 import { Cover } from "./cover";
 
@@ -8,13 +9,16 @@ const PRIVACY = {
 };
 
 /** Um livro na estante: capa, com quem está e se está bloqueado ou escondido. */
-export function BookTile({ book }: { book: ShelfItem }) {
+export function BookTile({ book }: { book: ShelfItem & { copies?: number } }) {
   const privacy = book.privacy === "aberto" ? null : PRIVACY[book.privacy];
+  const copies = book.copies ?? 1;
   const label = [
     book.title,
     book.withWhom && `com ${book.withWhom}${book.outside ? ", de fora da família" : ""}`,
     book.late && "atrasado",
     privacy?.label,
+    copies > 1 && `${copies} exemplares`,
+    book.score !== null && `nota ${formatScore(book.score)}`,
   ];
   return (
     <Link href={`/livro/${book.id}`} className={book.withWhom ? "tile away" : "tile"} aria-label={label.filter(Boolean).join(", ")}>
@@ -26,6 +30,8 @@ export function BookTile({ book }: { book: ShelfItem }) {
           </svg>
         </span>
       )}
+      {book.score !== null && <span className="score">{formatScore(book.score)}</span>}
+      {copies > 1 && <span className="copies">{copies} exemplares</span>}
       {book.withWhom && (
         <span className={`tag${book.late ? " late" : ""}${book.outside ? " outside" : ""}`}>com {book.withWhom}</span>
       )}

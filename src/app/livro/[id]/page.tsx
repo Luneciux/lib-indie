@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteBook, returnBook, setPrivacy, updateBook } from "@/app/actions";
+import { deleteBook, deleteReview, finishReading, returnBook, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { AudioPlayer } from "@/components/audio-player";
+import { Avatar } from "@/components/avatar";
 import { Backdrop } from "@/components/backdrop";
 import { Cover } from "@/components/cover";
 import { CoverPicker } from "@/components/cover-picker";
 import { LendForm } from "@/components/lend-form";
 import { ListToggles } from "@/components/list-toggles";
 import { PdfButton } from "@/components/pdf-button";
+import { PublicRating } from "@/components/public-rating";
 import { Screen } from "@/components/screen";
 import { Dots, Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
@@ -15,6 +18,8 @@ import { formatDate, formatDay, isLate } from "@/lib/dates";
 import { GENRES, THEMES } from "@/lib/genres";
 import { familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
+import { getCopies, getReadingNow, reviewsOf } from "@/lib/reading";
+import { ANSWERS, average, formatScore, QUESTIONS } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
 
 const PRIVACY = [
@@ -28,11 +33,19 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses }] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers] = await Promise.all([
     getBorrowers(getDb(), user.id, book.ownerId),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
+    getCopies(getDb(), user.id, book),
+    getReadingNow(getDb(), user.id),
   ]);
+  const reviews = await reviewsOf(getDb(), copies.map((c) => c.id), members.map((m) => m.id));
+  const score = average(reviews.map((r) => r.score));
+  const mine = reviews.find((r) => r.userId === user.id);
+  const reading = readers.filter((r) => copies.some((c) => c.id === r.bookId));
+  const myReading = reading.find((r) => r.userId === user.id);
+  const homeOf = (ownerId: string) => houses.find((h) => h.id === members.find((m) => m.id === ownerId)?.houseId)?.name;
   const { loan } = book;
   const blocked = book.privacy === "bloqueado" && !book.isMine;
   const privacy = PRIVACY.find((p) => p.value === book.privacy)!;
@@ -48,6 +61,12 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       ),
     },
   ];
+  if (mine)
+    items.push({
+      label: "Apagar a minha avaliação",
+      danger: true,
+      panel: <ActionForm action={deleteReview} submit="Apagar avaliação" tone="danger" hidden={{ bookId: book.id }} />,
+    });
   if (book.isMine)
     items.push(
       {
@@ -158,6 +177,36 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         )}
         <PdfButton bookId={book.id} />
       </div>
+      <div className="actions">
+        {myReading ? (
+          <>
+            <ActionForm action={finishReading} submit="Terminei de ler" pendingLabel="Um instante…" hidden={{ bookId: myReading.bookId }} />
+            <ActionForm action={stopReading} submit="Parei de ler" tone="quiet" hidden={{ bookId: myReading.bookId }} />
+          </>
+        ) : (
+          <>
+            <ActionForm action={startReading} submit="Estou lendo" tone="quiet" hidden={{ bookId: book.id }} />
+            {!mine && (
+              <Link href={`/livro/${book.id}/avaliar`} className="button quiet">
+                Já li, avaliar
+              </Link>
+            )}
+          </>
+        )}
+      </div>
+      {reading.length > 0 && (
+        <ul className="readers">
+          {reading.map((r) => (
+            <li key={r.userId}>
+              <Avatar name={r.name} image={r.image} />
+              <span>
+                <b>{r.userId === user.id ? "Você está lendo" : `${r.name} está lendo`}</b>
+                <small>Desde {formatDate(r.startedAt)}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {!loan && blocked && <p className="empty">{book.ownerName} bloqueou este livro. Só o dono pode emprestar.</p>}
 
       {loan && (
@@ -203,6 +252,73 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           <ActionForm action={returnBook} submit="Voltou para a estante" hidden={{ bookId: book.id }} />
         </section>
       )}
+
+      {copies.length > 1 && (
+        <section className="card">
+          <h2>{copies.length} exemplares</h2>
+          <ul className="copies-list">
+            {copies.map((c) => {
+              const home = homeOf(c.ownerId);
+              return (
+                <li key={c.id}>
+                  <Link href={`/livro/${c.id}`} aria-current={c.id === book.id ? "page" : undefined}>
+                    <span>
+                      <b>{home ?? "Sem casa definida"}</b>
+                      <small>
+                        {c.ownerId === user.id ? "Seu" : `De ${c.ownerName}`}
+                        {c.id === book.id && ", é este aqui"}
+                      </small>
+                    </span>
+                    <i className={c.loan ? "status out" : "status"}>{c.loan ? `com ${c.loan.borrowerName}` : "em casa"}</i>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <section className="card reviews">
+        <div className="scores">
+          <p>
+            <b className="big-score">{score === null ? "–" : formatScore(score)}</b>
+            <small>{reviews.length ? `Nota da família, ${reviews.length} ${reviews.length === 1 ? "opinião" : "opiniões"}` : "Ninguém da família avaliou"}</small>
+          </p>
+          <PublicRating bookId={book.id} />
+        </div>
+        {reviews.map((r) => (
+          <article key={r.userId}>
+            <header>
+              <Avatar name={r.name} image={r.image} />
+              <span>
+                <b>{r.userId === user.id ? "Você" : r.name}</b>
+                <small>{formatDate(r.updatedAt)}</small>
+              </span>
+              <b className="score">{formatScore(r.score)}</b>
+            </header>
+            {r.comment && <p className="notes">{r.comment}</p>}
+            {r.hasAudio && <AudioPlayer src={`/api/avaliacao/audio?livro=${r.bookId}&de=${encodeURIComponent(r.userId)}&v=${r.updatedAt.getTime()}`} />}
+            {Object.keys(r.answers).length > 0 && (
+              <details>
+                <summary>Ver as respostas</summary>
+                <dl>
+                  {QUESTIONS.filter((q) => r.answers[q.id]).map((q) => (
+                    <div key={q.id}>
+                      <dt>{q.text}</dt>
+                      <dd>{ANSWERS[r.answers[q.id]! - 1]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            )}
+          </article>
+        ))}
+        {mine && (
+          <Link href={`/livro/${book.id}/avaliar`} className="button quiet">
+            Mudar a minha avaliação
+          </Link>
+        )}
+      </section>
 
       {book.history.length > 0 && (
         <section className="card">

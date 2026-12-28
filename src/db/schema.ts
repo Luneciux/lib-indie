@@ -2,8 +2,11 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   date,
   index,
+  integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -84,8 +87,47 @@ export const verification = pgTable(
 export const family = pgTable("family", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  /** Aparece para as famílias amigas. */
+  city: text("city").notNull().default(""),
   createdAt: now("created_at"),
 });
+
+/** Famílias amigas: uma linha por par, sempre com familyA < familyB. */
+export const familyLink = pgTable(
+  "family_link",
+  {
+    familyA: uuid("family_a")
+      .notNull()
+      .references(() => family.id, { onDelete: "cascade" }),
+    familyB: uuid("family_b")
+      .notNull()
+      .references(() => family.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.familyA, t.familyB] }),
+    index("family_link_b_idx").on(t.familyB),
+    check("family_link_order", sql`${t.familyA} < ${t.familyB}`),
+  ],
+);
+
+/** Pedido para virar família amiga. Quem recebe escolhe com qual família aceita. */
+export const familyLinkRequest = pgTable(
+  "family_link_request",
+  {
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => family.id, { onDelete: "cascade" }),
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.familyId, t.toUserId] }), index("family_link_request_to_idx").on(t.toUserId)],
+);
 
 /** Uma família pode ter várias casas, e uma casa pode fazer parte de várias famílias (family_house). */
 export const house = pgTable(
@@ -337,4 +379,69 @@ export const listItem = pgTable(
     addedAt: now("added_at"),
   },
   (t) => [primaryKey({ columns: [t.listId, t.bookId] }), index("list_item_book_idx").on(t.bookId)],
+);
+
+// ---- Leitura e avaliações ----
+
+/** Cada vez que alguém leu um livro. Sem finishedAt, está lendo agora. */
+export const reading = pgTable(
+  "reading",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    startedAt: now("started_at"),
+    finishedAt: when("finished_at"),
+  },
+  (t) => [
+    index("reading_book_idx").on(t.bookId),
+    uniqueIndex("reading_one_open").on(t.userId, t.bookId).where(sql`${t.finishedAt} is null`),
+  ],
+);
+
+/** A opinião de uma pessoa sobre um livro. */
+export const review = pgTable(
+  "review",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    /** Respostas de 1 a 5, por pergunta. */
+    answers: jsonb("answers").$type<Record<string, number>>().notNull(),
+    /** Nota de 0 a 100, mostrada como 0 a 10. */
+    score: integer("score").notNull(),
+    comment: text("comment").notNull().default(""),
+    updatedAt: now("updated_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.bookId] }),
+    index("review_book_idx").on(t.bookId),
+    check("review_score", sql`${t.score} between 0 and 100`),
+  ],
+);
+
+const bytes = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
+
+/** O áudio da avaliação, à parte para as listas não o carregarem. */
+export const reviewAudio = pgTable(
+  "review_audio",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    data: bytes("data").notNull(),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.bookId] })],
 );

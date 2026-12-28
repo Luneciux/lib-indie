@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ShelfItem } from "@/lib/shelf-filter";
+import { groupCopies, type ShelfItem } from "@/lib/shelf-filter";
 import { BookTile } from "./book-tile";
 
 /** Uma fileira que rola para o lado. */
@@ -14,7 +14,7 @@ export function BookRow({ title, href, books }: { title: string; href: string; b
         </svg>
       </Link>
       <ul>
-        {books.slice(0, 20).map((b) => (
+        {groupCopies(books).slice(0, 20).map((b) => (
           <li key={b.id}>
             <BookTile book={b} />
           </li>

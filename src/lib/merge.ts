@@ -1,0 +1,289 @@
+import { and, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import {
+  book,
+  family,
+  familyHouse,
+  familyInvite,
+  familyMember,
+  house,
+  listItem,
+  loan,
+  person,
+  reading,
+  resident,
+  review,
+  reviewAudio,
+} from "@/db/schema";
+import {
+  clean,
+  dropEmptyHouses,
+  getFamilies,
+  isUuid,
+  joinFamily,
+  leave,
+  moveTo,
+  UserError,
+  withPeople,
+  type Tx,
+} from "./library";
+import { sameWork, titleKey } from "./title";
+
+// Juntar duas famílias: a minha (from) entra na outra (to), que pode ser uma em que já estou
+// ou uma que me convidou. Quem mais está na minha não é levado junto: recebe um convite e decide.
+
+export type MergeTarget = { inviteId: string } | { familyId: string };
+
+const bookColumns = { id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl, ownerId: book.ownerId };
+
+/** O que cada lado tem e o que parece repetido. Null se o convite ou a família não valem mais. */
+export async function compareFamilies(db: Db, userId: string, target: MergeTarget, fromId?: string) {
+  const mine = await getFamilies(db, userId);
+  let toRow: { id: string; name: string } | undefined;
+  if ("inviteId" in target) {
+    if (!isUuid(target.inviteId)) return null;
+    [toRow] = await db
+      .select({ id: family.id, name: family.name })
+      .from(familyInvite)
+      .innerJoin(family, eq(family.id, familyInvite.familyId))
+      .where(and(eq(familyInvite.id, target.inviteId), eq(familyInvite.toUserId, userId)));
+  } else toRow = mine.find((f) => f.id === target.familyId);
+  if (!toRow) return null;
+
+  const choices = mine.filter((f) => f.id !== toRow.id);
+  const from = fromId ? choices.find((f) => f.id === fromId) : choices[0];
+  if (!from) return null;
+  const to = (await withPeople(db, [{ id: toRow.id, name: toRow.name }]))[0]!;
+
+  const stay = from.members.filter((m) => m.id !== userId && !to.members.some((x) => x.id === m.id));
+  // Se ninguém fica para trás, a minha família deixa de existir e tudo dela vem junto.
+  const whole = stay.length === 0;
+  const me = from.members.find((m) => m.id === userId)!;
+  const [people, books] = await Promise.all([
+    db
+      .select()
+      .from(person)
+      .where(and(eq(person.inFamily, true), inArray(person.familyId, [from.id, to.id])))
+      .orderBy(person.name),
+    db
+      .select(bookColumns)
+      .from(book)
+      .where(
+        and(
+          inArray(book.ownerId, [...new Set([userId, ...to.members.map((m) => m.id)])]),
+          sql`(${book.ownerId} = ${userId} or ${book.privacy} <> 'escondido')`,
+        ),
+      )
+      .orderBy(book.title),
+  ]);
+  const myBooks = books.filter((b) => b.ownerId === userId);
+  const theirBooks = books.filter((b) => b.ownerId !== userId);
+  const lent = new Set(
+    myBooks.length
+      ? (
+          await db
+            .select({ id: loan.bookId })
+            .from(loan)
+            .where(and(isNull(loan.returnedAt), inArray(loan.bookId, myBooks.map((b) => b.id))))
+        ).map((l) => l.id)
+      : [],
+  );
+
+  const theirPeople = people.filter((p) => p.familyId === to.id);
+  const others = to.members.filter((m) => m.id !== userId);
+  const same = <T extends { name: string }>(name: string, all: T[]) => all.find((x) => titleKey(x.name) === titleKey(name));
+  return {
+    to: { id: to.id, name: to.name, members: others, houses: to.houses, people: theirPeople, bookCount: theirBooks.length },
+    from: { id: from.id, name: from.name },
+    choices: choices.map(({ id, name }) => ({ id, name })),
+    stay,
+    whole,
+    me: { ...me, suggestion: same(me.name, theirPeople)?.id ?? "" },
+    houses: from.houses
+      .filter((h) => (whole || h.id === me.houseId) && !to.houses.some((x) => x.id === h.id))
+      .map((h) => ({ ...h, isMine: h.id === me.houseId, suggestion: same(h.name, to.houses)?.id ?? "" })),
+    people: people
+      .filter((p) => p.familyId === from.id && (whole || p.ownerId === userId))
+      .map((p) => {
+        const account = same(p.name, others);
+        const saved = same(p.name, theirPeople);
+        return {
+          id: p.id,
+          name: p.name,
+          houseId: p.houseId,
+          suggestion: account ? `user:${account.id}` : saved ? `person:${saved.id}` : "",
+        };
+      }),
+    bookCount: myBooks.length,
+    repeated: myBooks.flatMap((b) => {
+      const twin = theirBooks.find((t) => sameWork(t, b));
+      if (!twin) return [];
+      const owner = to.members.find((m) => m.id === twin.ownerId)!.name;
+      return [{ id: b.id, title: b.title, author: b.author, coverUrl: b.coverUrl, keep: twin.id, owner, lent: lent.has(b.id) }];
+    }),
+  };
+}
+
+export type Comparison = NonNullable<Awaited<ReturnType<typeof compareFamilies>>>;
+
+export type MergeInput = {
+  fromId: string;
+  name: string;
+  /** Minha casa => casa da outra família que é a mesma. */
+  houses: Record<string, string>;
+  /** Pessoa sem conta da minha família => "user:<id>" ou "person:<id>" que é a mesma na outra. */
+  people: Record<string, string>;
+  /** Cadastro sem conta da outra família que na verdade sou eu. */
+  me: string;
+  /** Livros meus que são o mesmo exemplar de alguém de lá. Os meus saem. */
+  books: string[];
+};
+
+/** Troca um cadastro sem conta por uma conta ou por outro cadastro. O histórico acompanha. */
+async function absorb(tx: Tx, personId: string, into: { userId: string; name: string } | { personId: string }) {
+  if ("userId" in into) {
+    const own = tx.select({ id: book.id }).from(book).where(eq(book.ownerId, into.userId));
+    // O livro que "estava com" o próprio dono já voltou para casa.
+    await tx
+      .update(loan)
+      .set({ returnedAt: new Date() })
+      .where(and(eq(loan.personId, personId), isNull(loan.returnedAt), inArray(loan.bookId, own)));
+    await tx
+      .update(loan)
+      .set({ personId: null, borrowerId: into.userId, borrowerName: into.name })
+      .where(and(eq(loan.personId, personId), notInArray(loan.bookId, own)));
+  } else {
+    const [[old], [kept]] = await Promise.all([
+      tx.select().from(person).where(eq(person.id, personId)),
+      tx.select().from(person).where(eq(person.id, into.personId)),
+    ]);
+    if (old && kept)
+      await tx
+        .update(person)
+        .set({ contact: kept.contact || old.contact, address: kept.address || old.address })
+        .where(eq(person.id, kept.id));
+    await tx.update(loan).set({ personId: into.personId }).where(eq(loan.personId, personId));
+  }
+  await tx.delete(person).where(eq(person.id, personId));
+}
+
+/** Fica só com um dos exemplares: listas, leituras, notas e histórico passam para ele. */
+async function dropCopy(tx: Tx, mine: string, keep: string) {
+  const [items, readings, reviews] = await Promise.all([
+    tx.select().from(listItem).where(eq(listItem.bookId, mine)),
+    tx.select().from(reading).where(eq(reading.bookId, mine)),
+    tx.select().from(review).where(eq(review.bookId, mine)),
+  ]);
+  if (items.length) await tx.insert(listItem).values(items.map((i) => ({ ...i, bookId: keep }))).onConflictDoNothing();
+  if (readings.length)
+    await tx.insert(reading).values(readings.map(({ id: _, ...r }) => ({ ...r, bookId: keep }))).onConflictDoNothing();
+  for (const r of reviews) {
+    const moved = await tx
+      .insert(review)
+      .values({ ...r, bookId: keep })
+      .onConflictDoNothing()
+      .returning({ userId: review.userId });
+    if (moved.length)
+      await tx
+        .update(reviewAudio)
+        .set({ bookId: keep })
+        .where(and(eq(reviewAudio.userId, r.userId), eq(reviewAudio.bookId, mine)));
+  }
+  await tx.update(loan).set({ bookId: keep }).where(eq(loan.bookId, mine));
+  await tx.delete(book).where(eq(book.id, mine));
+}
+
+export async function mergeFamilies(db: Db, userId: string, target: MergeTarget, input: MergeInput) {
+  const plan = await compareFamilies(db, userId, target, input.fromId);
+  if (!plan) throw new UserError("inviteId" in target ? "Este convite foi cancelado." : "Escolha duas famílias suas.");
+  const name = clean(input.name, 80);
+  if (!name) throw new UserError("Dê um nome para a família.");
+
+  // Só vale o que a comparação mostrou.
+  const houses = new Map<string, string>();
+  for (const h of plan.houses) {
+    const same = input.houses[h.id];
+    if (!same) continue;
+    if (!plan.to.houses.some((x) => x.id === same)) throw new UserError("Essa casa mudou. Recarregue a página.");
+    houses.set(h.id, same);
+  }
+  const people = plan.people.flatMap((p) => {
+    const same = input.people[p.id];
+    if (!same) return [];
+    const account = plan.to.members.find((m) => `user:${m.id}` === same);
+    const saved = plan.to.people.find((x) => `person:${x.id}` === same);
+    if (!account && !saved) throw new UserError("Essa pessoa mudou. Recarregue a página.");
+    return [{ id: p.id, into: account ? { userId: account.id, name: account.name } : { personId: saved!.id } }];
+  });
+  if (input.me && !plan.to.people.some((p) => p.id === input.me)) throw new UserError("Essa pessoa mudou. Recarregue a página.");
+  const books = plan.repeated.filter((b) => input.books.includes(b.id));
+  const busy = books.find((b) => b.lent);
+  if (busy) throw new UserError(`${busy.title} está emprestado. Dê baixa antes de tirar o seu.`);
+
+  await db.transaction(async (tx) => {
+    const { id: to } = plan.to;
+    const { id: from } = plan.from;
+    if ("inviteId" in target) {
+      const invited = await tx
+        .delete(familyInvite)
+        .where(and(eq(familyInvite.id, target.inviteId), eq(familyInvite.toUserId, userId)))
+        .returning({ id: familyInvite.id });
+      if (!invited.length) throw new UserError("Este convite foi cancelado.");
+      await joinFamily(tx, userId, to);
+    }
+
+    // Quem viraria o cadastro que sou eu vira a minha conta, porque esse cadastro sai.
+    for (const p of people)
+      await absorb(tx, p.id, "personId" in p.into && p.into.personId === input.me ? { userId, name: plan.me.name } : p.into);
+    if (input.me) await absorb(tx, input.me, { userId, name: plan.me.name });
+
+    // As casas que são a mesma viram uma só. As outras entram do lado.
+    const moving = plan.houses.map((h) => h.id);
+    const coming = moving.filter((id) => !houses.has(id));
+    if (coming.length)
+      await tx.insert(familyHouse).values(coming.map((houseId) => ({ familyId: to, houseId }))).onConflictDoNothing();
+    for (const p of plan.people) {
+      const stays = !p.houseId || moving.includes(p.houseId) || plan.to.houses.some((h) => h.id === p.houseId);
+      if (stays) {
+        const same = p.houseId ? houses.get(p.houseId) : undefined;
+        await tx.update(person).set({ familyId: to, ...(same && { houseId: same }) }).where(eq(person.id, p.id));
+        continue;
+      }
+      // A casa onde a pessoa mora não veio: ela guarda o endereço.
+      const [home] = await tx.select().from(house).where(eq(house.id, p.houseId!));
+      await tx
+        .update(person)
+        .set({ familyId: to, houseId: null, address: sql`coalesce(nullif(${person.address}, ''), ${home?.address ?? ""})` })
+        .where(eq(person.id, p.id));
+    }
+
+    if (plan.whole)
+      // Quem já está nas duas não perde nada: tudo que era daqui agora está na outra.
+      await tx.delete(familyMember).where(and(eq(familyMember.familyId, from), ne(familyMember.userId, userId)));
+    else
+      await tx
+        .insert(familyInvite)
+        .values(plan.stay.map((m) => ({ familyId: to, fromUserId: userId, toUserId: m.id })))
+        .onConflictDoNothing();
+    await leave(tx, userId, from);
+
+    for (const [old, same] of houses) {
+      const [before] = await tx.select().from(house).where(eq(house.id, old));
+      if (before?.address)
+        await tx.update(house).set({ address: before.address }).where(and(eq(house.id, same), eq(house.address, "")));
+      if (old === plan.me.houseId) await moveTo(tx, userId, same);
+      // A casa antiga só continua na família se alguém dela ainda morar lá.
+      const left = await tx
+        .select({ id: resident.userId })
+        .from(resident)
+        .innerJoin(familyMember, and(eq(familyMember.userId, resident.userId), eq(familyMember.familyId, to)))
+        .where(eq(resident.houseId, old));
+      if (!left.length) await tx.delete(familyHouse).where(and(eq(familyHouse.familyId, to), eq(familyHouse.houseId, old)));
+    }
+    if (houses.size) await dropEmptyHouses(tx, [...houses.keys()]);
+
+    for (const b of books) await dropCopy(tx, b.id, b.keep);
+    await tx.update(family).set({ name }).where(eq(family.id, to));
+  });
+  return plan.to.id;
+}

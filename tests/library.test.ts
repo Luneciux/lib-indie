@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
+import { friendsOfMine } from "@/lib/family-links";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
 import { titleKey } from "@/lib/title";
@@ -19,6 +20,7 @@ beforeEach(async () => {
   );
 });
 
+const friendShelf = async (who: string, friend: string) => (await friendsOfMine(db, who)).find((g) => g.id === friend);
 const addOne = async (owner: string, title = "Dom Casmurro") =>
   (await lib.addBooks(db, owner, [{ title }]))[0]!.id;
 const to = (name: string, extra: Partial<lib.PersonInput> = {}): lib.LoanInput => ({
@@ -59,7 +61,7 @@ test("estranho não vê, não empresta, não dá baixa, não edita nem apaga", a
   await lib.lendBook(db, "ana", id, to("Zé"));
   expect(await lib.getBook(db, "duda", id)).toBeNull();
   expect(await lib.getBook(db, "duda", "nao-e-id")).toBeNull();
-  expect(await lib.getFriendShelf(db, "duda", "ana")).toBeNull();
+  expect(await friendShelf("duda", "ana")).toBeUndefined();
   await expect(lib.returnBook(db, "duda", id)).rejects.toThrow(lib.UserError);
   await expect(lib.lendBook(db, "duda", id, to("D"))).rejects.toThrow(lib.UserError);
   await expect(lib.updateBook(db, "duda", id, { title: "x", author: "", notes: "", genre: "", themes: [] })).rejects.toThrow(lib.UserError);
@@ -81,7 +83,7 @@ test("amigo vê a estante sem saber com quem está o livro", async () => {
   await befriend("ana", "caio");
   const id = await addOne("ana");
   await lib.lendBook(db, "ana", id, to("Zé", { address: "Rua Secreta" }));
-  const shelf = (await lib.getFriendShelf(db, "caio", "ana"))!;
+  const shelf = (await friendShelf("caio", "ana"))!;
   expect(shelf.books[0]!.lent).toBe(true);
   expect(JSON.stringify(shelf)).not.toMatch(/Zé|Secreta/);
   expect(await lib.getBook(db, "caio", id)).toBeNull();
@@ -277,7 +279,7 @@ test("livro escondido some para a família e os amigos; bloqueado aparece, mas s
   expect(await lib.getBook(db, "bia", id)).toBeNull();
   expect(await lib.getHistory(db, "bia")).toEqual([]);
   expect((await lists.getLists(db, "bia"))[0]!.books).toEqual([]);
-  expect((await lib.getFriendShelf(db, "caio", "ana"))!.books).toEqual([]);
+  expect((await friendShelf("caio", "ana"))!.books).toEqual([]);
   await expect(lib.lendBook(db, "bia", id, to("Zé"))).rejects.toThrow("não encontrado");
   expect(await lib.getShelf(db, "ana")).toHaveLength(1);
 

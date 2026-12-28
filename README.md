@@ -11,8 +11,12 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Histórico**: tudo que saiu e voltou, por pessoa e por livro.
 - **Listas**: agrupam livros da estante. Só quem criou vê.
 - **Casa e família**: cada pessoa cria a própria casa ao entrar e a leva junto quando entra em uma família. A mesma casa pode fazer parte de várias famílias: os livros de quem mora nela aparecem em todas, mas uma família não vê os livros, as casas nem as pessoas da outra. Quem já tem conta é achado pela busca e responde pelo sino de avisos; para os outros há um link. Na família, todos emprestam e dão baixa. Só o dono edita ou apaga um livro. Quem está em mais de uma família vê todas juntas em um grafo só, ligadas pelas casas em comum (`/familia/todas`).
-- **Amigos**: veem sua estante e quais livros estão livres, mas não com quem estão.
-- **Foto da estante**: o app dá um prompt pronto. A pessoa manda o prompt e a foto para a IA que já usa (Gemini, ChatGPT, Claude), cola o JSON da resposta e confere a lista antes de salvar. O app não chama nenhuma IA.
+- **Exemplares**: livros com o mesmo título e autor viram um cartão só, e a página do livro mostra em qual casa está cada um.
+- **Juntar famílias**: quem tem família e recebe um convite para outra compara as duas (`/familia/juntar`) e diz quais casas, pessoas e livros são os mesmos. Quem mais estava na família antiga recebe um convite e decide.
+- **Lendo e avaliações**: o que cada um está lendo e, no fim, perguntas com peso (`src/lib/review-score.ts`) que viram uma nota de 0 a 10, com texto e áudio de até 2 minutos, guardado no banco. A nota da família é a média.
+- **Amigos e famílias amigas**: veem os livros e as avaliações uns dos outros, para pegar recomendações (`/amigos`). Nunca com quem está cada livro, nem casas e endereços.
+- **Foto da estante**: sem IA ligada, o app dá um prompt pronto. A pessoa manda o prompt e a foto para a IA que já usa (Gemini, ChatGPT, Claude), cola o JSON da resposta e confere a lista antes de salvar.
+- **IA (opcional)**: com `GROQ_API_KEY`, o app lê a foto sozinho e sugere a nota pelo áudio (`src/lib/ai.ts`), no plano grátis do Groq.
 
 ## Rodar no computador
 
@@ -34,6 +38,7 @@ O build aplica as migrações sozinho.
 1. **Banco**: em Storage, crie um Neon no plano Free e conecte ao projeto (preenche `DATABASE_URL`).
 2. **Sessão**: `BETTER_AUTH_SECRET` com um texto aleatório (`openssl rand -base64 32`).
 3. **Google** (opcional): crie um cliente OAuth "Aplicativo da Web" no Google Cloud com o endereço de retorno `https://SEU-DOMINIO/api/auth/callback/google` e preencha `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. O botão aparece no próximo deploy.
+4. **IA** (opcional): crie uma chave em https://console.groq.com/keys e preencha `GROQ_API_KEY`. `GROQ_MODEL` troca o modelo que lê a foto, se o Groq aposentar o atual.
 
 ## Limitações
 

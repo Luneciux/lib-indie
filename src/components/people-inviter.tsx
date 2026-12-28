@@ -1,29 +1,36 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { askFriend, inviteToFamily, inviteToHouse } from "@/app/actions";
+import { askFamilyLink, askFriend, inviteToFamily, inviteToHouse } from "@/app/actions";
 import { Avatar } from "./avatar";
 import { InviteButton } from "./invite-button";
 import { PeopleSearch, relationLabel } from "./people-search";
 
+type Props = {
+  family?: { id: string; members: string[] };
+  house?: { members: string[] };
+  /** Pede para a família da pessoa virar amiga desta. */
+  link?: { id: string; members: string[] };
+};
+
 /** Acha quem tem conta e convida. Quem ainda não tem recebe um link. */
-export function PeopleInviter({ family, house }: { family?: { id: string; members: string[] }; house?: { members: string[] } }) {
+export function PeopleInviter({ family, house, link }: Props) {
   const [sent, setSent] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
-  const inside = (family ?? house)?.members;
+  const inside = (family ?? house ?? link)?.members;
 
   const invite = (id: string) =>
     start(async () => {
-      const result = await (family ? inviteToFamily(family.id, id) : house ? inviteToHouse(id) : askFriend(id));
+      const result = await (family ? inviteToFamily(family.id, id) : house ? inviteToHouse(id) : link ? askFamilyLink(link.id, id) : askFriend(id));
       setError(result.error ?? "");
       if (!result.error) setSent((all) => [...all, id]);
     });
 
   return (
     <>
-      <PeopleSearch label={family ? "Buscar quem convidar para a família" : house ? "Buscar quem mora com você" : "Buscar amigos"}>
+      <PeopleSearch label={family ? "Buscar quem convidar para a família" : house ? "Buscar quem mora com você" : link ? "Buscar alguém da outra família" : "Buscar amigos"}>
         {(_, found) => (
           <ul className="picks">
             {found.map((p) => {
@@ -42,7 +49,7 @@ export function PeopleInviter({ family, house }: { family?: { id: string; member
                       disabled={pending || sent.includes(p.id)}
                       onClick={() => invite(p.id)}
                     >
-                      {sent.includes(p.id) ? "Enviado" : inside ? "Convidar" : "Pedir"}
+                      {sent.includes(p.id) ? "Enviado" : family || house ? "Convidar" : "Pedir"}
                     </button>
                   )}
                 </li>
@@ -61,9 +68,11 @@ export function PeopleInviter({ family, house }: { family?: { id: string; member
           ? "O convite aparece no sino da pessoa. Ela entra trazendo a própria casa."
           : house
             ? "O convite aparece no sino da pessoa. Ao aceitar, ela passa a morar aqui e entra nas suas famílias. Ela precisa ter conta no app."
-            : "O pedido aparece no sino da pessoa. Amigos veem a estante um do outro."}
+            : link
+              ? "O pedido aparece no sino da pessoa. Ela escolhe com qual família aceita."
+              : "O pedido aparece no sino da pessoa. Amigos veem a estante um do outro."}
       </p>
-      {!house && <InviteButton kind={family ? "familia" : "amigo"} familyId={family?.id} label="Ainda não tem conta? Criar link" />}
+      {!house && !link && <InviteButton kind={family ? "familia" : "amigo"} familyId={family?.id} label="Ainda não tem conta? Criar link" />}
     </>
   );
 }

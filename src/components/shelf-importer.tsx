@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useState } from "react";
 import { addScannedBooks } from "@/app/actions";
 import { ImportError, parseShelf, SHELF_PROMPT, type ImportedBook } from "@/lib/shelf-import";
+import { shrinkPhoto } from "@/lib/photo";
 import { titleKey } from "@/lib/title";
 import { SwipeReview, type ReviewItem } from "./swipe-review";
 
@@ -14,12 +15,13 @@ const ASSISTANTS = [
   { name: "Claude", url: "https://claude.ai/new" },
 ];
 
-export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
+export function ShelfImporter({ ownedKeys, ai }: { ownedKeys: string[]; ai: boolean }) {
   const [items, setItems] = useState<Item[] | null>(null);
   /** Primeiro um por um, depois a lista inteira para conferir antes de guardar. */
   const [swiping, setSwiping] = useState(true);
   const [answer, setAnswer] = useState("");
   const [copied, setCopied] = useState<"" | "ok" | "fail">("");
+  const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -38,13 +40,12 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
     }
   };
 
-  const read = (event: FormEvent) => {
-    event.preventDefault();
+  const show = (text: string) => {
     setError("");
     try {
       const owned = new Set(ownedKeys);
       setItems(
-        parseShelf(answer).map((b) => {
+        parseShelf(text).map((b) => {
           const has = owned.has(titleKey(b.title));
           return { ...b, owned: has, keep: !has };
         }),
@@ -53,6 +54,25 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
       if (!(failure instanceof ImportError)) throw failure;
       setError(failure.message);
     }
+  };
+
+  const sendPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setError("");
+    setReading(true);
+    try {
+      const response = await fetch("/api/foto", {
+        method: "POST",
+        headers: { "content-type": "image/jpeg" },
+        body: await shrinkPhoto(file),
+      });
+      const data = (await response.json()) as { answer?: string; error?: string };
+      if (response.ok) show(data.answer ?? "");
+      else setError(data.error ?? "A IA não conseguiu ler a foto.");
+    } catch {
+      setError("Não deu para ler a foto agora. Tente de novo, ou use o prompt.");
+    }
+    setReading(false);
   };
 
   const restart = () => {
@@ -137,7 +157,7 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
       </section>
     );
 
-  return (
+  const byHand = (
     <ol className="steps">
       <li className="card">
         <h2>Fotografe uma prateleira</h2>
@@ -167,7 +187,13 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
       </li>
       <li className="card">
         <h2>Cole a resposta</h2>
-        <form className="form" onSubmit={read}>
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            show(answer);
+          }}
+        >
           <textarea
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
@@ -182,5 +208,24 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
         </form>
       </li>
     </ol>
+  );
+
+  if (!ai) return byHand;
+  return (
+    <section className="scanner">
+      <div className="card">
+        <h2>Fotografe uma prateleira</h2>
+        <p>De frente, com boa luz e as lombadas legíveis. A IA lê a foto, e você confere os livros um por um.</p>
+        <label className="button main file" aria-busy={reading}>
+          {reading ? "Lendo a foto…" : "Tirar ou escolher a foto"}
+          <input type="file" accept="image/*" disabled={reading} onChange={(e) => sendPhoto(e.target.files?.[0])} />
+        </label>
+        {problem}
+      </div>
+      <details>
+        <summary>Prefiro usar a minha própria IA</summary>
+        {byHand}
+      </details>
+    </section>
   );
 }

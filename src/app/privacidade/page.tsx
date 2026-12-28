@@ -15,6 +15,7 @@ export default function Privacidade() {
         <li>Se você cria uma senha, só uma versão embaralhada dela, que não dá para ler.</li>
         <li>O endereço IP e o navegador de cada acesso à conta, para manter a sessão segura.</li>
         <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
+        <li>O que você está lendo ou já leu, suas avaliações e o áudio que você grava nelas. Você pode trocar ou apagar tudo isso quando quiser.</li>
         <li>A sua casa e as da família, com o endereço, se você preencher.</li>
         <li>As pessoas que você cadastra para emprestar: nome, se é da família, em qual casa mora e, se você preencher, contato e endereço. Avise a pessoa antes de anotar os dados dela.</li>
       </ul>
@@ -24,11 +25,13 @@ export default function Privacidade() {
 
       <h2>Quem vê o quê</h2>
       <ul>
-        <li>Sua família no app vê seus livros, as anotações, os empréstimos, as casas e as pessoas que você cadastrou. Se você participa de mais de uma, seus livros e a sua casa aparecem em todas, mas uma não vê as casas, os livros nem os contatos da outra.</li>
+        <li>Sua família no app vê seus livros, o que você está lendo, suas avaliações e áudios, as anotações, os empréstimos, as casas e as pessoas que você cadastrou. Se você participa de mais de uma, seus livros e a sua casa aparecem em todas, mas uma não vê as casas, os livros nem os contatos da outra.</li>
         <li>Quem tem conta no app pode achar você pelo nome, pela foto e por parte do e-mail, ou pelo e-mail completo, para convidar ou emprestar um livro.</li>
         <li>Suas listas, só você vê.</li>
         <li>Um livro que você marca como escondido, só você vê.</li>
-        <li>Seus amigos no app veem seus livros e se estão livres, mas não com quem estão.</li>
+        <li>Seus amigos no app veem seus livros, se estão livres, e suas avaliações com os áudios, mas não com quem os livros estão.</li>
+        <li>Uma família amiga vê os livros e as avaliações da sua, com os áudios, o nome de quem avaliou e a cidade, se vocês preencherem. Não vê casas, endereços, empréstimos, contatos nem livros escondidos. Qualquer pessoa da família pode aceitar ou desfazer essa amizade.</li>
+        <li>Quem recebe um convite para a sua família e quer juntar as duas vê, antes de aceitar, os nomes das pessoas, as casas com endereço, quantos livros vocês têm e quais aparecem nos dois lados.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. Se você convidar uma conta pela busca, ela também vê o seu e-mail.</li>
         <li>Quem administra o app tem acesso ao banco de dados para fazer manutenção.</li>
@@ -39,7 +42,8 @@ export default function Privacidade() {
       <ul>
         <li>Vercel hospeda o app e Neon guarda o banco de dados. Os dois podem manter os dados fora do Brasil.</li>
         <li>Open Library e Google Livros recebem o título, autor ou ISBN buscado, também quando o app procura sozinho a capa de um livro. As capas do Open Library chegam pelo próprio app, e as do Google são carregadas direto do Google.</li>
-        <li>Na importação por foto, você envia a foto por conta própria para a IA que escolher. O app não recebe a foto.</li>
+        <li>Na importação por foto, você pode enviar a foto por conta própria para a IA que escolher, e aí o app não a recebe. Se o botão de ler a foto pelo app estiver ligado, ela passa pelo app e vai para o Groq, que lê os títulos. O app não guarda a foto.</li>
+        <li>Quando você toca em “Gerar a nota pelo áudio”, o áudio e o título do livro vão para o Groq, que devolve o texto e uma sugestão de respostas. Sem esse toque, o áudio fica só no app. O Groq informa que não guarda, por padrão, o que recebe.</li>
       </ul>
 
       <h2>PDFs</h2>

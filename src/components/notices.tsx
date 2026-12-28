@@ -1,8 +1,11 @@
+import Link from "next/link";
 import {
   acceptFamilyInvite,
+  acceptFamilyLink,
   acceptFriend,
   acceptHouseInvite,
   declineFamilyInvite,
+  declineFamilyLink,
   declineFriend,
   declineHouseInvite,
 } from "@/app/actions";
@@ -35,12 +38,54 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
           </h2>
           <p className="hint">
             {i.fromEmail}. Se aceitar, a sua casa entra nela, e todos passam a ver os livros, os empréstimos e os endereços
-            uns dos outros. Se você já tem outra família, continua nela também.
+            uns dos outros.
           </p>
+          {notices.mine.length > 0 && (
+            <>
+              <p>
+                Você já tem a família {notices.mine.map((f) => f.name).join(" e ")}. Dá para juntar as duas em uma só, sem repetir
+                casa, pessoa nem livro.
+              </p>
+              <Link href={`/familia/juntar?convite=${i.id}`} className="button main">
+                Comparar e juntar
+              </Link>
+            </>
+          )}
           <div className="answers">
             <ActionForm action={declineFamilyInvite} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ inviteId: i.id }} />
-            <ActionForm action={acceptFamilyInvite} submit="Aceitar" pendingLabel="Entrando…" hidden={{ inviteId: i.id }} />
+            <ActionForm action={acceptFamilyInvite} submit={notices.mine.length ? "Ficar nas duas" : "Aceitar"} tone={notices.mine.length ? "quiet" : "main"} pendingLabel="Entrando…" hidden={{ inviteId: i.id }} />
           </div>
+        </section>
+      ))}
+      {notices.links.map((l) => (
+        <section key={l.id} className="card notice">
+          <h2>
+            A família {l.familyName}
+            {l.city && `, de ${l.city},`} quer ser amiga da sua
+          </h2>
+          <p className="hint">
+            Pedido de {l.fromName}, {l.fromEmail}. Famílias amigas veem os livros e as avaliações uma da outra, com os áudios. Não
+            veem casas, endereços nem com quem está cada livro.
+          </p>
+          {notices.mine.length === 0 ? (
+            <Link href="/familia" className="button main">
+              Criar a minha família para aceitar
+            </Link>
+          ) : (
+            <ActionForm action={acceptFamilyLink} submit="Aceitar" pendingLabel="Aceitando…" hidden={{ familyId: l.id }}>
+              <label>
+                Aceitar com a família
+                <select name="withId">
+                  {notices.mine.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </ActionForm>
+          )}
+          <ActionForm action={declineFamilyLink} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ familyId: l.id }} />
         </section>
       ))}
       {notices.friends.map((f) => (

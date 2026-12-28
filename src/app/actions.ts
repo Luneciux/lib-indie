@@ -5,8 +5,11 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { appUrl } from "@/lib/auth";
 import { lookUp } from "@/lib/book-search";
+import * as links from "@/lib/family-links";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
+import { mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
+import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 
@@ -259,7 +262,7 @@ export async function declineFamilyInvite(_: Result, form: FormData): Promise<Re
 }
 
 export async function renameFamily(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.renameFamily(getDb(), userId, field(form, "familyId"), field(form, "name")));
+  return run((userId) => lib.renameFamily(getDb(), userId, field(form, "familyId"), field(form, "name"), field(form, "city")));
 }
 
 export async function leaveFamily(_: Result, form: FormData): Promise<Result> {
@@ -285,4 +288,97 @@ export async function acceptInvite(_: Result, form: FormData): Promise<Result> {
   });
   if (result.error) return result;
   redirect(familyPage(id));
+}
+
+/** Junta uma família minha com outra em que estou ou que me convidou. */
+export async function mergeFamilies(target: MergeTarget, input: MergeInput): Promise<Result> {
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const pairs = (value: unknown) =>
+    Object.fromEntries(Object.entries(value && typeof value === "object" ? value : {}).map(([k, v]) => [k, text(v)]));
+  let id = "";
+  const result = await run(async (userId) => {
+    id = await merge(
+      getDb(),
+      userId,
+      "inviteId" in target ? { inviteId: text(target.inviteId) } : { familyId: text(target.familyId) },
+      {
+        fromId: text(input.fromId),
+        name: text(input.name),
+        houses: pairs(input.houses),
+        people: pairs(input.people),
+        me: text(input.me),
+        books: Array.isArray(input.books) ? input.books.map(text) : [],
+      },
+    );
+  });
+  if (result.error) return result;
+  redirect(familyPage(id));
+}
+
+// ---- Famílias amigas ----
+
+export async function askFamilyLink(familyId: string, toUserId: string): Promise<Result> {
+  return run((userId) => links.askFamilyLink(getDb(), userId, String(familyId), String(toUserId)));
+}
+
+export async function acceptFamilyLink(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) =>
+    links.answerFamilyLink(getDb(), userId, field(form, "familyId"), field(form, "withId") || "nenhuma"),
+  );
+  if (result.error) return result;
+  redirect("/amigos");
+}
+
+export async function declineFamilyLink(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => links.answerFamilyLink(getDb(), userId, field(form, "familyId"), null));
+}
+
+export async function removeFamilyLink(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) =>
+    links.removeFamilyLink(getDb(), userId, field(form, "familyId"), field(form, "otherId")),
+  );
+  if (result.error) return result;
+  redirect("/amigos");
+}
+
+// ---- Leitura e avaliações ----
+
+export async function startReading(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => reads.startReading(getDb(), userId, field(form, "bookId")));
+}
+
+export async function stopReading(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => reads.stopReading(getDb(), userId, field(form, "bookId")));
+}
+
+export async function finishReading(_: Result, form: FormData): Promise<Result> {
+  const bookId = field(form, "bookId");
+  const result = await run((userId) => reads.finishReading(getDb(), userId, bookId));
+  if (result.error) return result;
+  redirect(`/livro/${bookId}/avaliar`);
+}
+
+export async function saveReview(form: FormData): Promise<Result> {
+  const bookId = field(form, "bookId");
+  const result = await run(async (userId) => {
+    const file = form.get("audio");
+    let answers: unknown = {};
+    try {
+      answers = JSON.parse(field(form, "answers"));
+    } catch {
+      // Sem respostas legíveis, vale a mesma regra de quem não respondeu.
+    }
+    await reads.saveReview(getDb(), userId, bookId, {
+      answers,
+      score: field(form, "score") ? Number(field(form, "score")) : null,
+      comment: field(form, "comment"),
+      audio: file instanceof File && file.size > 0 ? await reads.readAudio(file) : form.has("dropAudio") ? null : undefined,
+    });
+  });
+  if (result.error) return result;
+  redirect(`/livro/${bookId}`);
+}
+
+export async function deleteReview(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => reads.deleteReview(getDb(), userId, field(form, "bookId")));
 }

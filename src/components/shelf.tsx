@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   applyFilters,
+  groupCopies,
   NO_FILTERS,
   readFilters,
   SORTS,
@@ -22,6 +23,7 @@ export function Shelf({ items, owners, houses, lists }: Props) {
   const params = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() => readFilters(new URLSearchParams(params)));
   const { shown, counts } = applyFilters(items, filters);
+  const works = groupCopies(shown);
   const extras =
     [filters.author, filters.owner, filters.house, filters.list].filter(Boolean).length + Number(filters.status !== "todos");
   const [open, setOpen] = useState(extras > 0);
@@ -127,7 +129,8 @@ export function Shelf({ items, owners, houses, lists }: Props) {
         </div>
       )}
       <p className="hint" role="status">
-        {shown.length} {shown.length === 1 ? "livro" : "livros"}
+        {works.length} {works.length === 1 ? "livro" : "livros"}
+        {shown.length > works.length && `, ${shown.length} exemplares`}
       </p>
       {shown.length === 0 ? (
         <div className="empty">
@@ -138,7 +141,7 @@ export function Shelf({ items, owners, houses, lists }: Props) {
         </div>
       ) : (
         <ul className="shelf">
-          {shown.map((b) => (
+          {works.map((b) => (
             <li key={b.id}>
               <BookTile book={b} />
             </li>
