@@ -10,12 +10,16 @@ const item = (title: string, extra: Partial<ShelfItem> = {}): ShelfItem => ({
   houseId: null,
   addedAt: 0,
   withWhom: null,
+  outside: false,
+  genre: "",
+  themes: [],
+  privacy: "aberto",
   late: false,
   lists: [],
   ...extra,
 });
 const items = [
-  item("Vidas Secas", { author: "Graciliano Ramos", addedAt: 3 }),
+  item("Vidas Secas", { author: "Graciliano Ramos", addedAt: 3, genre: "Romance", themes: ["Família"] }),
   item("Água Viva", { author: "Clarice Lispector", withWhom: "Zé", late: true, addedAt: 1 }),
   item("Sem autor", { ownerId: "bia", houseId: "h1", lists: ["l1"], addedAt: 2 }),
 ];
@@ -31,6 +35,8 @@ test("ordena e conta por situação dentro dos outros filtros", () => {
   expect(titles({})).toEqual(["Água Viva", "Sem autor", "Vidas Secas"]);
   expect(titles({ sort: "autor" })).toEqual(["Água Viva", "Vidas Secas", "Sem autor"]);
   expect(titles({ sort: "recentes" })).toEqual(["Vidas Secas", "Sem autor", "Água Viva"]);
+  expect(titles({ genre: "Romance", theme: "Família" })).toEqual(["Vidas Secas"]);
+  expect(titles({ genre: "Romance", theme: "Amor" })).toEqual([]);
   expect(titles({ house: "h1" })).toEqual(["Sem autor"]);
   expect(titles({ list: "l1" })).toEqual(["Sem autor"]);
   expect(applyFilters(items, { ...NO_FILTERS, owner: "ana", status: "atrasados" })).toMatchObject({

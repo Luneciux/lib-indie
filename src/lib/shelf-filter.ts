@@ -9,6 +9,11 @@ export type ShelfItem = {
   houseId: string | null;
   addedAt: number;
   withWhom: string | null;
+  /** Está com alguém de fora da família. */
+  outside: boolean;
+  genre: string;
+  themes: string[];
+  privacy: "aberto" | "bloqueado" | "escondido";
   late: boolean;
   lists: string[];
 };
@@ -21,12 +26,14 @@ export type Filters = {
   status: keyof typeof STATUSES;
   sort: keyof typeof SORTS;
   author: string;
+  genre: string;
+  theme: string;
   owner: string;
   house: string;
   list: string;
 };
 
-export const NO_FILTERS: Filters = { q: "", status: "todos", sort: "titulo", author: "", owner: "", house: "", list: "" };
+export const NO_FILTERS: Filters = { q: "", status: "todos", sort: "titulo", author: "", genre: "", theme: "", owner: "", house: "", list: "" };
 
 export function readFilters(params: URLSearchParams): Filters {
   const pick = <T extends object>(options: T, value: string | null, fallback: keyof T) =>
@@ -36,6 +43,8 @@ export function readFilters(params: URLSearchParams): Filters {
     status: pick(STATUSES, params.get("status"), "todos"),
     sort: pick(SORTS, params.get("sort"), "titulo"),
     author: params.get("author") ?? "",
+    genre: params.get("genre") ?? "",
+    theme: params.get("theme") ?? "",
     owner: params.get("owner") ?? "",
     house: params.get("house") ?? "",
     list: params.get("list") ?? "",
@@ -64,6 +73,8 @@ export function applyFilters(items: ShelfItem[], filters: Filters) {
     return (
       words.every((w) => text.includes(w)) &&
       (!filters.author || item.author === filters.author) &&
+      (!filters.genre || item.genre === filters.genre) &&
+      (!filters.theme || item.themes.includes(filters.theme)) &&
       (!filters.house || item.houseId === filters.house) &&
       (!filters.owner || item.ownerId === filters.owner) &&
       (!filters.list || item.lists.includes(filters.list))
@@ -82,4 +93,11 @@ export function applyFilters(items: ShelfItem[], filters: Filters) {
       return byText(a.title, b.title);
     });
   return { shown, counts };
+}
+
+/** Valores que aparecem nos livros, do mais comum ao menos comum. */
+export function tally(values: string[]): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || byText(a.name, b.name));
 }

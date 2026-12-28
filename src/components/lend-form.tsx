@@ -28,7 +28,7 @@ export function LendForm({ bookId, groups, houses }: Props) {
               ))}
             </optgroup>
           ))}
-          <option value="new">Cadastrar outra pessoa…</option>
+          <option value="new">Outra pessoa, só o nome…</option>
         </select>
       </label>
       {borrower === "new" && <PersonFields houses={houses} />}

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { appUrl } from "@/lib/auth";
-import { findCover } from "@/lib/book-search";
+import { lookUp } from "@/lib/book-search";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
 import { safePath } from "@/lib/safe-path";
@@ -58,7 +58,7 @@ export async function addScannedBooks(books: lib.NewBook[]): Promise<Result> {
       getDb(),
       userId,
       // As capas são procuradas depois, com os livros já na estante.
-      books.map((b) => ({ title: String(b.title), author: String(b.author ?? "") })),
+      books.map((b) => ({ title: String(b.title), author: String(b.author ?? ""), genre: b.genre, themes: b.themes })),
     );
   });
   if (result.error) return result;
@@ -71,8 +71,14 @@ export async function updateBook(_: Result, form: FormData): Promise<Result> {
       title: field(form, "title"),
       author: field(form, "author"),
       notes: field(form, "notes"),
+      genre: field(form, "genre"),
+      themes: form.getAll("themes").map(String),
     }),
   );
+}
+
+export async function setPrivacy(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.setPrivacy(getDb(), userId, field(form, "bookId"), field(form, "privacy")));
 }
 
 export async function deleteBook(_: Result, form: FormData): Promise<Result> {
@@ -113,13 +119,13 @@ export async function setCover(bookId: string, url: string | null): Promise<Resu
   return run((userId) => lib.setCover(getDb(), userId, String(bookId), url));
 }
 
-/** Procura a capa de alguns livros por vez. Retorna quantos ainda faltam procurar. */
-export async function findMissingCovers(): Promise<{ left: number }> {
+/** Procura capa e gênero de alguns livros por vez. Retorna quantos ainda faltam. */
+export async function findMissingInfo(): Promise<{ left: number }> {
   let left = 0;
   await run(async (userId) => {
-    const missing = await lib.booksMissingCover(getDb(), userId);
+    const missing = await lib.booksMissingInfo(getDb(), userId);
     const results = await Promise.allSettled(
-      missing.slice(0, 5).map(async (b) => lib.setCover(getDb(), userId, b.id, await findCover(b))),
+      missing.slice(0, 5).map(async (b) => lib.fillInfo(getDb(), userId, b.id, await lookUp(b))),
     );
     // Com o catálogo fora do ar, para por aqui e tenta na próxima visita.
     if (results.every((r) => r.status === "fulfilled")) left = Math.max(0, missing.length - 5);
@@ -195,11 +201,15 @@ export async function cancelFamilyInvite(_: Result, form: FormData): Promise<Res
 export async function acceptFamilyInvite(_: Result, form: FormData): Promise<Result> {
   const result = await run((userId) => lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), true));
   if (result.error) return result;
-  redirect("/pessoas");
+  redirect("/familia");
 }
 
 export async function declineFamilyInvite(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), false));
+}
+
+export async function renameFamily(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.renameFamily(getDb(), userId, field(form, "name")));
 }
 
 export async function leaveFamily(_: Result, _form: FormData): Promise<Result> {
@@ -219,5 +229,5 @@ export async function createInvite(kind: "amigo" | "familia"): Promise<Result> {
 export async function acceptInvite(_: Result, form: FormData): Promise<Result> {
   const result = await run((userId) => lib.acceptInvite(getDb(), userId, field(form, "code")));
   if (result.error) return result;
-  redirect("/pessoas");
+  redirect("/familia");
 }

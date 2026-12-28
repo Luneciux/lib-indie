@@ -209,6 +209,16 @@ export const book = pgTable(
     notes: text("notes").notNull().default(""),
     /** Quando a capa foi escolhida ou procurada, para não repetir a busca à toa. */
     coverCheckedAt: when("cover_checked_at"),
+    genre: text("genre").notNull().default(""),
+    themes: text("themes")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    genreCheckedAt: when("genre_checked_at"),
+    /** aberto: a família vê e empresta; bloqueado: vê, mas só o dono empresta; escondido: só o dono vê. */
+    privacy: text("privacy", { enum: ["aberto", "bloqueado", "escondido"] })
+      .notNull()
+      .default("aberto"),
     createdAt: now("created_at"),
   },
   (t) => [index("book_owner_idx").on(t.ownerId)],

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, list, listItem } from "@/db/schema";
-import { clean, getShelf, householdIds, isUuid, UserError } from "./library";
+import { clean, getShelf, householdIds, isUuid, UserError, visibleTo } from "./library";
 
 const mine = (userId: string, listId: string) => and(eq(list.id, listId), eq(list.ownerId, userId));
 
@@ -26,7 +26,7 @@ export async function getLists(db: Db, userId: string) {
       .from(listItem)
       .innerJoin(list, eq(list.id, listItem.listId))
       .innerJoin(book, eq(book.id, listItem.bookId))
-      .where(and(eq(list.ownerId, userId), inArray(book.ownerId, await householdIds(db, userId))))
+      .where(and(eq(list.ownerId, userId), visibleTo(userId, await householdIds(db, userId))))
       .orderBy(desc(listItem.addedAt), asc(book.title)),
   ]);
   return lists.map((l) => ({ id: l.id, name: l.name, books: items.filter((i) => i.listId === l.id) }));

@@ -11,7 +11,7 @@ export default async function Amigo({ params }: { params: Promise<{ id: string }
   const shelf = await getFriendShelf(getDb(), user.id, id);
   if (!shelf) notFound();
   return (
-    <Screen title={`Estante de ${shelf.friend.name}`} back="/pessoas">
+    <Screen title={`Estante de ${shelf.friend.name}`} back="/familia">
       {shelf.books.length === 0 && <p className="empty">Ainda não tem livros aqui.</p>}
       <ul className="shelf">
         {shelf.books.map((b) => (

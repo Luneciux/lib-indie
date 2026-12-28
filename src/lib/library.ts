@@ -1,7 +1,9 @@
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import { book, family, familyInvite, familyMember, friendship, house, invite, loan, person, user } from "@/db/schema";
 import { cleanCoverUrl } from "./covers";
+import { cleanGenre, cleanThemes } from "./genres";
 
 /** Erro com texto pronto para mostrar na tela. */
 export class UserError extends Error {}
@@ -9,8 +11,16 @@ export class UserError extends Error {}
 export type Book = typeof book.$inferSelect;
 export type Loan = typeof loan.$inferSelect;
 export type Person = { id: string; name: string; image: string | null };
-export type NewBook = { title: string; author?: string; isbn?: string | null; coverUrl?: string | null };
-export type ShelfBook = Book & { ownerName: string; loan: Loan | null };
+export type NewBook = {
+  title: string;
+  author?: string;
+  isbn?: string | null;
+  coverUrl?: string | null;
+  genre?: string;
+  themes?: string[];
+};
+export const PRIVACY = ["aberto", "bloqueado", "escondido"] as const;
+export type ShelfBook = Book & { ownerName: string; loan: (Loan & { outside: boolean }) | null };
 
 const personColumns = { id: user.id, name: user.name, image: user.image };
 const openLoan = and(eq(loan.bookId, book.id), isNull(loan.returnedAt));
@@ -19,6 +29,11 @@ const openLoan = and(eq(loan.bookId, book.id), isNull(loan.returnedAt));
 // Família: vê tudo, empresta e dá baixa nos livros uns dos outros.
 // Amigos: veem quais livros existem e se estão disponíveis, nunca com quem estão.
 // Só o dono edita ou apaga um livro.
+// Livro bloqueado só o dono empresta; livro escondido só o dono vê.
+
+/** Os livros da casa que a pessoa pode ver. */
+export const visibleTo = (userId: string, household: string[]) =>
+  and(inArray(book.ownerId, household), or(eq(book.ownerId, userId), ne(book.privacy, "escondido")));
 
 export async function getFamily(db: Db, userId: string) {
   const [row] = await db
@@ -74,14 +89,23 @@ export async function householdIds(db: Db, userId: string): Promise<string[]> {
 // ---- Livros ----
 
 export async function getShelf(db: Db, userId: string): Promise<ShelfBook[]> {
+  const household = await householdIds(db, userId);
   const rows = await db
-    .select({ book, loan, ownerName: user.name })
+    .select({ book, loan, ownerName: user.name, inFamily: person.inFamily })
     .from(book)
     .innerJoin(user, eq(user.id, book.ownerId))
     .leftJoin(loan, openLoan)
-    .where(inArray(book.ownerId, await householdIds(db, userId)))
+    .leftJoin(person, eq(person.id, loan.personId))
+    .where(visibleTo(userId, household))
     .orderBy(asc(sql`lower(${book.title})`), asc(book.id));
-  return rows.map((r) => ({ ...r.book, ownerName: r.ownerName, loan: r.loan }));
+  return rows.map((r) => ({
+    ...r.book,
+    ownerName: r.ownerName,
+    loan: r.loan && {
+      ...r.loan,
+      outside: r.loan.borrowerId ? !household.includes(r.loan.borrowerId) : !r.inFamily,
+    },
+  }));
 }
 
 export async function getFriendShelf(db: Db, userId: string, friendId: string) {
@@ -97,7 +121,7 @@ export async function getFriendShelf(db: Db, userId: string, friendId: string) {
     })
     .from(book)
     .leftJoin(loan, openLoan)
-    .where(eq(book.ownerId, friendId))
+    .where(and(eq(book.ownerId, friendId), ne(book.privacy, "escondido")))
     .orderBy(asc(sql`lower(${book.title})`), asc(book.id));
   return { friend, books };
 }
@@ -110,7 +134,7 @@ export async function getBook(db: Db, userId: string, bookId: string) {
     .select({ book, ownerName: user.name })
     .from(book)
     .innerJoin(user, eq(user.id, book.ownerId))
-    .where(and(eq(book.id, bookId), inArray(book.ownerId, await householdIds(db, userId))));
+    .where(and(eq(book.id, bookId), visibleTo(userId, await householdIds(db, userId))));
   if (!row) return null;
   const { members, houses } = await getHousehold(db, userId);
   const home = (id: string | null | undefined) => houses.find((h) => h.id === id);
@@ -151,6 +175,8 @@ function bookValues(input: NewBook) {
     author: clean(input.author, 300),
     isbn: clean(input.isbn, 20).replace(/[^0-9Xx]/g, "") || null,
     coverUrl: cleanCoverUrl(input.coverUrl),
+    genre: cleanGenre(input.genre),
+    themes: cleanThemes(input.themes),
   };
 }
 
@@ -163,25 +189,40 @@ export async function addBooks(db: Db, userId: string, inputs: NewBook[]) {
     .returning({ id: book.id });
 }
 
-export async function updateBook(
-  db: Db,
-  userId: string,
-  bookId: string,
-  input: { title: string; author: string; notes: string },
-) {
-  const { title, author } = bookValues(input);
+type BookEdit = { title: string; author: string; notes: string; genre: string; themes: string[] };
+
+export async function updateBook(db: Db, userId: string, bookId: string, input: BookEdit) {
+  const { title, author, genre, themes } = bookValues(input);
+  // Título ou autor corrigido: vale procurar de novo o que estiver faltando.
+  const unlessRenamed = (column: AnyPgColumn) =>
+    sql`case when ${book.title} = ${title} and ${book.author} = ${author} then ${column} end`;
   const updated = await db
     .update(book)
     .set({
       title,
       author,
       notes: input.notes.trim().slice(0, 2000),
-      // Título ou autor corrigido: vale procurar a capa de novo se ela estiver faltando.
-      coverCheckedAt: sql`case when ${book.title} = ${title} and ${book.author} = ${author} then ${book.coverCheckedAt} end`,
+      genre,
+      themes,
+      coverCheckedAt: unlessRenamed(book.coverCheckedAt),
+      genreCheckedAt: unlessRenamed(book.genreCheckedAt),
     })
     .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
     .returning({ id: book.id });
   if (!updated.length) throw new UserError("Só o dono pode editar este livro.");
+}
+
+export async function setPrivacy(db: Db, userId: string, bookId: string, privacy: string) {
+  const value = PRIVACY.find((p) => p === privacy);
+  if (!value) throw new UserError("Escolha quem pode ver o livro.");
+  const updated = isUuid(bookId)
+    ? await db
+        .update(book)
+        .set({ privacy: value })
+        .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
+        .returning({ id: book.id })
+    : [];
+  if (!updated.length) throw new UserError("Só o dono pode mudar isso.");
 }
 
 export async function deleteBook(db: Db, userId: string, bookId: string) {
@@ -254,6 +295,8 @@ export async function getBorrowers(db: Db, userId: string, bookOwnerId: string) 
 export async function lendBook(db: Db, userId: string, bookId: string, input: LoanInput) {
   const target = await getBook(db, userId, bookId);
   if (!target) throw new UserError("Livro não encontrado.");
+  if (target.privacy === "bloqueado" && !target.isMine)
+    throw new UserError(`${target.ownerName} bloqueou este livro. Só o dono pode emprestar.`);
   if (target.loan) throw new UserError(`Este livro já está com ${target.loan.borrowerName}.`);
 
   const dueOn = input.dueOn || null;
@@ -344,7 +387,7 @@ export async function getHistory(db: Db, userId: string) {
     .from(loan)
     .innerJoin(book, eq(book.id, loan.bookId))
     .innerJoin(user, eq(user.id, book.ownerId))
-    .where(or(inArray(book.ownerId, await householdIds(db, userId)), eq(loan.borrowerId, userId)))
+    .where(or(visibleTo(userId, await householdIds(db, userId)), eq(loan.borrowerId, userId)))
     .orderBy(desc(loan.lentAt))
     .limit(500);
 }
@@ -389,13 +432,35 @@ export async function setCover(db: Db, userId: string, bookId: string, url: stri
   if (!updated.length) throw new UserError("Só o dono pode trocar a capa.");
 }
 
-/** Meus livros sem capa que ainda não foram procurados. */
-export async function booksMissingCover(db: Db, userId: string) {
+const needsCover = and(isNull(book.coverUrl), isNull(book.coverCheckedAt));
+const needsGenre = and(eq(book.genre, ""), isNull(book.genreCheckedAt));
+
+/** Meus livros sem capa ou sem gênero que ainda não foram procurados. */
+export async function booksMissingInfo(db: Db, userId: string) {
   return db
     .select({ id: book.id, title: book.title, author: book.author })
     .from(book)
-    .where(and(eq(book.ownerId, userId), isNull(book.coverUrl), isNull(book.coverCheckedAt)))
+    .where(and(eq(book.ownerId, userId), or(needsCover, needsGenre)))
     .orderBy(asc(sql`lower(${book.title})`));
+}
+
+/** Preenche só o que falta: o que a pessoa escolheu não é trocado. */
+export async function fillInfo(
+  db: Db,
+  userId: string,
+  bookId: string,
+  info: { coverUrl: string | null; genre: string; themes: string[] },
+) {
+  const mine = and(eq(book.id, bookId), eq(book.ownerId, userId));
+  const now = new Date();
+  await db
+    .update(book)
+    .set({ coverUrl: cleanCoverUrl(info.coverUrl), coverCheckedAt: now })
+    .where(and(mine, needsCover));
+  await db
+    .update(book)
+    .set({ genre: cleanGenre(info.genre), themes: cleanThemes(info.themes), genreCheckedAt: now })
+    .where(and(mine, needsGenre));
 }
 
 // ---- Família, amigos e convites ----
@@ -424,6 +489,14 @@ export async function createFamily(db: Db, userId: string, name: string) {
     const [created] = await tx.insert(family).values({ name: familyName }).returning({ id: family.id });
     await joinFamily(tx, userId, created!.id);
   });
+}
+
+export async function renameFamily(db: Db, userId: string, name: string) {
+  const familyName = clean(name, 80);
+  if (!familyName) throw new UserError("Dê um nome para a família.");
+  const fam = await getFamily(db, userId);
+  if (!fam) throw new UserError("Você não está em uma família.");
+  await db.update(family).set({ name: familyName }).where(eq(family.id, fam.id));
 }
 
 /** Quem sai leva a própria casa e as pessoas que cadastrou. */

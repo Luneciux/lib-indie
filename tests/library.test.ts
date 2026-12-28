@@ -59,7 +59,7 @@ test("estranho não vê, não empresta, não dá baixa, não edita nem apaga", a
   expect(await lib.getFriendShelf(db, "duda", "ana")).toBeNull();
   await expect(lib.returnBook(db, "duda", id)).rejects.toThrow(lib.UserError);
   await expect(lib.lendBook(db, "duda", id, to("D"))).rejects.toThrow(lib.UserError);
-  await expect(lib.updateBook(db, "duda", id, { title: "x", author: "", notes: "" })).rejects.toThrow(lib.UserError);
+  await expect(lib.updateBook(db, "duda", id, { title: "x", author: "", notes: "", genre: "", themes: [] })).rejects.toThrow(lib.UserError);
   await expect(lib.deleteBook(db, "duda", id)).rejects.toThrow(lib.UserError);
 });
 
@@ -195,18 +195,51 @@ test("listas são pessoais, só aceitam livros visíveis e não apagam livros", 
   expect(await lib.getShelf(db, "ana")).toHaveLength(1);
 });
 
-test("capa: só o dono troca, e cada livro sem capa é procurado uma vez", async () => {
+test("capa e gênero: procurados uma vez, sem trocar o que a pessoa escolheu", async () => {
   const id = await addOne("ana");
-  const url = "https://covers.openlibrary.org/b/id/1-L.jpg?default=false";
-  expect(await lib.booksMissingCover(db, "ana")).toHaveLength(1);
-  await lib.setCover(db, "ana", id, null);
-  expect(await lib.booksMissingCover(db, "ana")).toHaveLength(0);
-  await lib.updateBook(db, "ana", id, { title: "Dom Casmurro", author: "Machado", notes: "" });
-  expect(await lib.booksMissingCover(db, "ana")).toHaveLength(1);
-  await expect(lib.setCover(db, "duda", id, url)).rejects.toThrow("Só o dono");
+  const url = (n: number) => `https://covers.openlibrary.org/b/id/${n}-L.jpg?default=false`;
+  const missing = async () => (await lib.booksMissingInfo(db, "ana")).length;
+  expect(await missing()).toBe(1);
+  await lib.fillInfo(db, "duda", id, { coverUrl: url(9), genre: "Terror", themes: [] });
+  expect(await missing()).toBe(1);
+  await lib.fillInfo(db, "ana", id, { coverUrl: null, genre: "", themes: [] });
+  expect(await missing()).toBe(0);
+  await lib.updateBook(db, "ana", id, { title: "Dom Casmurro", author: "Machado", notes: "", genre: "Romance", themes: ["Amor", "x"] });
+  expect(await missing()).toBe(1);
+  await lib.fillInfo(db, "ana", id, { coverUrl: url(1), genre: "Terror", themes: [] });
+  expect(await lib.getBook(db, "ana", id)).toMatchObject({ coverUrl: url(1), genre: "Romance", themes: ["Amor"] });
+  await expect(lib.setCover(db, "duda", id, url(2))).rejects.toThrow("Só o dono");
   await expect(lib.setCover(db, "ana", id, "https://example.com/a.jpg")).rejects.toThrow("não pode");
-  await lib.setCover(db, "ana", id, url);
-  expect((await lib.getBook(db, "ana", id))!.coverUrl).toBe(url);
+  await lib.setCover(db, "ana", id, null);
+  await lib.fillInfo(db, "ana", id, { coverUrl: url(3), genre: "", themes: [] });
+  expect((await lib.getBook(db, "ana", id))!.coverUrl).toBeNull();
+});
+
+test("livro escondido some para a família e os amigos; bloqueado aparece, mas só o dono empresta", async () => {
+  await makeFamily("ana", "bia");
+  await befriend("ana", "caio");
+  const id = await addOne("ana");
+  const list = await lists.createList(db, "bia", "Ler");
+  await lists.setInList(db, "bia", list, [id], true);
+  await lib.lendBook(db, "ana", id, to("Zé"));
+  expect((await lib.getShelf(db, "bia"))[0]!.loan!.outside).toBe(true);
+  await lib.returnBook(db, "ana", id);
+
+  await expect(lib.setPrivacy(db, "bia", id, "escondido")).rejects.toThrow("Só o dono");
+  await lib.setPrivacy(db, "ana", id, "escondido");
+  expect(await lib.getShelf(db, "bia")).toEqual([]);
+  expect(await lib.getBook(db, "bia", id)).toBeNull();
+  expect(await lib.getHistory(db, "bia")).toEqual([]);
+  expect((await lists.getLists(db, "bia"))[0]!.books).toEqual([]);
+  expect((await lib.getFriendShelf(db, "caio", "ana"))!.books).toEqual([]);
+  await expect(lib.lendBook(db, "bia", id, to("Zé"))).rejects.toThrow("não encontrado");
+  expect(await lib.getShelf(db, "ana")).toHaveLength(1);
+
+  await lib.setPrivacy(db, "ana", id, "bloqueado");
+  expect(await lib.getShelf(db, "bia")).toHaveLength(1);
+  await expect(lib.lendBook(db, "bia", id, to("Zé"))).rejects.toThrow("bloqueou");
+  await lib.lendBook(db, "ana", id, { borrower: "user:bia" });
+  expect((await lib.getShelf(db, "ana"))[0]!.loan!.outside).toBe(false);
 });
 
 test("família com várias casas: o livro mostra a casa e o endereço de quem está com ele", async () => {

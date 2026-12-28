@@ -7,19 +7,21 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "node scripts/migrate.mjs && next build",
+    "dev": "npm run pdfjs && next dev",
+    "build": "node scripts/migrate.mjs && npm run pdfjs && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "pdfjs": "node scripts/copy-pdfjs.mjs"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.8",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -2,6 +2,7 @@
 
 import { useActionState, type ReactNode } from "react";
 import type { Result } from "@/app/actions";
+import { useCloseSheet } from "./sheet";
 
 type Props = {
   action: (previous: Result, form: FormData) => Promise<Result>;
@@ -13,7 +14,12 @@ type Props = {
 };
 
 export function ActionForm({ action, submit, pendingLabel, tone = "main", hidden = {}, children }: Props) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const close = useCloseSheet();
+  const [state, formAction, pending] = useActionState(async (previous: Result, form: FormData) => {
+    const result = await action(previous, form);
+    if (!result?.error) close?.();
+    return result ?? {};
+  }, {});
   return (
     <form action={formAction} className="form">
       {Object.entries(hidden).map(([name, value]) => (

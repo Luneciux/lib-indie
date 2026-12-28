@@ -1,4 +1,6 @@
-export type ImportedBook = { title: string; author: string; sure: boolean };
+import { cleanGenre, cleanThemes, GENRES, THEMES } from "./genres";
+
+export type ImportedBook = { title: string; author: string; sure: boolean; genre: string; themes: string[] };
 
 /** Texto que a pessoa cola, junto com a foto, na IA que preferir. */
 export const SHELF_PROMPT = `Esta é a foto da minha estante. Liste os livros físicos que aparecem nela, da esquerda para a direita e de cima para baixo.
@@ -6,13 +8,15 @@ export const SHELF_PROMPT = `Esta é a foto da minha estante. Liste os livros f�
 Responda só com um bloco de código JSON, sem nenhum texto antes ou depois, neste formato:
 
 [
-  {"titulo": "Dom Casmurro", "autor": "Machado de Assis", "certeza": true},
-  {"titulo": "Vidas Secas", "autor": "", "certeza": false}
+  {"titulo": "Dom Casmurro", "autor": "Machado de Assis", "genero": "Romance", "temas": ["Amor", "Brasil"], "certeza": true},
+  {"titulo": "Vidas Secas", "autor": "", "genero": "Romance", "temas": ["Família", "Vida no campo"], "certeza": false}
 ]
 
 Regras:
 - "titulo": como está na lombada, com maiúsculas e acentos normais. Inclua o número do volume, se houver.
 - "autor": o autor. Se não der para ler, complete só se você reconhecer o livro com segurança. Senão, deixe "".
+- "genero": um destes, ou "" se não souber: ${GENRES.join(", ")}.
+- "temas": até 4 destes, ou []: ${THEMES.join(", ")}.
 - "certeza": false quando a lombada estiver cortada, borrada ou difícil de ler.
 - Um item para cada exemplar. Ignore o que não for livro e o que não der para ler.
 - Liste todos os livros, sem resumir nem parar no meio.`;
@@ -24,7 +28,7 @@ export class ImportError extends Error {}
 const text = (value: unknown) => (typeof value === "string" ? value.trim().slice(0, 300) : "");
 
 function toBook(item: unknown): ImportedBook | null {
-  if (typeof item === "string") return text(item) ? { title: text(item), author: "", sure: true } : null;
+  if (typeof item === "string") return text(item) ? { title: text(item), author: "", sure: true, genre: "", themes: [] } : null;
   if (typeof item !== "object" || item === null) return null;
   const fields = item as Record<string, unknown>;
   const title = text(fields.titulo ?? fields["título"] ?? fields.title);
@@ -32,6 +36,8 @@ function toBook(item: unknown): ImportedBook | null {
   return {
     title,
     author: text(fields.autor ?? fields.author),
+    genre: cleanGenre(text(fields.genero ?? fields["gênero"] ?? fields.genre)),
+    themes: cleanThemes(Array.isArray(fields.temas) ? fields.temas.map(text) : []),
     sure: (fields.certeza ?? fields.sure) !== false,
   };
 }

@@ -25,7 +25,7 @@ export function ListToggles({ bookId, lists }: { bookId: string; lists: Item[] }
       {shown.length > 0 && (
         <div className="chips wrap">
           {shown.map((l) => (
-            <button key={l.id} aria-pressed={l.has} onClick={() => change(l)}>
+            <button type="button" key={l.id} aria-pressed={l.has} onClick={() => change(l)}>
               {l.name}
             </button>
           ))}

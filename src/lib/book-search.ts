@@ -1,4 +1,5 @@
 import { cleanCoverUrl, openLibraryCover } from "./covers";
+import { classify } from "./genres";
 import { titleKey } from "./title";
 
 export type FoundBook = {
@@ -15,6 +16,7 @@ type OpenLibraryDoc = {
   author_name?: string[];
   cover_i?: number;
   editions?: { docs?: Edition[] };
+  subject?: string[];
 };
 type GoogleVolume = {
   volumeInfo?: {
@@ -69,7 +71,7 @@ async function openLibraryDocs(query: string, limit: number) {
   const isbn = asIsbn(query);
   const params = new URLSearchParams({
     ...(isbn ? { isbn } : { q: query }),
-    fields: "key,title,author_name,cover_i,editions,editions.title,editions.cover_i",
+    fields: "key,title,author_name,cover_i,subject,editions,editions.title,editions.cover_i",
     lang: "pt",
     limit: String(limit),
   });
@@ -117,9 +119,21 @@ export function sameBook(a: Wanted, b: Wanted): boolean {
 
 const queryFor = (book: Wanted) => `${book.title} ${book.author}`.trim();
 
-export async function findCover(book: Wanted): Promise<string | null> {
-  const found = await searchBooks(queryFor(book), 5);
-  return found.find((f) => f.coverUrl && sameBook(book, f))?.coverUrl ?? null;
+/** Capa, gênero e temas de um livro já guardado. Só falha se nenhum catálogo responder. */
+export async function lookUp(book: Wanted): Promise<{ coverUrl: string | null; genre: string; themes: string[] }> {
+  const docs = await openLibraryDocs(queryFor(book), 5).catch(() => null);
+  const matches = (docs ?? []).flatMap((doc) =>
+    fromOpenLibrary([doc], null)
+      .filter((f) => sameBook(book, f))
+      .map((f) => ({ ...f, subjects: doc.subject ?? [] })),
+  );
+  let coverUrl = matches.find((m) => m.coverUrl)?.coverUrl ?? null;
+  if (!coverUrl) {
+    const google = await googleBooks(queryFor(book), 5).catch(() => null);
+    if (!docs && !google) throw new Error("Nenhum catálogo de livros respondeu.");
+    coverUrl = google?.find((f) => f.coverUrl && sameBook(book, f))?.coverUrl ?? null;
+  }
+  return { coverUrl, ...classify(matches.flatMap((m) => m.subjects)) };
 }
 
 type EditionRecord = { covers?: number[]; languages?: { key: string }[] };

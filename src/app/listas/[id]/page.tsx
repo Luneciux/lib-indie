@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { Cover } from "@/components/cover";
 import { ListPicker } from "@/components/list-picker";
 import { Screen } from "@/components/screen";
+import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
 import { getShelf } from "@/lib/library";
 import { getLists } from "@/lib/lists";
@@ -23,6 +24,36 @@ export default async function Lista({ params }: { params: Promise<{ id: string }
       title={list.name}
       tagline={`${list.books.length} ${list.books.length === 1 ? "livro" : "livros"}`}
       back="/listas"
+      menu={
+        <Sheet
+          title={list.name}
+          trigger={<Dots />}
+          triggerLabel="Opções da lista"
+          items={[
+            {
+              label: "Mudar o nome",
+              panel: (
+                <ActionForm action={renameList} submit="Salvar" hidden={{ listId: list.id }}>
+                  <label>
+                    Nome da lista
+                    <input name="name" defaultValue={list.name} required maxLength={80} />
+                  </label>
+                </ActionForm>
+              ),
+            },
+            {
+              label: "Apagar lista",
+              danger: true,
+              panel: (
+                <>
+                  <p>Os livros continuam na estante.</p>
+                  <ActionForm action={deleteList} submit="Apagar lista" tone="danger" hidden={{ listId: list.id }} />
+                </>
+              ),
+            },
+          ]}
+        />
+      }
     >
       <ul className="shelf">
         {list.books.map((b) => (
@@ -45,23 +76,7 @@ export default async function Lista({ params }: { params: Promise<{ id: string }
             .map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))}
         />
       )}
-      {list.books.length > 0 && <p className="hint">Para tirar um livro, abra ele e toque no nome da lista.</p>}
-      <div className="more">
-        <details key={list.name}>
-          <summary>Mudar o nome</summary>
-          <ActionForm action={renameList} submit="Salvar" hidden={{ listId: list.id }}>
-            <label>
-              Nome da lista
-              <input name="name" defaultValue={list.name} required maxLength={80} />
-            </label>
-          </ActionForm>
-        </details>
-        <details>
-          <summary>Apagar lista</summary>
-          <p>Os livros continuam na estante.</p>
-          <ActionForm action={deleteList} submit="Apagar lista" tone="danger" hidden={{ listId: list.id }} />
-        </details>
-      </div>
+      {list.books.length > 0 && <p className="hint">Para tirar um livro, abra ele e toque em Listas no menu.</p>}
     </Screen>
   );
 }

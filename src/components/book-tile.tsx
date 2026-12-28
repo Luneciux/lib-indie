@@ -1,0 +1,35 @@
+import Link from "next/link";
+import type { ShelfItem } from "@/lib/shelf-filter";
+import { Cover } from "./cover";
+
+const PRIVACY = {
+  bloqueado: { label: "bloqueado", icon: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" },
+  escondido: { label: "escondido da família", icon: "M4 4l16 16M9.5 5.4A10 10 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.5 3.7M6 7.5A13 13 0 0 0 2.5 12c1 2.5 4.5 7 9.5 7a9.5 9.5 0 0 0 4-.9" },
+};
+
+/** Um livro na estante: capa, com quem está e se está bloqueado ou escondido. */
+export function BookTile({ book }: { book: ShelfItem }) {
+  const privacy = book.privacy === "aberto" ? null : PRIVACY[book.privacy];
+  const label = [
+    book.title,
+    book.withWhom && `com ${book.withWhom}${book.outside ? ", de fora da família" : ""}`,
+    book.late && "atrasado",
+    privacy?.label,
+  ];
+  return (
+    <Link href={`/livro/${book.id}`} className={book.withWhom ? "tile away" : "tile"} aria-label={label.filter(Boolean).join(", ")}>
+      <Cover title={book.title} author={book.author} url={book.coverUrl} />
+      {privacy && (
+        <span className="lock" aria-hidden>
+          <svg viewBox="0 0 24 24">
+            <path d={privacy.icon} />
+          </svg>
+        </span>
+      )}
+      {book.withWhom && (
+        <span className={`tag${book.late ? " late" : ""}${book.outside ? " outside" : ""}`}>com {book.withWhom}</span>
+      )}
+      <span className="caption">{book.title}</span>
+    </Link>
+  );
+}

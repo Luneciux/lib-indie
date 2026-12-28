@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { findMissingCovers } from "@/app/actions";
+import { findMissingInfo } from "@/app/actions";
 
-/** Procura sozinho as capas que faltam, alguns livros por vez. Cada livro é procurado uma vez só. */
-export function CoverHunter({ missing }: { missing: number }) {
+/** Procura sozinho as capas e os gêneros que faltam, alguns livros por vez. Cada livro é procurado uma vez só. */
+export function InfoHunter({ missing }: { missing: number }) {
   const running = useRef(false);
   const [active, setActive] = useState(false);
 
@@ -14,7 +14,7 @@ export function CoverHunter({ missing }: { missing: number }) {
     setActive(true);
     const work = async () => {
       try {
-        while ((await findMissingCovers()).left > 0);
+        while ((await findMissingInfo()).left > 0);
       } catch {
         // Sem conexão: tenta de novo na próxima visita.
       }
@@ -25,7 +25,7 @@ export function CoverHunter({ missing }: { missing: number }) {
 
   return active && missing > 0 ? (
     <p className="hint" role="status">
-      Procurando capas, {missing === 1 ? "falta 1" : `faltam ${missing}`}…
+      Procurando capas e gêneros, {missing === 1 ? "falta 1" : `faltam ${missing}`}…
     </p>
   ) : null;
 }

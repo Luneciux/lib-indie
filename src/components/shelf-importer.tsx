@@ -2,10 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { addScannedBooks } from "@/app/actions";
-import { ImportError, parseShelf, SHELF_PROMPT } from "@/lib/shelf-import";
+import { ImportError, parseShelf, SHELF_PROMPT, type ImportedBook } from "@/lib/shelf-import";
 import { titleKey } from "@/lib/title";
 
-type Item = { title: string; author: string; sure: boolean; owned: boolean; keep: boolean };
+type Item = ImportedBook & { owned: boolean; keep: boolean };
 
 const ASSISTANTS = [
   { name: "Gemini", url: "https://gemini.google.com/app" },
@@ -59,7 +59,7 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
 
   const save = async () => {
     setSaving(true);
-    const result = await addScannedBooks(kept.map(({ title, author }) => ({ title, author })));
+    const result = await addScannedBooks(kept.map(({ title, author, genre, themes }) => ({ title, author, genre, themes })));
     if (result?.error) {
       setError(result.error);
       setSaving(false);

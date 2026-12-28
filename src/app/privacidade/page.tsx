@@ -26,6 +26,7 @@ export default function Privacidade() {
       <ul>
         <li>Sua família no app vê seus livros, as anotações, os empréstimos, as casas e as pessoas que você cadastrou.</li>
         <li>Suas listas, só você vê.</li>
+        <li>Um livro que você marca como escondido, só você vê.</li>
         <li>Seus amigos no app veem seus livros e se estão livres, mas não com quem estão.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. Se o convite for pelo e-mail, a pessoa também vê o seu e-mail, e a sua família vê o dela até ela responder.</li>
@@ -39,6 +40,9 @@ export default function Privacidade() {
         <li>Open Library e Google Livros recebem o título, autor ou ISBN buscado, também quando o app procura sozinho a capa de um livro. As capas do Open Library chegam pelo próprio app, e as do Google são carregadas direto do Google.</li>
         <li>Na importação por foto, você envia a foto por conta própria para a IA que escolher. O app não recebe a foto.</li>
       </ul>
+
+      <h2>PDFs</h2>
+      <p>O PDF que você adiciona a um livro fica só no seu aparelho, no navegador. Ele não é enviado para o app.</p>
 
       <h2>Cookies</h2>
       <p>O app usa apenas os cookies necessários para o login.</p>

@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { asIsbn, coverOptions, findCover, fromOpenLibrary, sameBook, searchBooks } from "@/lib/book-search";
+import { asIsbn, coverOptions, fromOpenLibrary, lookUp, sameBook, searchBooks } from "@/lib/book-search";
+import { classify } from "@/lib/genres";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -57,7 +58,7 @@ test("mesmo livro: aceita subtítulo e nome abreviado, recusa outro autor", () =
 test("capa automática não aceita livro diferente; opções vêm com as edições em português antes", async () => {
   const docs = [
     { key: "/works/X", title: "Outro Livro", author_name: ["Jorge Amado"], cover_i: 9 },
-    { key: "/works/Y", title: "Capitães da Areia", author_name: ["Jorge Amado"], cover_i: 1 },
+    { key: "/works/Y", title: "Capitães da Areia", author_name: ["Jorge Amado"], cover_i: 1, subject: ["Brazilian fiction", "Orphans"] },
   ];
   const entries = [
     { covers: [3], languages: [{ key: "/languages/eng" }] },
@@ -66,7 +67,16 @@ test("capa automática não aceita livro diferente; opções vêm com as ediçõ
   ];
   vi.stubGlobal("fetch", async (url: string) => Response.json(url.includes("/works/Y/") ? { entries } : { docs }));
   const wanted = { title: "Capitães da Areia", author: "Jorge Amado" };
-  expect(await findCover(wanted)).toBe(cover(1));
-  expect(await findCover({ title: "Gabriela", author: "Jorge Amado" })).toBeNull();
+  expect(await lookUp(wanted)).toEqual({ coverUrl: cover(1), genre: "Romance", themes: ["Infância e escola", "Brasil"] });
+  expect(await lookUp({ title: "Gabriela", author: "Jorge Amado" })).toEqual({ coverUrl: null, genre: "", themes: [] });
   expect(await coverOptions(wanted)).toEqual([cover(1), cover(2), cover(3)]);
+});
+
+test("gênero sai dos assuntos do catálogo", () => {
+  const genre = (...subjects: string[]) => classify(subjects).genre;
+  expect(genre("Fantasy", "Wizards", "Fiction")).toBe("Fantasia");
+  expect(genre("Personal Finance", "Investments")).toBe("Negócios");
+  expect(genre("Poverty", "Autobiography", "Biography")).toBe("Biografia e memórias");
+  expect(genre("Magic realism (Literature)", "Fiction")).not.toBe("");
+  expect(classify([])).toEqual({ genre: "", themes: [] });
 });

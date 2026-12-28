@@ -11,12 +11,32 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Estante", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#fcfcfb", viewportFit: "cover" };
+export const viewport: Viewport = { viewportFit: "cover" };
+
+/** Roda antes da primeira pintura, para a tela não piscar clara no modo escuro. */
+const THEME_SCRIPT = `(() => {
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => {
+    let chosen = "sistema";
+    try { chosen = localStorage.getItem("tema") || chosen; } catch {}
+    const dark = chosen === "escuro" || (chosen === "sistema" && system.matches);
+    document.documentElement.dataset.theme = dark ? "escuro" : "claro";
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) { meta = document.createElement("meta"); meta.name = "theme-color"; document.head.append(meta); }
+    meta.content = dark ? "#0e0e11" : "#fcfcfb";
+  };
+  apply();
+  system.addEventListener("change", apply);
+  addEventListener("tema", apply);
+})()`;
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={body.variable}>
-      <body>{children}</body>
+    <html lang="pt-BR" className={body.variable} suppressHydrationWarning>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {children}
+      </body>
     </html>
   );
 }
