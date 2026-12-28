@@ -65,12 +65,12 @@ export function PeopleInviter({ family, house }: Props) {
       )}
       <p className="hint">
         {family
-          ? "O convite aparece no sino da pessoa. Ela entra trazendo a própria casa."
+          ? "O convite aparece no sino da pessoa. Ela entra trazendo a própria casa. Se mora com você, convide pela sua casa, em Convidar quem mora aqui."
           : house
-            ? "O convite aparece no sino da pessoa. Ao aceitar, ela passa a morar aqui e entra nas suas famílias. Ela precisa ter conta no app."
+            ? "O convite aparece no sino da pessoa. Ao aceitar, ela passa a morar aqui e entra nas suas famílias."
             : "O pedido aparece no sino da pessoa. Amigos veem o que o outro leu, quer ler e tem, e podem pedir um livro emprestado."}
       </p>
-      {!house && <InviteButton kind={family ? "familia" : "amigo"} familyId={family?.id} label="Ainda não tem conta? Criar link" />}
+      <InviteButton kind={family ? "familia" : house ? "casa" : "amigo"} familyId={family?.id} label="Ainda não tem conta? Criar link" />
     </>
   );
 }

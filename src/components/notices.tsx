@@ -11,6 +11,7 @@ import {
 } from "@/app/actions";
 import type { getNotices } from "@/lib/library";
 import { ActionForm } from "./action-form";
+import { SameHouse } from "./same-house";
 import { WithoutBooks } from "./without-books";
 
 /** Convites e pedidos que a pessoa recebeu e ainda não respondeu. */
@@ -31,15 +32,7 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
           <div className="answers">
             <ActionForm action={declineHouseInvite} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ houseId: h.id }} />
             <ActionForm action={acceptHouseInvite} submit="Aceitar" pendingLabel="Entrando…" hidden={{ houseId: h.id }}>
-              {notices.myHouse && (
-                <label className="check">
-                  <input type="checkbox" name="merge" defaultChecked={h.merge} />
-                  <span>
-                    É a mesma casa que {notices.myHouse.name}
-                    <small>As duas viram uma só, com quem está nela. Não dá para desfazer.</small>
-                  </span>
-                </label>
-              )}
+              {notices.myHouse && <SameHouse name={notices.myHouse.name} checked={h.merge} />}
             </ActionForm>
           </div>
         </section>

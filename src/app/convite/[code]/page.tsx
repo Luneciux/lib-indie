@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { acceptInvite, compareInvite } from "@/app/actions";
+import { acceptHouseLink, acceptInvite, compareInvite } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { SameHouse } from "@/components/same-house";
 import { WithoutBooks } from "@/components/without-books";
 import { getDb, isConfigured } from "@/db";
 import { getFamilies, getInvite, getMyHouse } from "@/lib/library";
+import { savedIn } from "@/lib/merge";
 import { currentUser } from "@/lib/session";
 
 export const metadata = { title: "Convite para a estante", robots: { index: false } };
@@ -28,6 +30,47 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
   const others = mine.some((f) => f.id === invite.familyId) ? [] : mine;
 
   const home = user && (await getMyHouse(getDb(), user.id));
+
+  if (invite.houseId) {
+    const saved = user ? await savedIn(getDb(), invite.houseId) : [];
+    return (
+      <main className="welcome">
+        <h1>
+          {invite.fromName} disse que vocês moram juntos em {invite.houseName}
+        </h1>
+        <p>Você entra direto na casa e na família dela. Os livros continuam sendo de cada um.</p>
+        {!user ? (
+          <>
+            <Link href={`/entrar?next=${encodeURIComponent(`/convite/${code}`)}`} className="button main">
+              Entrar para aceitar
+            </Link>
+            <p>Só precisa da sua conta. A casa e a família já estão prontas.</p>
+          </>
+        ) : home?.id === invite.houseId ? (
+          <Link href="/familia" className="button main">
+            {invite.fromId === user.id ? "Este convite é seu. Voltar" : "Você já mora aqui. Ver a família"}
+          </Link>
+        ) : (
+          <ActionForm action={acceptHouseLink} submit={`Entrar em ${invite.houseName}`} pendingLabel="Entrando…" hidden={{ code }}>
+            {saved.length > 0 && (
+              <label>
+                Você já aparece lá?
+                <select name="me" defaultValue="">
+                  <option value="">Não apareço ainda</option>
+                  {saved.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      Sou {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {home && <SameHouse name={home.name} />}
+          </ActionForm>
+        )}
+      </main>
+    );
+  }
 
   return (
     <main className="welcome">

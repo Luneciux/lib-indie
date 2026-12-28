@@ -21,6 +21,7 @@ import {
   dropEmptyHouses,
   getFamilies,
   getHouseOwner,
+  getMyHouse,
   isUuid,
   joinFamily,
   leave,
@@ -171,6 +172,18 @@ async function absorb(tx: Tx, personId: string, into: { userId: string; name: st
     await tx.update(loan).set({ personId: into.personId }).where(eq(loan.personId, personId));
   }
   await tx.delete(person).where(eq(person.id, personId));
+}
+
+/** Quem foi cadastrado sem conta na casa, para a pessoa que chega dizer se é uma delas. */
+export async function savedIn(db: Db, houseId: string) {
+  return db.select({ id: person.id, name: person.name }).from(person).where(eq(person.houseId, houseId)).orderBy(person.name);
+}
+
+/** O cadastro sem conta da minha casa sou eu: o histórico passa para a minha conta. */
+export async function claimPerson(db: Db, user: { id: string; name: string }, personId: string) {
+  const home = await getMyHouse(db, user.id);
+  if (!home || !(await savedIn(db, home.id)).some((p) => p.id === personId)) return;
+  await db.transaction((tx) => absorb(tx, personId, { userId: user.id, name: user.name }));
 }
 
 /** Fica só com um dos exemplares: listas, leituras, notas e histórico passam para ele. */

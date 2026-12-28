@@ -11,7 +11,7 @@ import * as owners from "@/lib/house-owner";
 import * as lending from "@/lib/lending";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
-import { mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
+import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
@@ -403,9 +403,9 @@ export async function removeFriend(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.removeFriend(getDb(), userId, field(form, "friendId")));
 }
 
-export async function createInvite(kind: "amigo" | "familia", familyId?: string): Promise<Result> {
+export async function createInvite(kind: lib.InviteKind, familyId?: string): Promise<Result> {
   return run(async (userId) => ({
-    url: `${appUrl()}/convite/${await lib.createInvite(getDb(), userId, kind === "familia" ? "familia" : "amigo", familyId && String(familyId))}`,
+    url: `${appUrl()}/convite/${await lib.createInvite(getDb(), userId, kind === "familia" || kind === "casa" ? kind : "amigo", familyId && String(familyId))}`,
   }));
 }
 
@@ -419,6 +419,17 @@ export async function acceptInvite(_: Result, form: FormData): Promise<Result> {
   });
   if (result.error) return result;
   redirect(familyPage(id));
+}
+
+/** Entra na casa de quem mandou o link, e nas famílias dela. */
+export async function acceptHouseLink(_: Result, form: FormData): Promise<Result> {
+  let both: { from: string; to: string } | null = null;
+  const result = await run(async (userId) => {
+    both = await lib.acceptHouseLink(getDb(), userId, field(form, "code"), form.has("merge"));
+    if (form.get("me")) await claimPerson(getDb(), await requireUser(), field(form, "me"));
+  });
+  if (result.error) return result;
+  redirect(comparePage(both));
 }
 
 /** Abre a comparação de quem recebeu um link e já tem família. */

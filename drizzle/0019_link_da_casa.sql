@@ -1,0 +1,2 @@
+ALTER TABLE "invite" ADD COLUMN "house_id" uuid;--> statement-breakpoint
+ALTER TABLE "invite" ADD CONSTRAINT "invite_house_id_house_id_fk" FOREIGN KEY ("house_id") REFERENCES "public"."house"("id") ON DELETE cascade ON UPDATE no action;

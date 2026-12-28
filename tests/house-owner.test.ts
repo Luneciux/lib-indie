@@ -8,7 +8,7 @@ import { friendsOfMine } from "@/lib/friends";
 import { setAdmin } from "@/lib/family-roles";
 import * as owners from "@/lib/house-owner";
 import * as lib from "@/lib/library";
-import { compareFamilies, mergeFamilies } from "@/lib/merge";
+import { claimPerson, compareFamilies, mergeFamilies, savedIn } from "@/lib/merge";
 
 let db: Db;
 let silva = "";
@@ -140,4 +140,40 @@ test("juntar famílias não coloca ninguém na casa sem o aceite de quem respond
   await owners.answerHouseRequest(db, "ana", "duda", true);
   expect((await lib.getMyHouse(db, "duda"))!.id).toBe(home);
   expect((await lib.getFamily(db, "ana"))!.houses.map((h) => h.name)).not.toContain("Apê");
+});
+
+test("link da casa: quem acabou de criar a conta entra na casa e na família, sem criar nada", async () => {
+  await expect(lib.createInvite(db, "bia", "casa")).rejects.toThrow("Só ana");
+  const code = await lib.createInvite(db, "ana", "casa");
+  expect(await lib.getInvite(db, code)).toMatchObject({ houseName: "Casa", familyId: null });
+  await expect(lib.acceptInvite(db, "duda", code)).rejects.toThrow("venceu");
+  await expect(lib.acceptHouseLink(db, "ana", code)).rejects.toThrow("é seu");
+  await expect(lib.acceptHouseLink(db, "bia", code)).rejects.toThrow("já mora");
+
+  await lib.addPerson(db, "ana", { name: "Dudinha", inFamily: true, familyId: silva, houseId: home });
+  const me = (await savedIn(db, home))[0]!;
+  await claimPerson(db, { id: "duda", name: "duda" }, me.id);
+  expect(await savedIn(db, home)).toHaveLength(1);
+
+  expect(await lib.acceptHouseLink(db, "duda", code)).toBeNull();
+  await claimPerson(db, { id: "duda", name: "duda" }, me.id);
+  expect(await savedIn(db, home)).toEqual([]);
+  expect((await lib.getMyHouse(db, "duda"))!.id).toBe(home);
+  expect((await lib.getFamilies(db, "duda")).map((f) => f.id)).toEqual([silva]);
+  expect(await ownerOf(home)).toBe("ana");
+  await add("ana", "Duna");
+  expect(await titles("duda")).toEqual(["Duna"]);
+  await expect(lib.acceptHouseLink(db, "caio", code)).rejects.toThrow("venceu");
+});
+
+test("link da casa: quem já tinha casa pode juntar as duas, e o link cai se a casa muda de responsável", async () => {
+  const code = await lib.createInvite(db, "ana", "casa");
+  await owners.passHouse(db, "ana", "bia");
+  expect(await lib.getInvite(db, code)).toBeNull();
+  await live("duda", "Apê");
+  const old = (await lib.getMyHouse(db, "duda"))!.id;
+  const other = await lib.createFamily(db, "duda", "Souza");
+  expect(await lib.acceptHouseLink(db, "duda", await lib.createInvite(db, "bia", "casa"), true)).toEqual({ from: other, to: silva });
+  expect((await lib.getMyHouse(db, "duda"))!.id).toBe(home);
+  expect((await lib.getFamilies(db, "duda")).flatMap((f) => f.houses.map((h) => h.id))).not.toContain(old);
 });

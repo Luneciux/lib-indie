@@ -366,7 +366,7 @@ export default async function Familia({ searchParams }: Props) {
         ? [
             {
               label: "Convidar quem mora aqui",
-              hint: "Para quem tem conta no app",
+              hint: "Entra direto na casa e na família, sem criar nada",
               panel: <PeopleInviter house={{ members: members.filter((m) => m.houseId === h.id).map((m) => m.id), invited: toHouse.map((i) => i.id) }} />,
             },
           ]

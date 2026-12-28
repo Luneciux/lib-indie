@@ -240,13 +240,14 @@ export const friendship = pgTable(
   ],
 );
 
-/** Link de convite. Com familyId é convite de família; sem, de amizade. */
+/** Link de convite: para morar em uma casa (houseId), para uma família (familyId) ou, sem os dois, de amizade. */
 export const invite = pgTable("invite", {
   code: text("code").primaryKey(),
   fromUserId: text("from_user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   familyId: uuid("family_id").references(() => family.id, { onDelete: "cascade" }),
+  houseId: uuid("house_id").references(() => house.id, { onDelete: "cascade" }),
   expiresAt: when("expires_at").notNull(),
   createdAt: now("created_at"),
 });
