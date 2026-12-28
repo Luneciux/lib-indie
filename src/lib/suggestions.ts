@@ -119,8 +119,8 @@ export async function toBuy(items: Item[], reads: MyRead[], day = Math.floor(Dat
     ),
     ...genres.map(async (genre) =>
       // Muda a ordem todo dia, para não mostrar sempre os mesmos.
-      // O catálogo marca quase tudo como ficção: só vale o que o app também poria neste gênero.
-      turn(fresh((await olSearch(`subject:${quoted(SUBJECTS[genre]!)} language:por`, 60)).filter((d) => classify(d.subject ?? []).genre === genre))).map((b) => ({ ...b, why: `${genre}, como os seus` })),
+      // "fiction" pega quase tudo no catálogo: em Romance, só vale o que o app também chamaria assim.
+      turn(fresh((await olSearch(`subject:${quoted(SUBJECTS[genre]!)} language:por`, 60)).filter((d) => genre !== "Romance" || classify(d.subject ?? []).genre === genre))).map((b) => ({ ...b, why: `${genre}, como os seus` })),
     ),
   ]);
   if (answers.length && answers.every((a) => a.status === "rejected")) throw new Error("O catálogo não respondeu.");
