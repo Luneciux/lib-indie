@@ -4,15 +4,21 @@ import { useEffect, useState, useTransition } from "react";
 import { setCover, setCoverPhoto } from "@/app/actions";
 import { coverSrc } from "@/lib/covers";
 import { shrinkPhoto } from "@/lib/photo";
+import { BarcodeScanner } from "./barcode-scanner";
 import { useCloseSheet } from "./sheet";
 
-export function CoverPicker({ bookId, current }: { bookId: string; current: string | null }) {
+type Props = { bookId: string; current: string | null; /** Sem isso, fecha a folha onde está. */ onDone?: () => void };
+
+export function CoverPicker({ bookId, current, onDone }: Props) {
   const [covers, setCovers] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   /** O número da contracapa, já enviado. Vazio procura pelo título. */
   const [isbn, setIsbn] = useState("");
+  /** O código foi lido do próprio livro: a primeira imagem que abrir já é a capa dele. */
+  const [scanned, setScanned] = useState(false);
   const [saving, start] = useTransition();
-  const close = useCloseSheet();
+  const closeSheet = useCloseSheet();
+  const close = onDone ?? closeSheet;
 
   useEffect(() => {
     const request = new AbortController();
@@ -65,7 +71,7 @@ export function CoverPicker({ bookId, current }: { bookId: string; current: stri
             ? "Procurando capas…"
             : covers.length
               ? "Toque na capa igual à sua."
-              : "Não achei imagens deste livro. Tire uma foto da capa ou tente pelo ISBN."}
+              : (isbn ? "Nenhum catálogo tem a imagem desta edição. Tire uma foto da capa." : "Não achei imagens deste livro. Tire uma foto da capa ou use o código de barras.")}
         </p>
       )}
       <ul className="covers" aria-busy={saving}>
@@ -76,6 +82,11 @@ export function CoverPicker({ bookId, current }: { bookId: string; current: stri
                 src={coverSrc(url)}
                 alt=""
                 loading="lazy"
+                onLoad={() => {
+                  if (!scanned || i > 0) return;
+                  setScanned(false);
+                  choose(url);
+                }}
                 onError={() => setCovers((all) => all?.filter((c) => c !== url) ?? null)}
               />
             </button>
@@ -86,10 +97,17 @@ export function CoverPicker({ bookId, current }: { bookId: string; current: stri
         {saving ? "Guardando…" : "Tirar ou escolher uma foto da capa"}
         <input type="file" accept="image/*" disabled={saving} onChange={(e) => sendPhoto(e.target.files?.[0])} />
       </label>
+      <BarcodeScanner
+        onRead={(code) => {
+          setScanned(true);
+          setIsbn(code);
+        }}
+      />
       <form
         className="form"
         onSubmit={(e) => {
           e.preventDefault();
+          setScanned(false);
           setIsbn(String(new FormData(e.currentTarget).get("isbn")).trim());
         }}
       >

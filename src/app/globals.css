@@ -239,6 +239,8 @@ button.row, label.row { cursor: pointer; }
 .file { position: relative; }
 .file input { position: absolute; inset: 0; opacity: 0; min-height: 0 !important; cursor: pointer; }
 .file:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.barcode { display: grid; gap: .6rem; width: 100%; margin-bottom: 1rem; }
+.barcode video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 1.2rem; background: #000; }
 .covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.8rem, 1fr)); gap: .7rem; width: 100%; }
 .covers[aria-busy=true] { opacity: .5; }
 .covers button { display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; border-radius: .6rem; overflow: hidden; background: var(--wash); box-shadow: var(--lift); cursor: pointer; }

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { addBook } from "@/app/actions";
 import type { FoundBook } from "@/lib/book-search";
 import { ActionForm } from "./action-form";
+import { BarcodeScanner } from "./barcode-scanner";
 import { Cover } from "./cover";
 
 const BLANK: FoundBook = { title: "", author: "", isbn: null, coverUrl: null };
@@ -14,15 +15,20 @@ export function BookFinder() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  const search = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const query = String(new FormData(event.currentTarget).get("q") ?? "");
+    void search(String(new FormData(event.currentTarget).get("q") ?? ""));
+  };
+
+  const search = async (query: string, scanned = false) => {
     setPending(true);
     setError("");
     try {
       const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
       const data = (await response.json()) as { books?: FoundBook[]; error?: string };
       setFound(data.books ?? null);
+      // O código de barras é de uma edição só: vai direto para conferir.
+      if (scanned && data.books?.[0]) setChosen(data.books[0]);
       setError(data.error ?? "");
     } catch {
       setError("Sem conexão. Tente de novo.");
@@ -62,12 +68,13 @@ export function BookFinder() {
 
   return (
     <section>
-      <form className="finder" onSubmit={search}>
+      <form className="finder" onSubmit={submit}>
         <input name="q" type="search" required minLength={2} placeholder="Título, autor ou ISBN" aria-label="Título, autor ou ISBN" />
         <button className="button main" disabled={pending}>
           {pending ? "Buscando…" : "Buscar"}
         </button>
       </form>
+      <BarcodeScanner onRead={(isbn) => void search(isbn, true)} />
       {error && (
         <p className="error" role="alert">
           {error}

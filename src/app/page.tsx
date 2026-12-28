@@ -87,7 +87,12 @@ export default async function Home() {
       <BuyReel />
       {bare.length > 0 && (
         <section className="reel">
-          <h2>Sem capa</h2>
+          <Link href="/capas">
+            <h2>Sem capa</h2>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
           <ul>
             {bare.slice(0, 30).map((b) => (
               <li key={b.id}>

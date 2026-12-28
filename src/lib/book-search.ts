@@ -95,11 +95,12 @@ export async function olSearch(query: string, limit: number) {
 const openLibrary = async (query: string, limit: number) =>
   fromOpenLibrary(await openLibraryDocs(query, limit), asIsbn(query));
 
-const googleKey = () => (process.env.GOOGLE_BOOKS_API_KEY ?? "").trim();
+/** Só vale o que tem cara de chave do Google, para um texto provisório na variável não derrubar a busca. */
+const googleKey = () => (process.env.GOOGLE_BOOKS_API_KEY ?? "").trim().match(/^(AIza|AQ\.)\S+$/)?.[0] ?? "";
 
 async function googleBooks(query: string, limit: number) {
   const isbn = asIsbn(query);
-  const params = new URLSearchParams({ q: isbn ? `isbn:${isbn}` : query, maxResults: String(limit) });
+  const params = new URLSearchParams({ q: isbn ? `isbn:${isbn}` : query, maxResults: String(limit), country: "BR" });
   if (googleKey()) params.set("key", googleKey());
   const data = await getJson<{ items?: GoogleVolume[] }>(`https://www.googleapis.com/books/v1/volumes?${params}`);
   return fromGoogle(data.items ?? []);
@@ -157,15 +158,22 @@ export async function coversByIsbn(isbn: string): Promise<string[]> {
   return [...new Set(covers.filter((c) => c !== null))];
 }
 
+/** Um catálogo conhece o livro sem ter a imagem: a capa pode estar em outro. */
+async function withCover([book, ...rest]: FoundBook[], isbn: string): Promise<FoundBook[]> {
+  const [coverUrl = null] = await coversByIsbn(isbn).catch(() => []);
+  return [{ ...book!, coverUrl }, ...rest];
+}
+
 /** Tenta os catálogos em ordem. Só falha se nenhum responder. */
 export async function searchBooks(query: string, limit = 8): Promise<FoundBook[]> {
   const sources = googleKey() ? [googleBooks, openLibrary] : [openLibrary, googleBooks];
-  if (asIsbn(query)) sources.splice(1, 0, brasilApi);
+  const isbn = asIsbn(query);
+  if (isbn) sources.splice(1, 0, brasilApi);
   let answered = false;
   for (const source of sources) {
     try {
       const found = await source(query, limit);
-      if (found.length) return found;
+      if (found.length) return isbn && !found[0]!.coverUrl ? withCover(found, isbn) : found;
       answered = true;
     } catch (error) {
       console.warn("Busca de livros:", error instanceof Error ? error.message : error);
