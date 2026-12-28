@@ -1,8 +1,8 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, bookQueue, coverPhoto, resident } from "@/db/schema";
 import { photoCover } from "./covers";
-import { addBooks, getShelf, UserError, type NewBook } from "./library";
+import { addBooks, clean, getShelf, UserError, type NewBook, type Tx } from "./library";
 import { dropCopy } from "./merge";
 import { findSame, type OwnedBook } from "./owned";
 import { sameWork } from "./title";
@@ -18,7 +18,7 @@ export async function getHomeBooks(db: Db, userId: string): Promise<OwnedBook[]>
   ]);
   return shelf
     .filter((b) => b.ownerId === userId || people.some((p) => p.id === b.ownerId))
-    .map(({ id, title, author, ownerId, ownerName }) => ({ id, title, author, owner: ownerName, isMine: ownerId === userId }));
+    .map(({ id, title, author, coverUrl, ownerId, ownerName }) => ({ id, title, author, coverUrl, owner: ownerName, isMine: ownerId === userId }));
 }
 
 /** again: a pessoa disse que tem outra cópia, além da que já está em casa. */
@@ -26,14 +26,37 @@ export type ImportBook = NewBook & { copies?: number; again?: boolean };
 
 const count = (value: unknown) => Math.min(MAX_COPIES, Math.max(1, Math.trunc(Number(value)) || 1));
 
+/** Um livro meu que muda de título ou autor durante a importação. */
+export type BookFix = { bookId: string; title: string; author: string };
+
+/** Corrige título e autor em todas as minhas cópias da obra. O que falta, como a capa, é procurado de novo. */
+async function fixBooks(tx: Tx, userId: string, fixes: BookFix[], owned: OwnedBook[]) {
+  for (const fix of fixes) {
+    const title = clean(fix.title, 300);
+    const target = owned.find((b) => b.id === fix.bookId && b.isMine);
+    if (!target) throw new UserError("Só o dono pode editar este livro.");
+    if (!title) throw new UserError("O livro precisa de um título.");
+    const copies = owned.filter((b) => b.isMine && sameWork(b, target)).map((b) => b.id);
+    await tx
+      .update(book)
+      .set({ title, author: clean(fix.author, 300), coverCheckedAt: null, genreCheckedAt: null })
+      .where(and(inArray(book.id, copies), eq(book.ownerId, userId)));
+  }
+}
+
 /** Põe livros na estante. O que já está em casa ou se repete na lista não entra de novo. */
-export async function importBooks(db: Db, userId: string, inputs: ImportBook[]) {
+export async function importBooks(db: Db, userId: string, inputs: ImportBook[], fixes: BookFix[] = []) {
   const owned = await getHomeBooks(db, userId);
   const works = inputs.map((i) => ({ ...i, author: i.author ?? "" }));
   const fresh = works.filter((w, at) => (w.again || !findSame(w, owned)) && works.findIndex((x) => sameWork(x, w)) === at);
   if (works.length && !fresh.length)
     throw new UserError(works.length === 1 ? "Este livro já está na sua casa." : "Esses livros já estão na sua casa.");
-  return addBooks(db, userId, fresh.flatMap((w) => Array.from({ length: count(w.copies) }, () => w)));
+  return db.transaction(async (tx) => {
+    await fixBooks(tx, userId, fixes, owned);
+    // Só correções, sem livro novo, também vale.
+    if (!works.length && fixes.length) return [];
+    return addBooks(tx, userId, fresh.flatMap((w) => Array.from({ length: count(w.copies) }, () => w)));
+  });
 }
 
 /** Quantas cópias deste livro são minhas. Para diminuir, saem as mais novas que estão em casa, e o histórico delas fica. */

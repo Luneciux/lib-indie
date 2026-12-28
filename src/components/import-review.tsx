@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addScannedBooks } from "@/app/actions";
 import type { FoundBook } from "@/lib/book-search";
-import { findNear, findSame, type OwnedBook } from "@/lib/owned";
+import { nearOf, resolveNear, type Near } from "@/lib/near";
+import { findSame, type OwnedBook } from "@/lib/owned";
 import type { ImportedBook } from "@/lib/shelf-import";
 import { groupWorks, titleKey } from "@/lib/title";
+import { NearChoices, Versus } from "./near-choice";
 import { Stepper } from "./stepper";
 import { SwipeReview, type ReviewItem } from "./swipe-review";
 
@@ -16,6 +18,8 @@ type Item = ImportedBook &
     copies: number;
     /** Já está em casa, e a pessoa disse que tem outra cópia. */
     again: boolean;
+    /** Correção feita aqui no livro parecido que já está na estante. */
+    fix?: { title: string; author: string };
   };
 
 type Props = {
@@ -37,11 +41,11 @@ const whose = (book: OwnedBook) => (book.isMine ? "" : `, de ${book.owner}`);
 function start(books: ImportedBook[], owned: OwnedBook[]): Item[] {
   const items = groupWorks(books).map((same) => {
     const book = same.find((b) => b.author) ?? same[0]!;
-    const near = findNear(book, owned);
-    return { ...book, times: same.length, copies: 1, again: false, keep: true, note: near && `Parece com ${near.title}${whose(near)}, que já está na estante` };
+    return { ...book, times: same.length, copies: 1, again: false, keep: true };
   });
   const has = (item: Item) => Boolean(findSame(item, owned));
-  return [...items.filter((i) => !has(i)), ...items.filter(has)];
+  const fresh: Item[] = items.filter((i) => !has(i));
+  return [...fresh.map((item, i) => ({ ...item, near: nearOf(item, owned, fresh.slice(0, i)) })), ...items.filter(has)];
 }
 
 /** Conferência antes de guardar. O que já está em casa só entra se a pessoa disser que tem outra cópia. */
@@ -57,6 +61,20 @@ export function ImportReview({ books, owned, swipe = false, empty, again, onRest
   const change = useCallback(
     (index: number, patch: Partial<Item>) => setItems((all) => all.map((item, i) => (i === index ? { ...item, ...patch } : item))),
     [],
+  );
+
+  /** Corrigir o título um por um pode achar um parecido, ou desfazer a dúvida. */
+  const review = useCallback(
+    (index: number, patch: Partial<ReviewItem>) =>
+      setItems((all) =>
+        all.map((item, i) => {
+          if (i !== index) return item;
+          const next = { ...item, ...patch };
+          if (patch.title === undefined) return next;
+          return { ...next, choice: undefined, near: findSame(next, owned) ? undefined : nearOf(next, owned, all.slice(0, i)) };
+        }),
+      ),
+    [owned],
   );
 
   // Uma lista de títulos costuma vir sem os autores: o catálogo completa os que tiverem o mesmo título.
@@ -90,25 +108,61 @@ export function ImportReview({ books, owned, swipe = false, empty, again, onRest
   if (swiping)
     return (
       <section className="scanner">
-        <SwipeReview items={items.slice(0, fresh)} onChange={change} onDone={() => setSwiping(false)} />
+        <SwipeReview items={items.slice(0, fresh)} onChange={review} onDone={() => setSwiping(false)} />
       </section>
     );
 
-  const rows = items.map((item, index) => ({ item, index, same: findSame(item, owned) }));
-  const kept = rows.filter(({ item, same }) => item.title.trim() && (same ? item.again : item.keep)).map(({ item }) => item);
+  const { enters, fixes, open } = resolveNear(items);
+  // Enquanto a pessoa decide entre dois parecidos, editar o título não tira a linha do lugar.
+  const rows = items.map((item, index) => ({ item, index, same: item.near ? undefined : findSame(item, owned) }));
+  const kept = rows.filter(({ item, index, same }) => item.title.trim() && (same ? item.again : enters[index])).map(({ item }) => item);
   const total = kept.reduce((sum, i) => sum + i.copies, 0);
   const have = rows.filter((r) => r.same);
+  const doubts = rows.filter((r) => r.item.near);
+  // O primeiro de um par sai daqui quando a pessoa fica com o segundo.
+  const plain = rows.filter((r) => !r.same && !r.item.near && (enters[r.index] || !r.item.keep));
 
   const save = async () => {
     setSaving(true);
     setError("");
     const result = await addScannedBooks(
-      kept.map(({ title, author, genre, themes, coverUrl, copies, again }) => ({ title, author, genre, themes, coverUrl, copies, again })),
+      kept.map(({ title, author, genre, themes, coverUrl, copies, again, near }) => ({
+        ...{ title, author, genre, themes, coverUrl, copies },
+        again: again || Boolean(near),
+      })),
+      fixes,
     );
     if (result?.error) {
       setError(result.error);
       setSaving(false);
     }
+  };
+
+  const doubt = ({ item, index }: (typeof rows)[number]) => {
+    const near = item.near as Near;
+    const home = "index" in near.from ? null : near.from;
+    const fixing = item.choice === "fica" && home?.mine;
+    const { title, author } = fixing ? (item.fix ?? near) : item;
+    const edit = (patch: { title?: string; author?: string }) =>
+      change(index, fixing ? { fix: { title, author, ...patch } } : { ...patch, coverUrl: undefined });
+    const chosen = item.keep ? item.choice : "fica";
+    return (
+      <li key={index} className="near">
+        <div>
+          <Versus near={near} book={item} />
+          <NearChoices near={near} choice={chosen} onChoose={(choice) => change(index, { choice, keep: true })} />
+          {(chosen === "ambos" || chosen === "troca" || (fixing && item.keep)) && (
+            <>
+              <small>{fixing ? "Se precisar, corrija o que está na estante:" : "Se precisar, corrija antes de guardar:"}</small>
+              <input value={title} onChange={(e) => edit({ title: e.target.value })} aria-label="Título" />
+              <input value={author} onChange={(e) => edit({ author: e.target.value })} aria-label="Autor" placeholder="Autor" />
+            </>
+          )}
+          {chosen === "troca" && home && <small>O livro da estante passa a ter este título e autor. Capa, avaliações e empréstimos continuam.</small>}
+          {enters[index] && <Stepper label="Cópias" value={item.copies} onChange={(copies) => change(index, { copies })} />}
+        </div>
+      </li>
+    );
   };
 
   const row = ({ item, index, same }: (typeof rows)[number]) => {
@@ -122,14 +176,12 @@ export function ImportReview({ books, owned, swipe = false, empty, again, onRest
           aria-label={same ? `Tenho outra cópia de ${item.title}` : `Adicionar ${item.title}`}
         />
         <div>
-          <input value={item.title} onChange={(e) => change(index, { title: e.target.value, coverUrl: undefined, note: undefined })} aria-label="Título" />
+          <input value={item.title} onChange={(e) => change(index, { title: e.target.value, coverUrl: undefined })} aria-label="Título" />
           <input value={item.author} onChange={(e) => change(index, { author: e.target.value, coverUrl: undefined })} aria-label="Autor" placeholder="Autor" />
           {same ? (
             <small>
               Já está na estante{whose(same)}. {on ? "Entra como outra cópia." : "Marque se você tem outra cópia."}
             </small>
-          ) : item.note ? (
-            <small className="doubt">{item.note}</small>
           ) : (
             !item.sure && <small className="doubt">Difícil de ler, confira o título</small>
           )}
@@ -146,14 +198,22 @@ export function ImportReview({ books, owned, swipe = false, empty, again, onRest
         <p className="empty">{empty}</p>
       ) : (
         <>
-          <h2>{total === 0 ? "Nenhum livro novo para adicionar" : `${total} ${total === 1 ? "livro vai" : "livros vão"} para a estante`}</h2>
-          {rows.length > have.length && <p className="hint">Desmarque o que não deve entrar.</p>}
+          {open === 0 && <h2>{total === 0 ? "Nenhum livro novo para adicionar" : `${total} ${total === 1 ? "livro vai" : "livros vão"} para a estante`}</h2>}
+          {doubts.length > 0 && (
+            <>
+              <h2>{doubts.length === 1 ? "Este se parece com outro" : `Estes ${doubts.length} se parecem com outros`}</h2>
+              <p className="hint">Escolha qual fica.</p>
+              <ul className="review">{doubts.map(doubt)}</ul>
+            </>
+          )}
+          {doubts.length > 0 && plain.length > 0 && <h2>Os outros</h2>}
+          {plain.length > 0 && <p className="hint">Desmarque o que não deve entrar.</p>}
           {searching > 0 && (
             <p className="hint" role="status">
               Procurando os autores, {searching === 1 ? "falta 1" : `faltam ${searching}`}…
             </p>
           )}
-          <ul className="review">{rows.filter((r) => !r.same).map(row)}</ul>
+          <ul className="review">{plain.map(row)}</ul>
           {have.length > 0 && (
             <>
               <h2>{have.length === 1 ? "Este você já tem" : `Estes ${have.length} você já tem`}</h2>
@@ -177,8 +237,14 @@ export function ImportReview({ books, owned, swipe = false, empty, again, onRest
         {again}
       </button>
       {items.length > 0 && (
-        <button className="button main sticky" onClick={save} disabled={!total || saving}>
-          {saving ? "Guardando…" : `Pôr ${total} ${total === 1 ? "livro" : "livros"} na estante`}
+        <button className={open > 0 ? "button main" : "button main sticky"} onClick={save} disabled={(!total && !fixes.length) || open > 0 || saving}>
+          {saving
+            ? "Guardando…"
+            : open > 0
+              ? `Escolha ${open === 1 ? "o parecido que falta" : `os ${open} parecidos que faltam`}`
+              : total
+                ? `Pôr ${total} ${total === 1 ? "livro" : "livros"} na estante`
+                : "Salvar as correções"}
         </button>
       )}
     </section>

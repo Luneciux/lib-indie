@@ -24,7 +24,7 @@ import { appUrl } from "@/lib/auth";
 import { getQueue } from "@/lib/lending";
 import { familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
-import { getCopies, getReadingNow, reviewsOf } from "@/lib/reading";
+import { getCopies, getReadingNow, hasRead, reviewsOf } from "@/lib/reading";
 import { ANSWERS, average, formatScore, QUESTIONS } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
 import { getMyShare } from "@/lib/shares";
@@ -52,9 +52,12 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     getMyShare(getDb(), user.id, book.id),
     getWishes(getDb(), [user.id]),
   ]);
-  const reviews = await reviewsOf(getDb(), copies.map((c) => c.id), members.map((m) => m.id));
+  const ids = copies.map((c) => c.id);
+  const [reviews, finished] = await Promise.all([reviewsOf(getDb(), ids, members.map((m) => m.id)), hasRead(getDb(), user.id, ids)]);
   const score = average(reviews.map((r) => r.score));
   const mine = reviews.find((r) => r.userId === user.id);
+  // Quem avaliou leu, mesmo sem ter marcado.
+  const iRead = finished || Boolean(mine);
   const reading = readers.filter((r) => copies.some((c) => c.id === r.bookId));
   const myReading = reading.find((r) => r.userId === user.id);
   const homeOf = (ownerId: string) => houses.find((h) => h.id === members.find((m) => m.id === ownerId)?.houseId)?.name;
@@ -286,6 +289,14 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         )}
         <h1>{book.title}</h1>
         {book.author && <p>{book.author}</p>}
+        {iRead && (
+          <Link href="/listas/ja-li" className="read-mark">
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            Você já leu
+          </Link>
+        )}
         {(!book.isMine || book.house) && (
           <p className="hint">
             {book.isMine ? "Livro seu" : `Livro de ${book.ownerName}`}
@@ -319,10 +330,10 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           {myReading ? (
             <ActionForm action={finishReading} submit="Terminei de ler" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: myReading.bookId }} />
           ) : (
-            <ActionForm action={startReading} submit="Estou lendo" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
+            <ActionForm action={startReading} submit={iRead ? "Ler de novo" : "Estou lendo"} pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
           )}
           <PdfLink bookId={book.id} />
-          {(iWant || (!mine && !myReading)) && (
+          {(iWant || (!iRead && !myReading)) && (
             <WishButton round book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={iWant} />
           )}
         </div>
@@ -446,7 +457,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           </p>
           <PublicRating bookId={book.id} />
           <Link href={`/livro/${book.id}/avaliar`} className="button quiet small">
-            {mine ? "Mudar a minha nota" : "Já li, avaliar"}
+            {mine ? "Mudar a minha nota" : iRead ? "Avaliar" : "Já li, avaliar"}
           </Link>
         </div>
         {reviews.map((r) => (

@@ -66,6 +66,17 @@ export async function getMyReads(db: Db, userId: string) {
   return [...reviews, ...reads.filter((r) => !reviews.some((x) => x.bookId === r.bookId)).map((r) => ({ ...r, score: null }))];
 }
 
+/** Se já terminei algum destes exemplares. */
+export async function hasRead(db: Db, userId: string, bookIds: string[]) {
+  if (!bookIds.length) return false;
+  const found = await db
+    .select({ id: reading.id })
+    .from(reading)
+    .where(and(eq(reading.userId, userId), inArray(reading.bookId, bookIds), isNotNull(reading.finishedAt)))
+    .limit(1);
+  return found.length > 0;
+}
+
 /** Uma linha por obra da estante, dizendo se já li. Quem avaliou leu. */
 export async function getReadShelf(db: Db, userId: string) {
   const [shelf, readings, reviews] = await Promise.all([

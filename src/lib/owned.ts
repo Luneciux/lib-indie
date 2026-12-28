@@ -1,7 +1,7 @@
 import { sameWork, titleKey } from "./title";
 
 /** Um livro que já está na minha casa, meu ou de quem mora comigo. */
-export type OwnedBook = { id: string; title: string; author: string; owner: string; isMine: boolean };
+export type OwnedBook = { id: string; title: string; author: string; owner: string; isMine: boolean; coverUrl?: string | null };
 
 type Work = { title: string; author: string };
 

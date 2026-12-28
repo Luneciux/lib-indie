@@ -9,6 +9,8 @@ const SPEECH = "whisper-large-v3-turbo";
 
 const key = () => (process.env.GROQ_API_KEY ?? "").trim();
 export const aiEnabled = () => key().startsWith("gsk_");
+/** A leitura da foto da estante está em standby: a IA de fora, como o Gemini, acerta mais. GROQ_FOTO=ligado traz de volta. */
+export const shelfAiEnabled = () => aiEnabled() && process.env.GROQ_FOTO === "ligado";
 
 /** Erro com texto pronto para a tela. */
 export class AiError extends Error {}

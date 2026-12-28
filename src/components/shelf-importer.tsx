@@ -84,7 +84,7 @@ export function ShelfImporter({ owned, ai, paused = null }: { owned: OwnedBook[]
       </li>
       <li className="card">
         <h2>Mande a foto e o prompt para uma IA</h2>
-        <p>Use a que você já tem, na mesma mensagem.</p>
+        <p>Na mesma mensagem. O Gemini é o que melhor leu as lombadas até agora.</p>
         <Assistants />
       </li>
       <li className="card">

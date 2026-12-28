@@ -12,7 +12,7 @@ import * as lending from "@/lib/lending";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
 import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
-import { importBooks, setCopies as copies, type ImportBook } from "@/lib/copies";
+import { importBooks, setCopies as copies, type BookFix, type ImportBook } from "@/lib/copies";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
@@ -64,7 +64,7 @@ export async function addBook(_: Result, form: FormData): Promise<Result> {
   redirect(`/livro/${id}`);
 }
 
-export async function addScannedBooks(books: ImportBook[]): Promise<Result> {
+export async function addScannedBooks(books: ImportBook[], fixes: BookFix[] = []): Promise<Result> {
   const result = await run(async (userId) => {
     await importBooks(
       getDb(),
@@ -79,6 +79,7 @@ export async function addScannedBooks(books: ImportBook[]): Promise<Result> {
         copies: Number(b.copies),
         again: b.again === true,
       })),
+      fixes.map((f) => ({ bookId: String(f.bookId), title: String(f.title), author: String(f.author ?? "") })),
     );
   });
   if (result.error) return result;

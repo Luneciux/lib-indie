@@ -292,7 +292,7 @@ function bookValues(input: NewBook) {
   };
 }
 
-export async function addBooks(db: Db, userId: string, inputs: NewBook[]) {
+export async function addBooks(db: Db | Tx, userId: string, inputs: NewBook[]) {
   if (inputs.length === 0) throw new UserError("Escolha pelo menos um livro.");
   if (inputs.length > 200) throw new UserError("Adicione no máximo 200 livros por vez.");
   return db

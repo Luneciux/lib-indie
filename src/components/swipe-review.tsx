@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import type { Choice, Near } from "@/lib/near";
 import { Cover } from "./cover";
+import { NearChoices, Versus } from "./near-choice";
 
 export type ReviewItem = {
   title: string;
   author: string;
   sure: boolean;
-  /** O que avisar no cartão, como um livro parecido que já está em casa. */
-  note?: string;
+  /** Um livro parecido: em vez de confirmar, a pessoa escolhe qual fica. */
+  near?: Near;
+  choice?: Choice;
   keep: boolean;
   /** Sem valor enquanto a capa não foi procurada. */
   coverUrl?: string | null;
@@ -57,8 +60,10 @@ export function SwipeReview<T extends ReviewItem>({ items, onChange, onDone }: P
     });
   }, [items, index, editing, onChange]);
 
-  const decide = (keep: boolean) => {
-    onChange(index, { keep });
+  const decide = (keep: boolean, choice?: Choice) => {
+    // Com um parecido, arrastar para a direita não diz qual dos dois fica.
+    if (keep && item.near && !choice) return setDrag(0);
+    onChange(index, { keep, choice });
     setGone({ index, keep, from: drag });
     setDrag(0);
     setEditing(false);
@@ -98,16 +103,17 @@ export function SwipeReview<T extends ReviewItem>({ items, onChange, onDone }: P
     if (event.key === "ArrowLeft") decide(false);
   };
 
-  const face = (book: ReviewItem) => (
+  const face = (book: ReviewItem) => book.near ? (
+    <>
+      <em>Estes dois se parecem</em>
+      <Versus near={book.near} book={book} />
+    </>
+  ) : (
     <>
       <Cover title={book.title} author={book.author} url={book.coverUrl ?? null} />
       <b>{book.title}</b>
       <span>{book.author || "Autor não identificado"}</span>
-      {book.note ? (
-        <em>{book.note}</em>
-      ) : (
-        !book.sure && <em className="doubt">Difícil de ler, confira o título</em>
-      )}
+      {!book.sure && <em className="doubt">Difícil de ler, confira o título</em>}
     </>
   );
 
@@ -132,7 +138,7 @@ export function SwipeReview<T extends ReviewItem>({ items, onChange, onDone }: P
           style={{ transform: `translateX(${drag}px) rotate(${drag / 22}deg)` }}
           tabIndex={0}
           role="group"
-          aria-label={`${item.title}. Seta para a direita confirma, para a esquerda remove.`}
+          aria-label={`${item.title}. ${item.near ? "Parece com outro: escolha abaixo qual fica." : "Seta para a direita confirma, para a esquerda remove."}`}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -181,6 +187,7 @@ export function SwipeReview<T extends ReviewItem>({ items, onChange, onDone }: P
           </div>
         )}
       </div>
+      {item.near && !editing && <NearChoices near={item.near} choice={item.choice} onChoose={(choice) => decide(true, choice)} />}
       <div className="swipe-actions">
         <button type="button" className="no" aria-label="Remover" onClick={() => decide(false)}>
           <svg viewBox="0 0 24 24" aria-hidden>
@@ -197,11 +204,13 @@ export function SwipeReview<T extends ReviewItem>({ items, onChange, onDone }: P
             <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
           </svg>
         </button>
-        <button type="button" className="yes" aria-label="Confirmar" onClick={() => decide(true)}>
-          <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="M5 13l4 4L19 7" />
-          </svg>
-        </button>
+        {!item.near && (
+          <button type="button" className="yes" aria-label="Confirmar" onClick={() => decide(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M5 13l4 4L19 7" />
+            </svg>
+          </button>
+        )}
       </div>
       <button type="button" className="link" onClick={onDone}>
         Ver tudo em lista

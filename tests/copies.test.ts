@@ -5,6 +5,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { getHomeBooks, importBooks, setCopies } from "@/lib/copies";
+import { nearOf, resolveNear, type Choice } from "@/lib/near";
 import * as lib from "@/lib/library";
 import { findNear, findSame, type OwnedBook } from "@/lib/owned";
 import { saveReview } from "@/lib/reading";
@@ -96,4 +97,38 @@ test("lista colada: marcadores saem, e o autor vem depois do traço", () => {
     ["It", "Stephen King"],
   ]);
   expect(() => read(" \n--\n")).toThrow("um título por linha");
+});
+
+test("parecidos: cada escolha decide o que entra e o que muda na estante", () => {
+  const owned: OwnedBook[] = [
+    { id: "a", title: "O Hobbit", author: "Tolkien", owner: "ana", isMine: true },
+    { id: "b", title: "Duna", author: "", owner: "bia", isMine: false },
+  ];
+  const item = (title: string, choice?: Choice, near = nearOf({ title, author: "" }, owned, [])) => ({ title, author: "", keep: true, near, choice });
+  expect(resolveNear([item("Hobbit")])).toEqual({ enters: [false], fixes: [], open: 1 });
+  expect(resolveNear([item("Hobbit", "fica")])).toEqual({ enters: [false], fixes: [], open: 0 });
+  expect(resolveNear([{ ...item("Hobbit", "fica"), fix: { title: "O Hobbit", author: "J. R. R. Tolkien" } }]).fixes).toEqual([
+    { bookId: "a", title: "O Hobbit", author: "J. R. R. Tolkien" },
+  ]);
+  expect(resolveNear([item("Hobbit", "troca")])).toMatchObject({ enters: [false], fixes: [{ bookId: "a", title: "Hobbit" }] });
+  expect(resolveNear([item("Hobbit", "ambos")])).toMatchObject({ enters: [true], fixes: [] });
+  // O livro da bia não muda por aqui.
+  expect(resolveNear([item("Duna: edição especial", "troca")]).fixes).toEqual([]);
+
+  // Dois parecidos dentro da mesma lista.
+  const first = { title: "Iracema", author: "" };
+  const pair = (choice: Choice) => resolveNear([item("Iracema"), item("Iracema: lenda do Ceará", choice, nearOf({ title: "Iracema: lenda do Ceará", author: "" }, owned, [first]))]).enters;
+  expect([pair("fica"), pair("troca"), pair("ambos")]).toEqual([[true, false], [false, true], [true, true]]);
+});
+
+test("a importação corrige o meu livro sem perder o resto, e não mexe no dos outros", async () => {
+  const [hobbit] = await importBooks(db, "ana", [{ title: "Hobbit", copies: 2 }]);
+  const [duna] = await importBooks(db, "bia", [{ title: "Duna" }]);
+  await saveReview(db, "ana", hobbit!.id, { answers: { geral: 5 }, comment: "" });
+  await importBooks(db, "ana", [{ title: "Iracema" }], [{ bookId: hobbit!.id, title: "O Hobbit", author: "Tolkien" }]);
+  expect(await titles("ana")).toEqual(["Duna", "Iracema", "O Hobbit", "O Hobbit"]);
+  expect(await db.select().from(schema.review)).toHaveLength(1);
+  await importBooks(db, "ana", [], [{ bookId: hobbit!.id, title: "Hobbit", author: "" }]);
+  await expect(importBooks(db, "ana", [{ title: "Helena" }], [{ bookId: duna!.id, title: "X", author: "" }])).rejects.toThrow("Só o dono");
+  expect(await titles("ana")).toEqual(["Duna", "Hobbit", "Hobbit", "Iracema"]);
 });

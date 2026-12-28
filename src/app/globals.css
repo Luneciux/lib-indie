@@ -875,3 +875,18 @@ details.outside { width: 100%; text-align: left; }
 .reading-list .pair { align-items: center; }
 .reading-list :is(b, small) { display: block; }
 @media (min-width: 56rem) { .reading-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Dois livros parecidos na importação */
+.versus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; width: 100%; max-width: 22rem; margin: 0 auto; text-align: center; }
+.versus > div { display: grid; justify-items: center; align-content: start; gap: .25rem; line-height: 1.3; overflow-wrap: anywhere; }
+.versus .cover { width: min(7.5rem, 100%); margin: .3rem 0; }
+.versus span:not(.cover) { color: var(--soft); font-size: .88rem; }
+.near-choices { display: grid; gap: .5rem; width: 100%; max-width: 22rem; margin: 0 auto; }
+.near-choices button { min-height: 2.9rem; padding: .3rem 1rem; border: 1px solid var(--line); border-radius: 2rem; background: var(--card); font-weight: 550; cursor: pointer; }
+.near-choices button[aria-pressed=true] { border-color: transparent; background: var(--yellow); color: var(--on-block); }
+.review li.near { grid-template-columns: minmax(0, 1fr); }
+.review .near .near-choices button { background: var(--wash); }
+.review .near .near-choices button[aria-pressed=true] { background: var(--yellow); }
+
+.read-mark { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.2rem; padding: .1rem 1rem .1rem .7rem; border-radius: 2rem; background: var(--leaf); color: var(--on-block); font-size: .9rem; font-weight: 550; text-decoration: none; }
+.read-mark svg { width: 1.1rem; stroke-width: 2.6; }

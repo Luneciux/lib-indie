@@ -22,8 +22,8 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Dados de teste**: `/teste` cria e apaga pessoas, casas, famílias e livros inventados na conta de quem abre (`src/lib/demo.ts`).
 - **Foto da estante**: sem IA ligada, o app dá um prompt pronto. A pessoa manda o prompt e a foto para a IA que já usa (Gemini, ChatGPT, Claude), cola o JSON da resposta e confere a lista antes de salvar.
 - **Painel de uso**: `/painel` mostra acessos, funções mais usadas e limites grátis (`src/lib/usage.ts`). Só abre para a conta mais antiga, ou para a do e-mail em `ADMIN_EMAIL`, se a variável existir.
-- **Vários livros de uma vez**: por foto (`/foto`) ou colando títulos (`/adicionar/lista`). O que já está em casa, meu ou de quem mora comigo, não entra de novo, a não ser que a pessoa diga que é outra cópia (`src/lib/copies.ts`). Cada cópia é um livro na tabela `book`.
-- **IA (opcional)**: com `GROQ_API_KEY`, o app lê a foto da estante, reconhece várias capas de uma vez (`src/lib/cover-match.ts`) e sugere a nota pelo áudio (`src/lib/ai.ts`), no plano grátis do Groq. Quando o limite acaba, `ai_pause` guarda até quando, a tela avisa e oferece o prompt para outra IA. A avaliação também tem o seu prompt (`src/lib/review-import.ts`).
+- **Vários livros de uma vez**: por foto (`/foto`) ou colando títulos (`/adicionar/lista`). O que já está em casa, meu ou de quem mora comigo, não entra de novo, a não ser que a pessoa diga que é outra cópia (`src/lib/copies.ts`). Quando o título só parece, ela escolhe qual dos dois fica (`src/lib/near.ts`). Cada cópia é um livro na tabela `book`.
+- **IA (opcional)**: com `GROQ_API_KEY`, o app reconhece várias capas de uma vez (`src/lib/cover-match.ts`) e sugere a nota pelo áudio (`src/lib/ai.ts`), no plano grátis do Groq. Quando o limite acaba, `ai_pause` guarda até quando, a tela avisa e oferece o prompt para outra IA. A leitura da foto da estante pelo Groq está em standby e volta com `GROQ_FOTO=ligado`; sem ela, a pessoa usa o prompt em uma IA de fora. A avaliação também tem o seu prompt (`src/lib/review-import.ts`).
 
 ## Rodar no computador
 
