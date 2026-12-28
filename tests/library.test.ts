@@ -107,12 +107,6 @@ test("quem já tem família não entra em outra, e o convite continua valendo", 
   expect((await lib.getFamily(db, "caio"))!.members).toHaveLength(2);
 });
 
-test("limite diário de fotos", async () => {
-  for (let i = 0; i < lib.SCANS_PER_DAY; i++) await lib.reserveScan(db, "ana", "2027-01-01");
-  await expect(lib.reserveScan(db, "ana", "2027-01-01")).rejects.toThrow("Tente de novo amanhã");
-  await lib.reserveScan(db, "ana", "2027-01-02");
-});
-
 test("título é obrigatório, capa só por https e chave ignora acento", async () => {
   await expect(lib.addBooks(db, "ana", [{ title: "  " }])).rejects.toThrow("título");
   await lib.addBooks(db, "ana", [{ title: "A", coverUrl: "javascript:alert(1)" }]);

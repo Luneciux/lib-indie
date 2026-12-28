@@ -17,9 +17,9 @@ export default async function Home() {
         <section className="start">
           <div className="bare" aria-hidden />
           <h2>Sua estante está vazia</h2>
-          <p>Tire uma foto da estante de casa e o app monta a lista de livros para você conferir.</p>
+          <p>Tire uma foto da estante, peça a lista para a IA que você já usa e cole aqui.</p>
           <Link href="/foto" className="button main">
-            Fotografar minha estante
+            Importar por foto
           </Link>
           <Link href="/adicionar" className="button quiet">
             Adicionar um livro

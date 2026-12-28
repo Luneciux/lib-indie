@@ -82,7 +82,7 @@ input:not([type=checkbox], [type=file]), select, textarea {
 
 .chips { display: flex; gap: .5rem; overflow-x: auto; margin: 0 -1rem; padding: .2rem 1rem; scrollbar-width: none; }
 .chips.wrap { flex-wrap: wrap; margin: 0; padding: 0; }
-.chips button, .chips select {
+.chips button, .chips select, .chips a {
   flex: none; width: auto; min-height: 2.75rem; padding: .3rem .95rem;
   border: 1.5px solid var(--line); border-radius: 2rem; background: var(--paper); cursor: pointer;
 }
@@ -140,12 +140,11 @@ details[open] { display: grid; gap: .75rem; }
 .photo-link b { font: 700 1.3rem/1.2 var(--display), sans-serif; }
 
 .scanner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-.sr { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.button:has(.sr:focus-visible) { outline: 3px solid var(--yellow); outline-offset: 2px; }
-.photo { position: relative; overflow: hidden; border-radius: .8rem; }
-.photo img { display: block; width: 100%; max-height: 45vh; object-fit: cover; }
-.photo.reading::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: linear-gradient(90deg, transparent, #f3c13a99); animation: sweep 1.8s linear infinite; }
-@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { counter-increment: step; }
+.steps h2::before { content: counter(step) ". "; color: var(--teal); }
+.steps pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .9rem; user-select: all; }
+.steps textarea { font-family: ui-monospace, monospace; font-size: 1rem; }
 .review { display: grid; gap: .6rem; }
 .review li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .75rem; align-items: start; padding: .75rem; background: var(--paper); border-radius: .8rem; }
 .review li.off > div { opacity: .55; }
@@ -167,9 +166,9 @@ details[open] { display: grid; gap: .75rem; }
 .spines i:nth-of-type(7) { height: 78%; background: #c8452f; flex: .8; }
 .spines b { height: 86%; padding: .5rem .15rem; border: 2px dashed #7d929c; border-bottom: 0; writing-mode: vertical-rl; display: grid; place-items: center; font: 700 .95rem var(--display), sans-serif; }
 
-@media (prefers-reduced-motion: reduce) { .photo.reading::after { animation: none; width: 100%; opacity: .4; } }
-
 /* A tábua da última fileira vai até o fim, mesmo com poucos livros. */
 .shelf { overflow: hidden; padding-bottom: .3rem; }
 .shelf li:last-child { position: relative; }
 .shelf li:last-child::after { content: ""; position: absolute; left: 100%; bottom: -.7rem; width: 100vw; height: .7rem; background: var(--board); box-shadow: 0 .3rem 0 var(--board-dark); }
+
+.chips a { display: flex; align-items: center; text-decoration: none; font-weight: 600; }

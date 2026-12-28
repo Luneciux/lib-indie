@@ -6,7 +6,7 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Empréstimos**: para um amigo ou familiar com conta, ou para qualquer pessoa pelo nome, com contato, endereço e prazo.
 - **Família**: todos veem a mesma estante, emprestam e dão baixa. Só o dono edita ou apaga um livro.
 - **Amigos**: veem sua estante e quais livros estão livres, mas não com quem estão.
-- **Foto da estante**: a IA lê as lombadas e você confere a lista antes de salvar. Limite de 10 fotos por pessoa por dia. A foto não é guardada pelo app.
+- **Foto da estante**: o app dá um prompt pronto. A pessoa manda o prompt e a foto para a IA que já usa (Gemini, ChatGPT, Claude), cola o JSON da resposta e confere a lista antes de salvar. O app não chama nenhuma IA.
 
 ## Rodar no computador
 
@@ -25,10 +25,9 @@ Testes: `npm test`. Tipos: `npm run typecheck`. Depois de mudar `src/db/schema.t
 
 O build aplica as migrações sozinho.
 
-1. **Banco**: em Storage, crie um Neon e conecte ao projeto (preenche `DATABASE_URL`).
+1. **Banco**: em Storage, crie um Neon no plano Free e conecte ao projeto (preenche `DATABASE_URL`).
 2. **Sessão**: `BETTER_AUTH_SECRET` com um texto aleatório (`openssl rand -base64 32`).
 3. **Google** (opcional): crie um cliente OAuth "Aplicativo da Web" no Google Cloud com o endereço de retorno `https://SEU-DOMINIO/api/auth/callback/google` e preencha `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. O botão aparece no próximo deploy.
-4. **Foto da estante**: usa o AI Gateway do Vercel com a identidade do projeto, sem chave. Precisa de créditos no AI Gateway.
 
 ## Limitações
 

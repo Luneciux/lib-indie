@@ -4,7 +4,6 @@ import {
   check,
   date,
   index,
-  integer,
   pgTable,
   primaryKey,
   text,
@@ -174,17 +173,4 @@ export const loan = pgTable(
     // Um livro físico só pode estar com uma pessoa por vez.
     uniqueIndex("loan_one_open_per_book").on(t.bookId).where(sql`${t.returnedAt} is null`),
   ],
-);
-
-/** Leituras de foto por dia, para limitar o gasto com IA. */
-export const scanUsage = pgTable(
-  "scan_usage",
-  {
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    day: date("day", { mode: "string" }).notNull(),
-    count: integer("count").notNull().default(0),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );

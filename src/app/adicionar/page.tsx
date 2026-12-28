@@ -8,8 +8,8 @@ export default async function Adicionar() {
   return (
     <Screen title="Adicionar">
       <Link href="/foto" className="photo-link">
-        <b>Fotografar a estante</b>
-        <span>Vários livros de uma vez, lidos pela lombada</span>
+        <b>Importar por foto</b>
+        <span>Vários livros de uma vez, com a IA que você já usa</span>
       </Link>
       <h2>Ou procure um livro</h2>
       <BookFinder />

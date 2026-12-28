@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, family, familyMember, friendship, invite, loan, scanUsage, user } from "@/db/schema";
+import { book, family, familyMember, friendship, invite, loan, user } from "@/db/schema";
 
 /** Erro com texto pronto para mostrar na tela. */
 export class UserError extends Error {}
@@ -320,22 +320,4 @@ export async function acceptInvite(db: Db, userId: string, code: string) {
       await tx.insert(friendship).values(pair(userId, found.fromId)).onConflictDoNothing();
     }
   });
-}
-
-// ---- Limite de fotos ----
-
-export const SCANS_PER_DAY = 10;
-
-/** Reserva uma leitura de foto. Conta antes de chamar a IA, para não passar do limite. */
-export async function reserveScan(db: Db, userId: string, day = new Date().toISOString().slice(0, 10)) {
-  const rows = await db
-    .insert(scanUsage)
-    .values({ userId, day, count: 1 })
-    .onConflictDoUpdate({
-      target: [scanUsage.userId, scanUsage.day],
-      set: { count: sql`${scanUsage.count} + 1` },
-      setWhere: sql`${scanUsage.count} < ${SCANS_PER_DAY}`,
-    })
-    .returning({ count: scanUsage.count });
-  if (!rows.length) throw new UserError(`Você já leu ${SCANS_PER_DAY} fotos hoje. Tente de novo amanhã.`);
 }
