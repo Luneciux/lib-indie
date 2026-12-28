@@ -22,7 +22,7 @@ export function NextReads({ books }: { books: NextRead[] }) {
           </li>
         ))}
       </ul>
-      <Link href="/listas/ja-li" className="more">
+      <Link href="/listas/ja-li?ver=falta" className="more">
         Já leu algum? Marque vários de uma vez
       </Link>
     </section>

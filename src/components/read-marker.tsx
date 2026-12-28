@@ -9,10 +9,11 @@ import { Cover } from "./cover";
 type Item = { id: string; title: string; author: string; coverUrl: string | null; read: boolean; reviewed: boolean; reading: boolean };
 
 const VIEWS = [
-  { value: "todos", label: "Todos", shows: () => true },
-  { value: "falta", label: "Não li", shows: (b: Item) => !b.read },
+  { value: "li", label: "Já li", shows: (b: Item) => b.read },
   { value: "avaliar", label: "Falta avaliar", shows: (b: Item) => b.read && !b.reviewed && !b.reading },
   { value: "avaliados", label: "Avaliados", shows: (b: Item) => b.reviewed },
+  { value: "falta", label: "Não li", shows: (b: Item) => !b.read },
+  { value: "todos", label: "Todos", shows: () => true },
 ] as const;
 export type ReadView = (typeof VIEWS)[number]["value"];
 
@@ -68,7 +69,7 @@ export function ReadMarker({ books, start: first }: { books: Item[]; start: Read
         ))}
       </div>
       {shown.length === 0 && <p className="empty">{wanted ? "Nenhum livro com esse nome." : "Nenhum livro por aqui."}</p>}
-      {free.length > 1 && (
+      {view !== "li" && free.length > 1 && (
         <button type="button" className="button quiet toggle-all" disabled={pending} onClick={() => flip(free.filter((b) => isOn(b) === allOn))}>
           {allOn ? "Desmarcar todos" : "Marcar todos"}
           {(wanted || view !== "todos") && " desta lista"}
