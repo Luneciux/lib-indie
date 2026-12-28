@@ -510,7 +510,7 @@ const needsGenre = and(eq(book.genre, ""), isNull(book.genreCheckedAt));
 /** Meus livros sem capa ou sem gênero que ainda não foram procurados. */
 export async function booksMissingInfo(db: Db, userId: string) {
   return db
-    .select({ id: book.id, title: book.title, author: book.author })
+    .select({ id: book.id, title: book.title, author: book.author, isbn: book.isbn })
     .from(book)
     .where(and(eq(book.ownerId, userId), or(needsCover, needsGenre)))
     .orderBy(asc(sql`lower(${book.title})`));

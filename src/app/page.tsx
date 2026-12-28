@@ -1,40 +1,48 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BookRow } from "@/components/book-row";
+import { BuyReel } from "@/components/buy-reel";
 import { Cover } from "@/components/cover";
+import { CoverPicker } from "@/components/cover-picker";
+import { Greeting } from "@/components/greeting";
 import { InfoHunter } from "@/components/info-hunter";
 import { InstallCard } from "@/components/install-app";
 import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
+import { NextReads } from "@/components/next-reads";
 import { ReadingNow } from "@/components/reading-now";
 import { ReadingRow } from "@/components/reading-row";
 import { Screen } from "@/components/screen";
+import { Sheet } from "@/components/sheet";
+import { Showcase } from "@/components/showcase";
 import { getDb } from "@/db";
 import { booksMissingInfo, getMyHouse, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine } from "@/lib/family-links";
 import { recommendations } from "@/lib/recommendations";
-import { getReadingNow } from "@/lib/reading";
+import { getMyReads, getReadingNow } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
+import { nextReads } from "@/lib/suggestions";
 
 export default async function Home() {
   const user = await currentUser();
   if (!user) return <Landing />;
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists, families }, missing, notices, readers, friends] = await Promise.all([
+  const [{ items, lists }, missing, notices, readers, friends, reads] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
     getReadingNow(getDb(), user.id),
     friendsOfMine(getDb(), user.id),
+    getMyReads(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
   if (items.length === 0)
     return (
-      <Screen block title="Sua estante está vazia" tagline="Tire uma foto dela, peça a lista para a IA que você já usa e cole aqui.">
+      <Screen block title={<Greeting name={user.name} />} tagline="Sua estante está vazia. Comece por uma foto dela, ou adicione um livro.">
         <Notices notices={notices} />
         <InstallCard />
         <Link href="/foto" className="button main">
@@ -49,25 +57,19 @@ export default async function Home() {
   const works = groupCopies(items).length;
   const away = items.filter((b) => b.withWhom);
   const recent = [...items].sort((a, b) => b.addedAt - a.addedAt);
-  // O mais novo no centro, os outros dos lados.
-  const covers = recent.filter((b) => b.coverUrl);
-  const showcase = [3, 1, 0, 2, 4].flatMap((i) => covers[i] ?? []);
+  const showcase = groupCopies(recent.filter((b) => b.coverUrl)).slice(0, 9);
+  // Os que ainda estão na fila da busca automática não entram.
+  const bare = items.filter((b) => b.ownerId === user.id && !b.coverUrl && !missing.some((m) => m.id === b.id));
 
   return (
     <Screen
       block
       hero={
-        showcase.length === 5 && (
-          <div className="showcase">
-            {showcase.map((b) => (
-              <Link key={b.id} href={`/livro/${b.id}`} aria-label={b.title}>
-                <Cover title={b.title} author={b.author} url={b.coverUrl} />
-              </Link>
-            ))}
-          </div>
+        showcase.length >= 3 && (
+          <Showcase books={showcase.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
         )
       }
-      title={families.length === 1 ? `Estante ${families[0]!.name}` : "Minha estante"}
+      title={<Greeting name={user.name} />}
       tagline={`${works} ${works === 1 ? "livro" : "livros"}${away.length > 0 ? `, ${away.length} fora de casa` : ""}`}
     >
       <Notices notices={notices} />
@@ -77,10 +79,36 @@ export default async function Home() {
       </Link>
       <InfoHunter missing={missing.length} />
       <ReadingNow me={user.id} readers={readers} books={items} />
+      <NextReads books={nextReads(items, reads)} />
       <ReadingRow books={items.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
       <BookRow title="Fora de casa" href="/buscar?status=fora" books={away} />
       <BookRow title="Adicionados por último" href="/buscar?sort=recentes" books={recent} />
       <Recommended books={recommended} />
+      <BuyReel />
+      {bare.length > 0 && (
+        <section className="reel">
+          <h2>Sem capa</h2>
+          <ul>
+            {bare.slice(0, 30).map((b) => (
+              <li key={b.id}>
+                <Sheet
+                  title={b.title}
+                  triggerClass="tile"
+                  triggerLabel={`Escolher a capa de ${b.title}`}
+                  trigger={
+                    <>
+                      <Cover title={b.title} author={b.author} url={null} />
+                      <span className="caption">Escolher capa</span>
+                    </>
+                  }
+                >
+                  <CoverPicker bookId={b.id} current={null} />
+                </Sheet>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {lists.map((l) => (
         <BookRow key={l.id} title={l.name} href={`/listas/${l.id}`} books={items.filter((b) => b.lists.includes(l.id))} />
       ))}

@@ -50,6 +50,15 @@ export async function getReadingNow(db: Db, userId: string) {
     .orderBy(desc(reading.startedAt));
 }
 
+/** Tudo que já li, estou lendo ou avaliei. */
+export async function getMyReads(db: Db, userId: string) {
+  const [reads, reviews] = await Promise.all([
+    db.selectDistinct({ bookId: reading.bookId }).from(reading).where(eq(reading.userId, userId)),
+    db.select({ bookId: review.bookId, score: review.score }).from(review).where(eq(review.userId, userId)),
+  ]);
+  return [...reviews, ...reads.filter((r) => !reviews.some((x) => x.bookId === r.bookId)).map((r) => ({ ...r, score: null }))];
+}
+
 // ---- Avaliações ----
 
 export const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/aac"];

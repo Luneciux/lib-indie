@@ -9,8 +9,8 @@ export type FoundBook = {
   coverUrl: string | null;
 };
 
-type Edition = { title?: string; cover_i?: number; isbn?: string[] };
-type OpenLibraryDoc = {
+type Edition = { title?: string; cover_i?: number; isbn?: string[]; language?: string[] };
+export type OpenLibraryDoc = {
   key?: string;
   title?: string;
   author_name?: string[];
@@ -58,8 +58,9 @@ export function fromGoogle(items: GoogleVolume[]): FoundBook[] {
     }));
 }
 
-async function getJson<T>(url: string): Promise<T> {
+async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
+    ...init,
     signal: AbortSignal.timeout(6000),
     headers: { "user-agent": "estante-app/1.0" },
   });
@@ -76,6 +77,19 @@ async function openLibraryDocs(query: string, limit: number) {
     limit: String(limit),
   });
   return (await getJson<{ docs?: OpenLibraryDoc[] }>(`https://openlibrary.org/search.json?${params}`)).docs ?? [];
+}
+
+/** Busca com os filtros do Open Library, dos mais procurados aos menos. A resposta vale por um dia para todo mundo. */
+export async function olSearch(query: string, limit: number) {
+  const params = new URLSearchParams({
+    q: query,
+    fields: "key,title,author_name,cover_i,editions,editions.title,editions.cover_i,editions.language",
+    lang: "pt",
+    sort: "readinglog",
+    limit: String(limit),
+  });
+  const url = `https://openlibrary.org/search.json?${params}`;
+  return (await getJson<{ docs?: OpenLibraryDoc[] }>(url, { next: { revalidate: 86_400 } })).docs ?? [];
 }
 
 const openLibrary = async (query: string, limit: number) =>
@@ -205,7 +219,7 @@ function worksOf(book: Wanted, docs: OpenLibraryDoc[]): { works: OpenLibraryDoc[
 }
 
 /** Capa, gênero e temas de um livro já guardado. Só falha se nenhum catálogo responder. */
-export async function lookUp(book: Wanted): Promise<{ coverUrl: string | null; genre: string; themes: string[] }> {
+export async function lookUp(book: Wanted & { isbn?: string | null }): Promise<{ coverUrl: string | null; genre: string; themes: string[] }> {
   const docs = await openLibraryDocs(queryFor(book), 5).catch(() => null);
   const { works, translated } = worksOf(book, docs ?? []);
   const matches = works.flatMap((doc) =>
@@ -214,6 +228,10 @@ export async function lookUp(book: Wanted): Promise<{ coverUrl: string | null; g
   );
   let coverUrl = matches.find((m) => m.coverUrl)?.coverUrl ?? null;
   if (translated) coverUrl = (await editionCovers(works))[0] ?? coverUrl;
+  if (!coverUrl) {
+    const known = book.isbn && asIsbn(book.isbn);
+    if (known) coverUrl = (await coversByIsbn(known).catch(() => []))[0] ?? null;
+  }
   if (!coverUrl) {
     // O Open Library às vezes conhece a edição brasileira sem ter a imagem dela.
     const isbn = matches.flatMap((m) => m.isbns).find((n) => /^(97[89])?(85|65)/.test(n));

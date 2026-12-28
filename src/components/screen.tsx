@@ -12,7 +12,7 @@ type Props = {
   /** Põe o topo da tela sobre um bloco cinza. */
   block?: boolean;
   /** Sem título, a própria página traz o seu. */
-  title?: string;
+  title?: ReactNode;
   tagline?: string;
   back?: string;
   /** Fica acima do título. */
