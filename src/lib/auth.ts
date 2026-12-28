@@ -18,8 +18,11 @@ export function appUrl(): string {
   );
 }
 
-export const googleEnabled = () =>
-  Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+/** Só liga o botão com credenciais de verdade: o valor provisório "COLE_AQUI" não conta. */
+export const googleEnabled = () => {
+  const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret } = process.env;
+  return Boolean(id?.trim().endsWith(".apps.googleusercontent.com") && secret && secret.trim() !== "COLE_AQUI");
+};
 
 function createAuth() {
   return betterAuth({
@@ -33,8 +36,8 @@ function createAuth() {
     socialProviders: googleEnabled()
       ? {
           google: {
-            clientId: process.env.GOOGLE_CLIENT_ID!,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+            clientId: process.env.GOOGLE_CLIENT_ID!.trim(),
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
             prompt: "select_account",
           },
         }
