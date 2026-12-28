@@ -9,7 +9,7 @@ export default async function Foto() {
   const user = await requireUser("/foto");
   const books = await getShelf(getDb(), user.id);
   return (
-    <Screen title="Foto da estante" back="/adicionar">
+    <Screen tone="coral" title="Foto da estante" back="/adicionar">
       <ShelfImporter ownedKeys={books.filter((b) => b.ownerId === user.id).map((b) => titleKey(b.title))} />
     </Screen>
   );

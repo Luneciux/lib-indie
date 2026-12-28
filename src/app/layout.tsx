@@ -23,7 +23,7 @@ const THEME_SCRIPT = `(() => {
     document.documentElement.dataset.theme = dark ? "escuro" : "claro";
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) { meta = document.createElement("meta"); meta.name = "theme-color"; document.head.append(meta); }
-    meta.content = dark ? "#0e0e11" : "#fcfcfb";
+    meta.content = dark ? "#14121f" : "#fffaf1";
   };
   apply();
   system.addEventListener("change", apply);

@@ -285,7 +285,7 @@ export default async function Familia() {
     : [newPerson(houses[0]?.id ?? null, true), newPerson(null, false)];
 
   return (
-    <Screen title={family ? `Família ${family.name}` : "Sua família"} tagline="Toque em uma casa ou pessoa para editar">
+    <Screen tone="pink" title={family ? `Família ${family.name}` : "Sua família"} tagline="Toque em uma casa ou pessoa para editar">
       <FamilyInvites invites={invites} />
       <div className="tree-scroll">
         <div className="tree" style={{ width: tree.size }}>

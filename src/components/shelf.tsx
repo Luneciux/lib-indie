@@ -2,7 +2,6 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { coverSrc } from "@/lib/covers";
 import {
   applyFilters,
   NO_FILTERS,
@@ -100,26 +99,22 @@ export function Shelf({ items, owners, houses, lists }: Props) {
       )}
       {genres.length > 0 && (
         <div className="genres" role="group" aria-label="Gênero">
-          {genres.map(({ name, count }) => {
-            const cover = items.find((i) => i.genre === name && i.coverUrl)?.coverUrl;
-            return (
-              <button
-                key={name}
-                aria-pressed={filters.genre === name}
-                onClick={() => change({ genre: filters.genre === name ? "" : name })}
-              >
-                {cover && <img src={coverSrc(cover)} alt="" loading="lazy" />}
-                <span>
-                  {name}
-                  <small>{count}</small>
-                </span>
-              </button>
-            );
-          })}
+          {genres.map(({ name, count }) => (
+            <button
+              key={name}
+              aria-pressed={filters.genre === name}
+              onClick={() => change({ genre: filters.genre === name ? "" : name })}
+            >
+              <span>
+                {name}
+                <small>{count}</small>
+              </span>
+            </button>
+          ))}
         </div>
       )}
       {themes.length > 0 && (
-        <div className="chips" role="group" aria-label="Tema">
+        <div className="chips tint" role="group" aria-label="Tema">
           {themes.map(({ name, count }) => (
             <button
               key={name}

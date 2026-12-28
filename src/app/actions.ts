@@ -57,8 +57,14 @@ export async function addScannedBooks(books: lib.NewBook[]): Promise<Result> {
     await lib.addBooks(
       getDb(),
       userId,
-      // As capas são procuradas depois, com os livros já na estante.
-      books.map((b) => ({ title: String(b.title), author: String(b.author ?? ""), genre: b.genre, themes: b.themes })),
+      // As capas que não apareceram na conferência são procuradas depois, com os livros já na estante.
+      books.map((b) => ({
+        title: String(b.title),
+        author: String(b.author ?? ""),
+        genre: b.genre,
+        themes: b.themes,
+        coverUrl: b.coverUrl && String(b.coverUrl),
+      })),
     );
   });
   if (result.error) return result;

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Backdrop } from "@/components/backdrop";
 import { BookRow } from "@/components/book-row";
 import { Cover } from "@/components/cover";
 import { InfoHunter } from "@/components/info-hunter";
@@ -25,7 +24,7 @@ export default async function Home() {
 
   if (items.length === 0)
     return (
-      <Screen title="Sua estante está vazia" tagline="Tire uma foto dela, peça a lista para a IA que você já usa e cole aqui.">
+      <Screen tone="yellow" title="Sua estante está vazia" tagline="Tire uma foto dela, peça a lista para a IA que você já usa e cole aqui.">
         <FamilyInvites invites={invites} />
         <Link href="/foto" className="button main">
           Importar por foto
@@ -44,19 +43,17 @@ export default async function Home() {
 
   return (
     <Screen
+      tone="yellow"
       hero={
-        <>
-          <Backdrop url={covers[0]?.coverUrl ?? null} />
-          {showcase.length === 5 && (
-            <div className="showcase">
-              {showcase.map((b) => (
-                <Link key={b.id} href={`/livro/${b.id}`} aria-label={b.title}>
-                  <Cover title={b.title} author={b.author} url={b.coverUrl} />
-                </Link>
-              ))}
-            </div>
-          )}
-        </>
+        showcase.length === 5 && (
+          <div className="showcase">
+            {showcase.map((b) => (
+              <Link key={b.id} href={`/livro/${b.id}`} aria-label={b.title}>
+                <Cover title={b.title} author={b.author} url={b.coverUrl} />
+              </Link>
+            ))}
+          </div>
+        )
       }
       title={family ? `Estante ${family.name}` : "Minha estante"}
       tagline={`${items.length} ${items.length === 1 ? "livro" : "livros"}${away.length > 0 ? `, ${away.length} fora de casa` : ""}`}

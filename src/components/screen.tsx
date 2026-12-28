@@ -7,7 +7,11 @@ import { Dots, Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
 import { ThemePicker } from "./theme-picker";
 
+type Tone = "yellow" | "sky" | "coral" | "leaf" | "pink" | "lilac";
+
 type Props = {
+  /** Cor do bloco do topo. */
+  tone?: Tone;
   /** Sem título, a própria página traz o seu. */
   title?: string;
   tagline?: string;
@@ -53,32 +57,34 @@ async function AppMenu() {
   );
 }
 
-export function Screen({ title, tagline, back, hero, menu, children }: Props) {
+export function Screen({ tone, title, tagline, back, hero, menu, children }: Props) {
   return (
     <>
       <main className="screen">
-        <header className="top">
-          {back ? (
-            <Link href={back} className="round" aria-label="Voltar">
-              <svg viewBox="0 0 24 24" aria-hidden>
-                <path d="M15 5l-7 7 7 7" />
-              </svg>
+        <div className={tone ? `head block ${tone}` : "head"}>
+          <header className="top">
+            {back ? (
+              <Link href={back} className="round" aria-label="Voltar">
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  <path d="M15 5l-7 7 7 7" />
+                </svg>
+              </Link>
+            ) : (
+              <Bell />
+            )}
+            <Link href="/" className="mark">
+              estante
             </Link>
-          ) : (
-            <Bell />
+            {menu ?? <AppMenu />}
+          </header>
+          {hero}
+          {title && (
+            <div className="headline">
+              <h1>{title}</h1>
+              {tagline && <p>{tagline}</p>}
+            </div>
           )}
-          <Link href="/" className="mark">
-            estante
-          </Link>
-          {menu ?? <AppMenu />}
-        </header>
-        {hero}
-        {title && (
-          <div className="headline">
-            <h1>{title}</h1>
-            {tagline && <p>{tagline}</p>}
-          </div>
-        )}
+        </div>
         {children}
       </main>
       <Nav />

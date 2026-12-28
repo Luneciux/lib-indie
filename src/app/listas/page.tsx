@@ -11,7 +11,7 @@ export default async function Listas() {
   const user = await requireUser("/listas");
   const lists = await getLists(getDb(), user.id);
   return (
-    <Screen back="/" title="Listas" tagline="Junte livros do seu jeito. Só você vê as suas listas.">
+    <Screen tone="lilac" back="/" title="Listas" tagline="Junte livros do seu jeito. Só você vê as suas listas.">
       <ul className="lists">
         {lists.map((l) => (
           <li key={l.id}>

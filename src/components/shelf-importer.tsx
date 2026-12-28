@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { addScannedBooks } from "@/app/actions";
 import { ImportError, parseShelf, SHELF_PROMPT, type ImportedBook } from "@/lib/shelf-import";
 import { titleKey } from "@/lib/title";
+import { SwipeReview, type ReviewItem } from "./swipe-review";
 
-type Item = ImportedBook & { owned: boolean; keep: boolean };
+type Item = ImportedBook & ReviewItem;
 
 const ASSISTANTS = [
   { name: "Gemini", url: "https://gemini.google.com/app" },
@@ -15,13 +16,18 @@ const ASSISTANTS = [
 
 export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
   const [items, setItems] = useState<Item[] | null>(null);
+  /** Primeiro um por um, depois a lista inteira para conferir antes de guardar. */
+  const [swiping, setSwiping] = useState(true);
   const [answer, setAnswer] = useState("");
   const [copied, setCopied] = useState<"" | "ok" | "fail">("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const change = (index: number, patch: Partial<Item>) =>
-    setItems((all) => all?.map((item, i) => (i === index ? { ...item, ...patch } : item)) ?? null);
+  const change = useCallback(
+    (index: number, patch: Partial<ReviewItem>) =>
+      setItems((all) => all?.map((item, i) => (i === index ? { ...item, ...patch } : item)) ?? null),
+    [],
+  );
 
   const copyPrompt = async () => {
     try {
@@ -51,6 +57,7 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
 
   const restart = () => {
     setItems(null);
+    setSwiping(true);
     setAnswer("");
     setError("");
   };
@@ -59,7 +66,7 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
 
   const save = async () => {
     setSaving(true);
-    const result = await addScannedBooks(kept.map(({ title, author, genre, themes }) => ({ title, author, genre, themes })));
+    const result = await addScannedBooks(kept.map(({ title, author, genre, themes, coverUrl }) => ({ title, author, genre, themes, coverUrl })));
     if (result?.error) {
       setError(result.error);
       setSaving(false);
@@ -72,6 +79,13 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
     </p>
   );
 
+  if (items?.length && swiping)
+    return (
+      <section className="scanner">
+        <SwipeReview items={items} onChange={change} onDone={() => setSwiping(false)} />
+      </section>
+    );
+
   if (items)
     return (
       <section className="scanner">
@@ -79,7 +93,10 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
           <p className="empty">A IA não achou livros nessa foto. Tente mais perto e com mais luz.</p>
         ) : (
           <>
-            <h2>Confira {items.length === 1 ? "o livro" : `os ${items.length} livros`} da foto</h2>
+            <h2>
+              {kept.length} de {items.length} {items.length === 1 ? "livro vai" : "livros vão"} para a estante
+            </h2>
+            <p className="hint">Desmarque o que não deve entrar.</p>
             <ul className="review">
               {items.map((item, i) => (
                 <li key={i} className={item.keep ? "" : "off"}>
@@ -90,8 +107,8 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
                     aria-label={`Adicionar ${item.title}`}
                   />
                   <div>
-                    <input value={item.title} onChange={(e) => change(i, { title: e.target.value })} aria-label="Título" />
-                    <input value={item.author} onChange={(e) => change(i, { author: e.target.value })} aria-label="Autor" placeholder="Autor" />
+                    <input value={item.title} onChange={(e) => change(i, { title: e.target.value, coverUrl: undefined })} aria-label="Título" />
+                    <input value={item.author} onChange={(e) => change(i, { author: e.target.value, coverUrl: undefined })} aria-label="Autor" placeholder="Autor" />
                     {item.owned ? (
                       <small>Já está na sua estante</small>
                     ) : (
@@ -104,6 +121,11 @@ export function ShelfImporter({ ownedKeys }: { ownedKeys: string[] }) {
           </>
         )}
         {problem}
+        {items.length > 0 && (
+          <button className="link" onClick={() => setSwiping(true)}>
+            Rever um por um
+          </button>
+        )}
         <button className="link" onClick={restart}>
           Importar outra foto
         </button>

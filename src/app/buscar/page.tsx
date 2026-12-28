@@ -9,7 +9,7 @@ export default async function Buscar() {
   const { items, members, houses, lists } = await getShelfItems(getDb(), user.id);
   const named = (all: { id: string; name: string }[]) => all.map(({ id, name }) => ({ id, name }));
   return (
-    <Screen title="Buscar">
+    <Screen tone="sky" title="Buscar">
       <Shelf items={items} owners={named(members)} houses={named(houses)} lists={named(lists)} />
     </Screen>
   );

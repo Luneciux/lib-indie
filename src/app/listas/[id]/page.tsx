@@ -21,6 +21,7 @@ export default async function Lista({ params }: { params: Promise<{ id: string }
 
   return (
     <Screen
+      tone="lilac"
       title={list.name}
       tagline={`${list.books.length} ${list.books.length === 1 ? "livro" : "livros"}`}
       back="/listas"

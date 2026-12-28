@@ -19,7 +19,7 @@ export default async function Emprestados() {
     .sort((a, b) => a.loan.lentAt.getTime() - b.loan.lentAt.getTime());
 
   return (
-    <Screen title="Emprestados" tagline="O que está fora e o que está com você">
+    <Screen tone="leaf" title="Emprestados" tagline="O que está fora e o que está com você">
       <LoanTabs current="agora" />
       <h2>Fora de casa</h2>
       {away.length === 0 && <p className="empty">Todos os livros estão na estante.</p>}
