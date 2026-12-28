@@ -163,7 +163,8 @@ export async function coversByIsbn(isbn: string): Promise<string[]> {
 
 /** Um catálogo conhece o livro sem ter a imagem: a capa pode estar em outro. */
 async function withCover([book, ...rest]: FoundBook[], isbn: string): Promise<FoundBook[]> {
-  const [coverUrl = null] = await coversByIsbn(isbn).catch(() => []);
+  const [exact] = await coversByIsbn(isbn).catch(() => []);
+  const [coverUrl = null] = exact ? [exact] : await googleCovers(book!).catch(() => []);
   return [{ ...book!, coverUrl }, ...rest];
 }
 
@@ -215,6 +216,13 @@ export async function publicRating(book: Wanted): Promise<{ score: number; count
   return best ? { score: Math.round(best.ratings_average! * 20) / 10, count: best.ratings_count! } : null;
 }
 
+/** O Google costuma conhecer a edição pelo ISBN sem ter a imagem, e ter a capa em outro registro do mesmo título. */
+async function googleCovers(book: Wanted): Promise<string[]> {
+  const author = book.author.split(",")[0]!.trim();
+  const found = await googleBooks(queryFor({ title: book.title, author }), 10);
+  return found.filter((f) => sameBook({ title: book.title, author }, f)).flatMap((f) => f.coverUrl ?? []);
+}
+
 /** Pontuação e artigo do começo atrapalham a busca do Open Library. */
 const queryFor = (book: Wanted) => `${bare(book.title)} ${book.author}`.replace(/[^\p{L}\p{N}\p{M}'’]+/gu, " ").trim();
 
@@ -238,7 +246,7 @@ export async function lookUp(book: Wanted & { isbn?: string | null }): Promise<{
       .map((f) => ({ ...f, subjects: doc.subject ?? [], isbns: doc.editions?.docs?.[0]?.isbn ?? [] })),
   );
   let coverUrl = matches.find((m) => m.coverUrl)?.coverUrl ?? null;
-  if (translated) coverUrl = (await editionCovers(works))[0] ?? coverUrl;
+  if (translated) coverUrl = (await googleCovers(book).catch(() => []))[0] ?? (await editionCovers(works))[0] ?? coverUrl;
   if (!coverUrl) {
     const known = book.isbn && asIsbn(book.isbn);
     if (known) coverUrl = (await coversByIsbn(known).catch(() => []))[0] ?? null;
@@ -249,9 +257,9 @@ export async function lookUp(book: Wanted & { isbn?: string | null }): Promise<{
     if (isbn && (await coverOfIsbn(isbn).catch(() => null))) coverUrl = brasilCover(isbn13(isbn));
   }
   if (!coverUrl) {
-    const google = await googleBooks(queryFor(book), 5).catch(() => null);
+    const google = await googleCovers(book).catch(() => null);
     if (!docs && !google) throw new Error("Nenhum catálogo de livros respondeu.");
-    coverUrl = google?.find((f) => f.coverUrl && sameBook(book, f))?.coverUrl ?? null;
+    coverUrl = google?.[0] ?? null;
   }
   return { coverUrl, ...classify(matches.flatMap((m) => m.subjects)) };
 }
@@ -274,12 +282,17 @@ async function editionCovers(works: OpenLibraryDoc[]): Promise<string[]> {
 
 /** Capas para o dono escolher. */
 export async function coverOptions(book: Wanted, limit = 18): Promise<string[]> {
-  const { works, translated } = worksOf(book, await openLibraryDocs(queryFor(book), 5));
+  const [docs, google] = await Promise.all([
+    openLibraryDocs(queryFor(book), 5).catch(() => null),
+    googleCovers(book).catch(() => null),
+  ]);
+  if (!docs && !google) throw new Error("Nenhum catálogo de livros respondeu.");
+  const { works, translated } = worksOf(book, docs ?? []);
   const top = works.slice(0, 2);
   const main = top.flatMap((d) => [d.editions?.docs?.[0]?.cover_i, d.cover_i]).flatMap((id) => (id ? openLibraryCover(id) : []));
   const rest = await editionCovers(top);
-  const covers = [...new Set(translated ? [...rest, ...main] : [...main, ...rest])];
-  if (covers.length) return covers.slice(0, limit);
-  const google = await googleBooks(queryFor(book), 5).catch(() => []);
-  return google.filter((f) => sameBook(book, f)).flatMap((f) => f.coverUrl ?? []);
+  const library = translated ? [...rest, ...main] : [...main, ...rest];
+  // Da tradução, o Google tem a capa em português, e o Open Library a do original.
+  const covers = translated ? [...(google ?? []), ...library] : [...library.slice(0, limit - (google?.length ?? 0)), ...(google ?? [])];
+  return [...new Set(covers)].slice(0, limit);
 }

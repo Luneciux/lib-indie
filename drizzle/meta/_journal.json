@@ -85,6 +85,13 @@
       "when": 1798475287594,
       "tag": "0011_dono_da_casa",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798476239233,
+      "tag": "0012_procurar_capas_com_google",
+      "breakpoints": true
     }
   ]
 }

@@ -14,7 +14,9 @@ export async function GET(request: Request) {
   const isbn = typed && asIsbn(typed);
   if (typed && !isbn) return Response.json({ error: "O ISBN tem 13 números, ou 10 nos livros antigos." }, { status: 400 });
   try {
-    return Response.json({ covers: isbn ? await coversByIsbn(isbn) : await coverOptions(book) });
+    const covers = isbn ? await coversByIsbn(isbn) : [];
+    // Sem imagem desta edição, valem as do mesmo título, e aí é o dono quem confere.
+    return Response.json(covers.length ? { covers, exact: true } : { covers: await coverOptions(book) });
   } catch {
     return Response.json({ error: "A busca de capas está fora do ar. Tente mais tarde." }, { status: 502 });
   }

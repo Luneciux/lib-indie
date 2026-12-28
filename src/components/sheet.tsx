@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode, type MouseEvent } from "react";
 
 const CloseContext = createContext<(() => void) | null>(null);
 
@@ -30,10 +30,13 @@ export const Dots = () => (
 export function Sheet({ title, trigger, triggerClass = "round", triggerLabel, items = [], children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [quiet, setQuiet] = useState(false);
   const [current, setCurrent] = useState<number | null>(null);
   const item = current === null ? null : items[current];
 
-  const show = () => {
+  const show = (e: MouseEvent<HTMLButtonElement>) => {
+    // Aberta com mouse ou toque: ao fechar, o foco volta para o botão sem desenhar o contorno do teclado.
+    setQuiet(e.detail > 0);
     setCurrent(null);
     setOpen(true);
     dialog.current?.showModal();
@@ -42,7 +45,7 @@ export function Sheet({ title, trigger, triggerClass = "round", triggerLabel, it
 
   return (
     <>
-      <button type="button" className={triggerClass} aria-label={triggerLabel} aria-haspopup="dialog" onClick={show}>
+      <button type="button" className={triggerClass} aria-label={triggerLabel} aria-haspopup="dialog" data-quiet={quiet || undefined} onClick={show} onBlur={() => !open && setQuiet(false)}>
         {trigger}
       </button>
       <dialog

@@ -16,6 +16,8 @@ export function CoverPicker({ bookId, current, onDone }: Props) {
   const [isbn, setIsbn] = useState("");
   /** O código foi lido do próprio livro: a primeira imagem que abrir já é a capa dele. */
   const [scanned, setScanned] = useState(false);
+  /** As imagens são da edição do ISBN, e não só do mesmo título. */
+  const [exact, setExact] = useState(false);
   const [saving, start] = useTransition();
   const closeSheet = useCloseSheet();
   const close = onDone ?? closeSheet;
@@ -26,8 +28,9 @@ export function CoverPicker({ bookId, current, onDone }: Props) {
     setError("");
     fetch(`/api/covers?${new URLSearchParams({ book: bookId, ...(isbn && { isbn }) })}`, { signal: request.signal })
       .then((response) => response.json())
-      .then((data: { covers?: string[]; error?: string }) => {
+      .then((data: { covers?: string[]; exact?: boolean; error?: string }) => {
         setCovers(data.covers ?? []);
+        setExact(data.exact === true);
         setError(data.error ?? "");
       })
       .catch(() => {
@@ -70,7 +73,9 @@ export function CoverPicker({ bookId, current, onDone }: Props) {
           {!covers
             ? "Procurando capas…"
             : covers.length
-              ? "Toque na capa igual à sua."
+              ? isbn && !exact
+                ? "Não achei a imagem desta edição. Veja se alguma destas é igual à sua."
+                : "Toque na capa igual à sua."
               : (isbn ? "Nenhum catálogo tem a imagem desta edição. Tire uma foto da capa." : "Não achei imagens deste livro. Tire uma foto da capa ou use o código de barras.")}
         </p>
       )}
@@ -83,7 +88,7 @@ export function CoverPicker({ bookId, current, onDone }: Props) {
                 alt=""
                 loading="lazy"
                 onLoad={() => {
-                  if (!scanned || i > 0) return;
+                  if (!scanned || !exact || i > 0) return;
                   setScanned(false);
                   choose(url);
                 }}
