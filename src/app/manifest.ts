@@ -5,6 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Minha estante",
     short_name: "Estante",
     lang: "pt-BR",
+    id: "/",
     start_url: "/",
     display: "standalone",
     background_color: "#fafafa",

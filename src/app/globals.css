@@ -433,6 +433,11 @@ progress::-moz-progress-bar { background: var(--blue); }
 .outsiders .node { width: 100%; }
 .pair > .button { flex: 1; width: auto; }
 
+.install { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.install img { border-radius: 1rem; }
+.install > :is(p, button) { grid-column: 1 / -1; }
+.install > .link { justify-self: center; margin: -.5rem 0; color: var(--soft); }
+
 /* Buscar pessoas */
 .people-search { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
 .people-search > .hint:empty { display: none; }

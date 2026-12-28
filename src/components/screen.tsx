@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { currentUser } from "@/lib/session";
 import { Bell } from "./bell";
+import { InstallSteps } from "./install-app";
 import { Nav } from "./nav";
 import { Dots, Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
@@ -33,6 +34,7 @@ async function AppMenu() {
         { label: "Histórico de empréstimos", href: "/emprestados/historico" },
         { label: "Importar por foto", href: "/foto" },
         { label: "Aparência", hint: "Claro ou escuro", panel: <ThemePicker /> },
+        { label: "Instalar app", hint: "Na tela inicial do celular", panel: <InstallSteps /> },
         {
           label: "Conta",
           hint: user?.email,

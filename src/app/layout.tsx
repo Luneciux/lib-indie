@@ -30,11 +30,18 @@ const THEME_SCRIPT = `(() => {
   addEventListener("tema", apply);
 })()`;
 
+/** Guarda o aviso de instalação do navegador, para o nosso botão usar. */
+const INSTALL_SCRIPT = `addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  window.installEvent = event;
+  dispatchEvent(new Event("installready"));
+})`;
+
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" className={body.variable} suppressHydrationWarning>
       <body>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${INSTALL_SCRIPT}` }} />
         {children}
       </body>
     </html>

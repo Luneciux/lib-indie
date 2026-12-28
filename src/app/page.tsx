@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { BookRow } from "@/components/book-row";
 import { Cover } from "@/components/cover";
 import { InfoHunter } from "@/components/info-hunter";
+import { InstallCard } from "@/components/install-app";
 import { Notices } from "@/components/notices";
 import { ReadingRow } from "@/components/reading-row";
 import { Screen } from "@/components/screen";
@@ -25,6 +26,7 @@ export default async function Home() {
     return (
       <Screen block title="Sua estante está vazia" tagline="Tire uma foto dela, peça a lista para a IA que você já usa e cole aqui.">
         <Notices notices={notices} />
+        <InstallCard />
         <Link href="/foto" className="button main">
           Importar por foto
         </Link>
@@ -58,6 +60,7 @@ export default async function Home() {
       tagline={`${items.length} ${items.length === 1 ? "livro" : "livros"}${away.length > 0 ? `, ${away.length} fora de casa` : ""}`}
     >
       <Notices notices={notices} />
+      <InstallCard />
       <Link href="/buscar" className="button main">
         Ver todos os livros
       </Link>
