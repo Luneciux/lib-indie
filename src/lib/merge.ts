@@ -16,13 +16,16 @@ import {
   reviewAudio,
 } from "@/db/schema";
 import {
+  askHouse,
   clean,
   dropEmptyHouses,
   getFamilies,
+  getHouseOwner,
   isUuid,
   joinFamily,
   leave,
   moveTo,
+  notHiddenFrom,
   UserError,
   withPeople,
   type Tx,
@@ -71,7 +74,7 @@ export async function compareFamilies(db: Db, userId: string, target: MergeTarge
       .where(
         and(
           inArray(book.ownerId, [...new Set([userId, ...to.members.map((m) => m.id)])]),
-          sql`(${book.ownerId} = ${userId} or ${book.privacy} <> 'escondido')`,
+          notHiddenFrom(userId),
         ),
       )
       .orderBy(book.title),
@@ -220,6 +223,17 @@ export async function mergeFamilies(db: Db, userId: string, target: MergeTarget,
   const busy = books.find((b) => b.lent);
   if (busy) throw new UserError(`${busy.title} está emprestado. Dê baixa antes de tirar o seu.`);
 
+  // Morar em uma casa que já tem gente depende do responsável por ela. Se foi ele quem convidou, já aceitou.
+  const [invited] =
+    "inviteId" in target
+      ? await db.select({ from: familyInvite.fromUserId }).from(familyInvite).where(eq(familyInvite.id, target.inviteId))
+      : [];
+  const home = plan.me.houseId;
+  const wanted = home ? houses.get(home) : undefined;
+  const owner = wanted ? await getHouseOwner(db, wanted) : null;
+  const asks = owner && owner.id !== invited?.from ? wanted : undefined;
+  if (home && asks) houses.delete(home);
+
   await db.transaction(async (tx) => {
     const { id: to } = plan.to;
     const { id: from } = plan.from;
@@ -281,6 +295,7 @@ export async function mergeFamilies(db: Db, userId: string, target: MergeTarget,
       if (!left.length) await tx.delete(familyHouse).where(and(eq(familyHouse.familyId, to), eq(familyHouse.houseId, old)));
     }
     if (houses.size) await dropEmptyHouses(tx, [...houses.keys()]);
+    if (asks) await askHouse(tx, userId, asks, true);
 
     for (const b of books) await dropCopy(tx, b.id, b.keep);
     await tx.update(family).set({ name }).where(eq(family.id, to));

@@ -22,9 +22,9 @@ export function HouseJoiner({ house, others }: { house: Side; others: Side[] }) 
   const [name, setName] = useState(house.name);
   const other = others.find((o) => o.id === otherId) ?? others[0]!;
   const lives = [house, other].find((s) => s.mine);
-  // Com outras contas nas duas, quem mora na outra casa precisa aceitar.
-  const ask = house.accounts.length > 0 && other.accounts.length > 0;
+  // Quem tem conta e mora na outra casa precisa aceitar.
   const guests = lives === house ? other : house;
+  const ask = lives !== undefined && guests.accounts.length > 0;
   const people = [...(lives ? ["você"] : []), ...house.accounts, ...other.accounts, ...house.saved, ...other.saved];
 
   return (
@@ -70,12 +70,10 @@ export function HouseJoiner({ house, others }: { house: Side; others: Side[] }) 
           {people.length ? `Fica uma casa só, com ${list(people)}.` : "Fica uma casa só."} Os livros continuam sendo de cada um. Não
           dá para desfazer.
         </p>
-      ) : lives ? (
-        <p className="hint">
-          {list(guests.accounts)} {guests.accounts.length === 1 ? "precisa" : "precisam"} aceitar. A casa que fica é {lives.name}, a sua.
-        </p>
       ) : (
-        <p className="hint">Há contas morando nas duas. Quem pode juntar é alguém que mora em uma delas.</p>
+        <p className="hint">
+          {list(guests.accounts)} {guests.accounts.length === 1 ? "precisa" : "precisam"} aceitar. A casa que fica é {lives?.name}, a sua.
+        </p>
       )}
     </ActionForm>
   );

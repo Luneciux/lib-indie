@@ -30,7 +30,7 @@ export async function getShelfItems(db: Db, userId: string) {
     coverUrl: b.coverUrl,
     genre: b.genre,
     themes: b.themes,
-    privacy: b.privacy,
+    privacy: b.houseOnly && b.privacy !== "escondido" ? "casa" : b.privacy,
     ownerId: b.ownerId,
     houseId: homes.get(b.ownerId) ?? null,
     addedAt: b.createdAt.getTime(),

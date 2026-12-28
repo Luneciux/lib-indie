@@ -13,15 +13,20 @@ export default async function Casa({ searchParams }: Props) {
   const { next } = await searchParams;
   const target = safePath(typeof next === "string" ? next : undefined);
   if (await getMyHouse(getDb(), user.id)) redirect(target);
-  const { houses } = await getHousehold(getDb(), user.id);
+  const { houses, members } = await getHousehold(getDb(), user.id);
+  // Casa onde já mora alguém com conta depende do responsável por ela, então não entra na lista.
+  const free = houses.filter((h) => !members.some((m) => m.houseId === h.id));
 
   return (
     <main className="welcome">
       <span className="mark">estante</span>
       <h1>Primeiro, a sua casa</h1>
       <p>É onde ficam os seus livros. O endereço ajuda a família a buscar um livro, e só ela vê.</p>
+      {houses.length > free.length && (
+        <p>Mora com alguém que já usa o app? Cadastre a sua assim mesmo e depois peça para entrar na casa dessa pessoa, em Família.</p>
+      )}
       <HouseForm
-        houses={houses.map(({ id, name }) => ({ id, name }))}
+        houses={free.map(({ id, name }) => ({ id, name }))}
         suggestion={`Casa de ${user.name.split(" ")[0]}`}
         next={target}
       />

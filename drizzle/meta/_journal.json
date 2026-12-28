@@ -78,6 +78,13 @@
       "when": 1798474928249,
       "tag": "0010_foto_da_capa",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798475287594,
+      "tag": "0011_dono_da_casa",
+      "breakpoints": true
     }
   ]
 }

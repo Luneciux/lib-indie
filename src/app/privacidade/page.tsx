@@ -29,6 +29,7 @@ export default function Privacidade() {
         <li>Quem tem conta no app pode achar você pelo nome, pela foto e por parte do e-mail, ou pelo e-mail completo, para convidar ou emprestar um livro.</li>
         <li>Suas listas, só você vê.</li>
         <li>Um livro que você marca como escondido, só você vê.</li>
+        <li>Cada casa tem uma pessoa responsável. Ela edita a casa, decide quem mora nela, pode tirar você da casa e das famílias em comum, e pode esconder da família um livro de quem mora na casa. Livro escondido assim só aparece para a casa, e o dono dele é avisado na página do livro.</li>
         <li>Seus amigos no app veem seus livros, se estão livres, e suas avaliações com os áudios, mas não com quem os livros estão.</li>
         <li>Uma família amiga vê os livros e as avaliações da sua, com os áudios, o nome de quem avaliou e a cidade, se vocês preencherem. Não vê casas, endereços, empréstimos, contatos nem livros escondidos. Qualquer pessoa da família pode aceitar ou desfazer essa amizade.</li>
         <li>Quem recebe um convite para a sua família e quer juntar as duas vê, antes de aceitar, os nomes das pessoas, as casas com endereço, quantos livros vocês têm e quais aparecem nos dois lados.</li>

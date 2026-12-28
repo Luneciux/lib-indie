@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteBook, deleteReview, finishReading, returnBook, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
+import { deleteBook, deleteReview, finishReading, returnBook, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { AudioPlayer } from "@/components/audio-player";
 import { Avatar } from "@/components/avatar";
@@ -139,6 +139,27 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       },
     );
 
+  const ownsHouse = book.houseOwner?.id === user.id;
+  if (ownsHouse && book.privacy !== "escondido")
+    items.splice(1, 0, {
+      label: book.houseOnly ? "Mostrar para a família" : "Esconder da família",
+      hint: book.houseOnly ? "Agora só a casa vê" : `Só quem mora em ${book.house} continua vendo`,
+      panel: (
+        <>
+          <p>
+            {book.houseOnly
+              ? "A família volta a ver o livro, e os amigos também."
+              : "Some da estante da família e dos amigos. Quem mora na casa continua vendo e emprestando."}
+          </p>
+          <ActionForm
+            action={setHouseOnly}
+            submit={book.houseOnly ? "Mostrar" : "Esconder"}
+            hidden={{ bookId: book.id, ...(!book.houseOnly && { houseOnly: "on" }) }}
+          />
+        </>
+      ),
+    });
+
   return (
     <Screen
       back="/"
@@ -155,9 +176,10 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             {book.house && `, ${book.house}`}
           </p>
         )}
-        {(book.genre || book.themes.length > 0 || book.privacy !== "aberto") && (
+        {(book.genre || book.themes.length > 0 || book.privacy !== "aberto" || book.houseOnly) && (
           <div className="chips wrap">
             {book.privacy !== "aberto" && <span>{privacy.label}</span>}
+            {book.houseOnly && <span>Só a casa vê</span>}
             {book.genre && <Link href={`/buscar?genre=${encodeURIComponent(book.genre)}`}>{book.genre}</Link>}
             {book.themes.map((t) => (
               <Link key={t} href={`/buscar?theme=${encodeURIComponent(t)}`}>
@@ -165,6 +187,9 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
               </Link>
             ))}
           </div>
+        )}
+        {book.houseOnly && book.isMine && !ownsHouse && (
+          <p className="hint">{book.houseOwner?.name ?? "O responsável pela casa"} escondeu este livro da família.</p>
         )}
         {book.notes && <p className="notes">{book.notes}</p>}
       </section>

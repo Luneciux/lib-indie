@@ -98,7 +98,7 @@ export async function friendsOfMine(db: Db, userId: string) {
     })
     .from(book)
     .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
-    .where(and(inArray(book.ownerId, owners), ne(book.privacy, "escondido")))
+    .where(and(inArray(book.ownerId, owners), ne(book.privacy, "escondido"), eq(book.houseOnly, false)))
     .orderBy(asc(book.title));
   return groups.map((g) => ({ ...g, books: books.filter((b) => g.members.includes(b.ownerId)).map((b) => ({ ...b, lent: b.lent && g.kind === "amigo" })) }));
 }

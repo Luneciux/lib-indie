@@ -13,6 +13,7 @@ import {
   friendship,
   house,
   houseInvite,
+  houseRequest,
   invite,
   loan,
   person,
@@ -48,10 +49,19 @@ const openLoan = and(eq(loan.bookId, book.id), isNull(loan.returnedAt));
 // Amigos: veem quais livros existem e se estão disponíveis, nunca com quem estão.
 // Só o dono edita ou apaga um livro.
 // Livro bloqueado só o dono empresta; livro escondido só o dono vê.
+// Cada casa tem um responsável: ele edita a casa, decide quem mora nela e pode deixar um livro
+// de quem mora com ele visível só para a casa (house-owner.ts).
+
+const sameHouse = (userId: string) =>
+  sql`exists (select 1 from ${resident} mine join ${resident} theirs on theirs.house_id = mine.house_id where mine.user_id = ${userId} and theirs.user_id = ${book.ownerId})`;
+
+/** Livro meu, ou de outra pessoa que não o escondeu de mim. */
+export const notHiddenFrom = (userId: string) =>
+  or(eq(book.ownerId, userId), and(ne(book.privacy, "escondido"), or(eq(book.houseOnly, false), sameHouse(userId))));
 
 /** Os livros da casa que a pessoa pode ver. */
 export const visibleTo = (userId: string, household: string[]) =>
-  and(inArray(book.ownerId, household), or(eq(book.ownerId, userId), ne(book.privacy, "escondido")));
+  and(inArray(book.ownerId, household), notHiddenFrom(userId));
 
 const houseColumns = { id: house.id, name: house.name, address: house.address };
 
@@ -72,7 +82,7 @@ export async function withPeople<T extends { id: string }>(db: Db, rows: T[]) {
   const ids = rows.map((f) => f.id);
   const [members, houses] = await Promise.all([
     db
-      .select({ familyId: familyMember.familyId, member: { ...personColumns, houseId: resident.houseId } })
+      .select({ familyId: familyMember.familyId, member: { ...personColumns, houseId: resident.houseId, ownsHouse: resident.isOwner } })
       .from(familyMember)
       .innerJoin(user, eq(user.id, familyMember.userId))
       .leftJoin(resident, eq(resident.userId, user.id))
@@ -133,12 +143,20 @@ export async function getHousehold(db: Db, userId: string) {
   const [families, [me], mine] = await Promise.all([
     getFamilies(db, userId),
     db.select(personColumns).from(user).where(eq(user.id, userId)),
-    db.select(houseColumns).from(resident).innerJoin(house, eq(house.id, resident.houseId)).where(eq(resident.userId, userId)),
+    db
+      .select({ house: houseColumns, ownsHouse: resident.isOwner })
+      .from(resident)
+      .innerJoin(house, eq(house.id, resident.houseId))
+      .where(eq(resident.userId, userId)),
   ]);
+  const home = mine[0];
   return {
     families,
-    members: unique([...(me ? [{ ...me, houseId: mine[0]?.id ?? null }] : []), ...families.flatMap((f) => f.members)]),
-    houses: unique([...mine, ...families.flatMap((f) => f.houses)]),
+    members: unique([
+      ...(me ? [{ ...me, houseId: home?.house.id ?? null, ownsHouse: home?.ownsHouse ?? null }] : []),
+      ...families.flatMap((f) => f.members),
+    ]),
+    houses: unique([...(home ? [home.house] : []), ...families.flatMap((f) => f.houses)]),
   };
 }
 
@@ -183,7 +201,12 @@ export async function getBook(db: Db, userId: string, bookId: string) {
     .innerJoin(user, eq(user.id, book.ownerId))
     .where(and(eq(book.id, bookId), visibleTo(userId, await householdIds(db, userId))));
   if (!row) return null;
-  const [{ members, houses }, people] = await Promise.all([getHousehold(db, userId), getPeople(db, userId)]);
+  const [{ members, houses }, people, ownerHouse] = await Promise.all([
+    getHousehold(db, userId),
+    getPeople(db, userId),
+    getMyHouse(db, row.book.ownerId),
+  ]);
+  const houseOwner = ownerHouse && (await getHouseOwner(db, ownerHouse.id));
   const home = (id: string | null | undefined) => houses.find((h) => h.id === id);
   const rows = await db
     .select({ loan, person })
@@ -207,6 +230,8 @@ export async function getBook(db: Db, userId: string, bookId: string) {
     ...row.book,
     ownerName: row.ownerName,
     isMine: row.book.ownerId === userId,
+    /** Responsável pela casa de quem é dono do livro. */
+    houseOwner,
     house: home(members.find((m) => m.id === row.book.ownerId)?.houseId)?.name ?? null,
     loan: loans.find((l) => !l.returnedAt) ?? null,
     history: loans.filter((l) => l.returnedAt),
@@ -599,10 +624,15 @@ export async function joinFamily(tx: Tx, userId: string, familyId: string) {
 /** Passa a morar em uma casa, que entra em todas as minhas famílias. */
 export async function moveTo(tx: Tx, userId: string, houseId: string) {
   const [before] = await tx.select().from(resident).where(eq(resident.userId, userId));
-  await tx
-    .insert(resident)
-    .values({ userId, houseId })
-    .onConflictDoUpdate({ target: resident.userId, set: { houseId } });
+  if (before?.houseId !== houseId) {
+    await tx
+      .insert(resident)
+      .values({ userId, houseId })
+      .onConflictDoUpdate({ target: resident.userId, set: { houseId, isOwner: false } });
+    await ensureOwner(tx, houseId);
+    // Quem mudou de casa não espera mais resposta de outra.
+    await tx.delete(houseRequest).where(eq(houseRequest.userId, userId));
+  }
   const mine = await tx.select({ familyId: familyMember.familyId }).from(familyMember).where(eq(familyMember.userId, userId));
   if (mine.length)
     await tx
@@ -614,8 +644,41 @@ export async function moveTo(tx: Tx, userId: string, houseId: string) {
     await tx
       .delete(houseInvite)
       .where(and(eq(houseInvite.houseId, before.houseId), eq(houseInvite.fromUserId, userId)));
+    await ensureOwner(tx, before.houseId);
     await dropEmptyHouses(tx, [before.houseId]);
   }
+}
+
+/** Se a casa ficou sem responsável, passa para a conta mais antiga que mora nela. */
+async function ensureOwner(tx: Tx, houseId: string) {
+  if (await getHouseOwner(tx, houseId)) return;
+  const [next] = await tx
+    .select({ id: resident.userId })
+    .from(resident)
+    .innerJoin(user, eq(user.id, resident.userId))
+    .where(eq(resident.houseId, houseId))
+    .orderBy(asc(user.createdAt), asc(user.id))
+    .limit(1);
+  if (next) await tx.update(resident).set({ isOwner: true }).where(eq(resident.userId, next.id));
+}
+
+/** Quem responde pela casa. Null quando ninguém com conta mora nela. */
+export async function getHouseOwner(db: Db | Tx, houseId: string): Promise<Person | null> {
+  const [owner] = await db
+    .select(personColumns)
+    .from(resident)
+    .innerJoin(user, eq(user.id, resident.userId))
+    .where(and(eq(resident.houseId, houseId), eq(resident.isOwner, true)));
+  return owner ?? null;
+}
+
+/** A minha casa, se eu for responsável por ela. */
+export async function requireMyHouse(db: Db, userId: string) {
+  const mine = await getMyHouse(db, userId);
+  if (!mine) throw new UserError("Cadastre a sua casa primeiro.");
+  const owner = await getHouseOwner(db, mine.id);
+  if (owner?.id !== userId) throw new UserError(`Só ${owner?.name ?? "o responsável"}, responsável pela casa, pode fazer isso.`);
+  return mine;
 }
 
 /** Apaga, entre estas casas, as que ficaram sem família e sem morador com conta. */
@@ -795,8 +858,7 @@ export async function answerFamilyInvite(db: Db, userId: string, inviteId: strin
 
 /** Chama alguém para morar na minha casa. */
 export async function inviteToHouse(db: Db, userId: string, toUserId: string) {
-  const mine = await getMyHouse(db, userId);
-  if (!mine) throw new UserError("Cadastre a sua casa primeiro.");
+  const mine = await requireMyHouse(db, userId);
   await requireUser(db, toUserId);
   if ((await getMyHouse(db, toUserId))?.id === mine.id) throw new UserError("Essa pessoa já mora com você.");
   const sent = await db
@@ -905,7 +967,7 @@ export async function cancelFriendRequest(db: Db, userId: string, toUserId: stri
 
 /** Tudo que espera uma resposta minha. */
 export async function getNotices(db: Db, userId: string) {
-  const [invited, friends, houses, links] = await Promise.all([
+  const [invited, friends, houses, links, requests] = await Promise.all([
     db
       .select({ id: familyInvite.id, familyId: family.id, familyName: family.name, fromName: user.name, fromEmail: user.email })
       .from(familyInvite)
@@ -933,6 +995,7 @@ export async function getNotices(db: Db, userId: string) {
       .innerJoin(user, eq(user.id, familyLinkRequest.fromUserId))
       .where(eq(familyLinkRequest.toUserId, userId))
       .orderBy(asc(familyLinkRequest.createdAt)),
+    getHouseRequests(db, userId),
   ]);
   // O convite para a casa já leva para a família: o da família só aparece se a pessoa recusar a casa.
   const covered = houses.length
@@ -955,10 +1018,30 @@ export async function getNotices(db: Db, userId: string) {
           .orderBy(asc(familyMember.joinedAt))
       : [];
   const myHouse = houses.length ? await getMyHouse(db, userId) : null;
-  return { families, friends, houses, links, mine, myHouse, count: families.length + friends.length + houses.length + links.length };
+  const all = [families, friends, houses, links, requests];
+  return { families, friends, houses, links, requests, mine, myHouse, count: all.reduce((sum, x) => sum + x.length, 0) };
 }
 
 // ---- Casas ----
+
+/** Quem pediu para morar na casa pela qual eu respondo. */
+async function getHouseRequests(db: Db, userId: string) {
+  return db
+    .select({ id: user.id, fromName: user.name, fromEmail: user.email, houseName: house.name, merge: houseRequest.merge })
+    .from(houseRequest)
+    .innerJoin(resident, and(eq(resident.houseId, houseRequest.houseId), eq(resident.userId, userId), eq(resident.isOwner, true)))
+    .innerJoin(house, eq(house.id, houseRequest.houseId))
+    .innerJoin(user, eq(user.id, houseRequest.userId))
+    .orderBy(asc(houseRequest.createdAt));
+}
+
+/** Pede para morar em uma casa. Um pedido novo toma o lugar do anterior. */
+export async function askHouse(db: Db | Tx, userId: string, houseId: string, merge = false) {
+  await db
+    .insert(houseRequest)
+    .values({ userId, houseId, merge })
+    .onConflictDoUpdate({ target: houseRequest.userId, set: { houseId, merge, createdAt: new Date() } });
+}
 
 async function checkHouse(db: Db, userId: string, houseId: string) {
   const { houses } = await getHousehold(db, userId);
@@ -980,14 +1063,25 @@ export async function addHouse(db: Db, userId: string, familyId: string, input: 
   });
 }
 
-/** Diz onde eu moro: uma casa que já existe ou uma nova. Ela passa a fazer parte de todas as minhas famílias. */
+/**
+ * Diz onde eu moro: uma casa que já existe ou uma nova. Ela passa a fazer parte de todas as minhas famílias.
+ * Se alguém com conta já mora na casa, vira um pedido, e devolve o nome de quem precisa aceitar.
+ */
 export async function setMyHouse(db: Db, userId: string, houseId: string, input: { name: string; address: string }) {
-  if (houseId) await checkHouse(db, userId, houseId);
+  if (houseId) {
+    await checkHouse(db, userId, houseId);
+    const owner = await getHouseOwner(db, houseId);
+    if (owner && (await getMyHouse(db, userId))?.id !== houseId) {
+      await askHouse(db, userId, houseId);
+      return owner.name;
+    }
+  }
   const values = houseId ? null : houseValues(input);
   await db.transaction(async (tx) => {
     const id = values ? (await tx.insert(house).values(values).returning({ id: house.id }))[0]!.id : houseId;
     await moveTo(tx, userId, id);
   });
+  return null;
 }
 
 export async function getMyHouse(db: Db, userId: string) {
@@ -1001,6 +1095,8 @@ export async function getMyHouse(db: Db, userId: string) {
 
 export async function updateHouse(db: Db, userId: string, houseId: string, input: { name: string; address: string }) {
   await checkHouse(db, userId, houseId);
+  const owner = await getHouseOwner(db, houseId);
+  if (owner && owner.id !== userId) throw new UserError(`Só ${owner.name}, responsável pela casa, pode editar.`);
   await db.update(house).set(houseValues(input)).where(eq(house.id, houseId));
 }
 
@@ -1008,7 +1104,7 @@ export async function updateHouse(db: Db, userId: string, houseId: string, input
  * A casa antiga vira a outra: quem está nela sem conta vai junto, e ela sai das minhas famílias.
  * Onde ainda houver alguém com conta morando nela, ela continua como está.
  */
-async function absorbHouse(tx: Tx, userId: string, old: string, into: string) {
+export async function absorbHouse(tx: Tx, userId: string, old: string, into: string) {
   const [before] = await tx.select().from(house).where(eq(house.id, old));
   await tx
     .update(person)
@@ -1040,28 +1136,29 @@ async function absorbHouse(tx: Tx, userId: string, old: string, into: string) {
 }
 
 /**
- * Junta duas casas da mesma família. Ninguém com conta muda de casa sem querer: se outras pessoas
- * moram nas duas, quem mora na outra recebe um pedido. Devolve os nomes de quem precisa aceitar.
+ * Junta duas casas da mesma família. A que fica é a minha, e só o responsável por ela pode juntar.
+ * Ninguém com conta muda de casa sem querer: quem mora na outra recebe um pedido.
+ * Devolve os nomes de quem precisa aceitar.
  */
 export async function joinHouses(db: Db, userId: string, input: { houseId: string; otherId: string; name: string }) {
   const { families, members } = await getHousehold(db, userId);
+  const home = members.find((m) => m.id === userId)?.houseId;
   let [keep, drop] = [input.houseId, input.otherId];
   const together = families.some((f) => [keep, drop].every((id) => f.houses.some((h) => h.id === id)));
   if (keep === drop || !together) throw new UserError("Escolha duas casas da mesma família.");
   const { name } = houseValues({ name: input.name, address: "" });
-  const others = (id: string) => members.filter((m) => m.houseId === id && m.id !== userId);
-  if (others(drop).length && !others(keep).length) [keep, drop] = [drop, keep];
+  if (drop === home) [keep, drop] = [drop, keep];
+  if (keep === home) await requireMyHouse(db, userId);
 
-  const guests = others(drop);
+  const guests = members.filter((m) => m.houseId === drop);
+  if (keep !== home && members.some((m) => m.houseId === keep || m.houseId === drop))
+    throw new UserError("Peça para o responsável por uma delas juntar as duas.");
   if (guests.length) {
-    const home = members.find((m) => m.id === userId)?.houseId;
-    if (home !== keep && home !== drop) throw new UserError("Peça para alguém que mora em uma delas juntar as duas.");
-    const asked = home === keep ? guests : others(keep);
     await db
       .insert(houseInvite)
-      .values(asked.map((m) => ({ houseId: home, fromUserId: userId, toUserId: m.id, merge: true })))
+      .values(guests.map((m) => ({ houseId: keep, fromUserId: userId, toUserId: m.id, merge: true })))
       .onConflictDoUpdate({ target: [houseInvite.houseId, houseInvite.toUserId], set: { fromUserId: userId, merge: true } });
-    return asked.map((m) => m.name);
+    return guests.map((m) => m.name);
   }
   await db.transaction(async (tx) => {
     await absorbHouse(tx, userId, drop, keep);

@@ -5,6 +5,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { friendsOfMine } from "@/lib/family-links";
+import * as owners from "@/lib/house-owner";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
 import { titleKey } from "@/lib/title";
@@ -35,6 +36,12 @@ const makeFamily = async (a: string, b: string) => {
   return id;
 };
 const live = (who: string, name: string, address = "") => lib.setMyHouse(db, who, "", { name, address });
+/** Pede para morar com alguém, que responde pela casa e aceita. */
+const moveIn = async (who: string, owner: string) => {
+  const { id } = (await lib.getMyHouse(db, owner))!;
+  expect(await lib.setMyHouse(db, who, id, { name: "", address: "" })).toBe(owner);
+  await owners.answerHouseRequest(db, owner, who, true);
+};
 const familyOf = async (who: string) => (await lib.getFamily(db, who))!;
 
 test("empresta, mostra com quem está e volta para a estante", async () => {
@@ -342,7 +349,7 @@ test("quem divide a casa sai da família e a casa fica nas duas pontas", async (
   await live("bia", "Kitnet");
   const fam = await makeFamily("ana", "bia");
   const id = (await lib.getMyHouse(db, "ana"))!.id;
-  await lib.setMyHouse(db, "bia", id, { name: "", address: "" });
+  await moveIn("bia", "ana");
   await lib.leaveFamily(db, "bia", fam);
   expect((await lib.getMyHouse(db, "bia"))!.id).toBe(id);
   expect((await familyOf("ana")).houses.map((h) => h.name)).toEqual(["Casa", "Kitnet"]);

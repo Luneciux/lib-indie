@@ -13,7 +13,8 @@ export type ShelfItem = {
   outside: boolean;
   genre: string;
   themes: string[];
-  privacy: "aberto" | "bloqueado" | "escondido";
+  /** casa: o responsável escondeu da família, só a casa vê. */
+  privacy: "aberto" | "bloqueado" | "escondido" | "casa";
   late: boolean;
   lists: string[];
   /** Média das avaliações da família, de 0 a 100. */

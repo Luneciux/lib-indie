@@ -6,11 +6,14 @@ import {
   cancelFamilyInvite,
   cancelFriendRequest,
   cancelHouseInvite,
+  cancelHouseRequest,
   createFamily,
   deletePerson,
   leaveFamily,
+  passHouse,
   removeFriend,
   removeHouse,
+  removeResident,
   renameFamily,
   setMyHouse,
   updateHouse,
@@ -26,6 +29,7 @@ import { PersonNode, type Node } from "@/components/person-node";
 import { Screen } from "@/components/screen";
 import { Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
+import { getMyHouseRequest, getResidents } from "@/lib/house-owner";
 import {
   familyChoices,
   getFriends,
@@ -72,7 +76,7 @@ export default async function Familia({ searchParams }: Props) {
   const user = await requireUser("/familia");
   const db = getDb();
   if (!(await getMyHouse(db, user.id))) redirect("/casa?next=/familia");
-  const [{ f }, { families, houses: allHouses, members: household }, friends, everyone, shelf, notices, asked, toHouse] = await Promise.all([
+  const [{ f }, { families, houses: allHouses, members: household }, friends, everyone, shelf, notices, asked, toHouse, wanted, roommates] = await Promise.all([
     searchParams,
     getHousehold(db, user.id),
     getFriends(db, user.id),
@@ -81,11 +85,17 @@ export default async function Familia({ searchParams }: Props) {
     getNotices(db, user.id),
     getSentFriendRequests(db, user.id),
     getSentHouseInvites(db, user.id),
+    getMyHouseRequest(db, user.id),
+    getResidents(db, user.id),
   ]);
   const family = families.find((x) => x.id === f) ?? families[0] ?? null;
-  const members = family?.members ?? [{ id: user.id, name: user.name, image: user.image ?? null, houseId: allHouses[0]?.id ?? null }];
+  const relatives = family?.members ?? [];
+  // Quem mora comigo aparece mesmo sem ser desta família.
+  const members = [...relatives, ...roommates.filter((r) => !relatives.some((m) => m.id === r.id))];
   const houses = family?.houses ?? allHouses;
   const myHouseId = members.find((m) => m.id === user.id)?.houseId ?? null;
+  const ownsMine = members.some((m) => m.id === user.id && m.ownsHouse);
+  const taken = (houseId: string) => household.some((m) => m.houseId === houseId && m.id !== user.id);
   // As pessoas desta família e as que cadastrei antes de elas terem uma.
   const people = everyone.filter((p) => p.inFamily && (p.familyId === (family?.id ?? null) || !p.familyId));
   const strangers = everyone.filter((p) => !p.inFamily);
@@ -97,6 +107,37 @@ export default async function Familia({ searchParams }: Props) {
   });
   const lent = shelf.filter((b) => b.loan);
 
+  /** O que o responsável pela casa pode fazer com quem mora nela. */
+  const manage = (m: (typeof members)[number]): SheetItem[] => [
+    {
+      label: "Passar a casa para esta pessoa",
+      hint: "Ela passa a decidir quem mora nela e quais livros a família vê",
+      panel: (
+        <>
+          <p>Você continua morando na casa, mas deixa de ser responsável por ela.</p>
+          <ActionForm action={passHouse} submit={`Passar para ${m.name}`} hidden={{ userId: m.id }} />
+        </>
+      ),
+    },
+    {
+      label: "Tirar da casa",
+      danger: true,
+      panel: (
+        <ActionForm action={removeResident} submit={`Tirar ${m.name}`} tone="danger" hidden={{ userId: m.id }}>
+          <p>A conta e os livros continuam com {m.name}, que vai cadastrar outra casa quando abrir o app.</p>
+          {families.some((x) => x.members.some((y) => y.id === m.id)) && (
+            <label className="check">
+              <input type="checkbox" name="fromFamilies" />
+              <span>
+                Tirar também da família
+                <small>Vocês deixam de ver os livros um do outro. Vale para todas as famílias que vocês têm em comum.</small>
+              </span>
+            </label>
+          )}
+        </ActionForm>
+      ),
+    },
+  ];
   const account = (m: (typeof members)[number]): Node => {
     const isMe = m.id === user.id;
     return {
@@ -105,7 +146,14 @@ export default async function Familia({ searchParams }: Props) {
       initial: m.name,
       image: m.image,
       kind: "account",
-      note: isMe ? `${m.name}, é a sua conta` : "Tem conta no app",
+      tag: m.ownsHouse ? "responsável" : undefined,
+      note: [
+        isMe ? `${m.name}, é a sua conta` : "Tem conta no app",
+        m.ownsHouse && "responsável pela casa",
+        family && !relatives.some((r) => r.id === m.id) && "não está nesta família",
+      ]
+        .filter(Boolean)
+        .join(", "),
       books: lent.filter((b) => b.loan!.borrowerId === m.id),
       items: isMe
         ? [
@@ -116,6 +164,7 @@ export default async function Familia({ searchParams }: Props) {
                 <>
                   {houses.length > 1 && (
                     <ActionForm action={setMyHouse} submit="Morar nesta casa" hidden={{ next: "/familia" }}>
+                      <p className="hint">Se já mora alguém com conta nela, o responsável precisa aceitar.</p>
                       <label>
                         Casa
                         <select name="houseId" defaultValue={m.houseId ?? ""}>
@@ -128,6 +177,9 @@ export default async function Familia({ searchParams }: Props) {
                       </label>
                     </ActionForm>
                   )}
+                  {ownsMine && roommates.length > 1 && (
+                    <p className="hint">Se você se mudar, outra pessoa que mora na casa passa a responder por ela.</p>
+                  )}
                   <ActionForm action={setMyHouse} submit="Criar e mudar" tone="quiet" hidden={{ next: "/familia" }}>
                     <HouseFields />
                   </ActionForm>
@@ -135,7 +187,7 @@ export default async function Familia({ searchParams }: Props) {
               ),
             },
           ]
-        : [history(`user:${m.id}`)],
+        : [history(`user:${m.id}`), ...(ownsMine && m.houseId === myHouseId ? manage(m) : [])],
     };
   };
   const saved = (p: (typeof people)[number]): Node => ({
@@ -229,7 +281,7 @@ export default async function Familia({ searchParams }: Props) {
     const leaves = residents(h.id);
     const elsewhere = families.filter((x) => x.id !== family?.id && x.houses.some((y) => y.id === h.id)).map((x) => x.name);
     const items: SheetItem[] = [
-      ...(h.id === myHouseId
+      ...(h.id === myHouseId && ownsMine
         ? [
             {
               label: "Convidar quem mora aqui",
@@ -239,16 +291,25 @@ export default async function Familia({ searchParams }: Props) {
           ]
         : []),
       { label: "Adicionar pessoa", hint: "Só o nome, sem conta no app", panel: personForm(h.id, true) },
-      {
-        label: "Editar casa",
-        panel: (
-          <ActionForm action={updateHouse} submit="Salvar" hidden={{ houseId: h.id }}>
-            <HouseFields name={h.name} address={h.address} />
-          </ActionForm>
-        ),
-      },
+      ...((h.id === myHouseId ? ownsMine : !taken(h.id))
+        ? [
+            {
+              label: "Editar casa",
+              panel: (
+                <ActionForm action={updateHouse} submit="Salvar" hidden={{ houseId: h.id }}>
+                  <HouseFields name={h.name} address={h.address} />
+                </ActionForm>
+              ),
+            },
+          ]
+        : []),
     ];
-    const others = houses.filter((x) => x.id !== h.id);
+    // Entre duas casas, uma é a minha, e eu respondo por ela, ou ninguém com conta mora nelas.
+    const others = houses.filter(
+      (x) =>
+        x.id !== h.id &&
+        ([h.id, x.id].includes(myHouseId ?? "") ? ownsMine : !taken(h.id) && !taken(x.id)),
+    );
     if (family && others.length)
       items.push({
         label: "Juntar com outra casa",
@@ -267,7 +328,7 @@ export default async function Familia({ searchParams }: Props) {
           </>
         ),
       });
-    return { ...h, leaves, elsewhere, items };
+    return { ...h, leaves, elsewhere, items, owner: members.find((m) => m.houseId === h.id && m.ownsHouse) };
   };
   const branches = houses.map(house);
   const loose = residents(null);
@@ -380,7 +441,10 @@ export default async function Familia({ searchParams }: Props) {
                   }
                   items={b.items}
                 >
-                  <p className="hint">{b.address || "Sem endereço"}</p>
+                  <p className="hint">
+                    {b.address || "Sem endereço"}
+                    {b.owner && `. Responsável: ${b.owner.id === user.id ? "você" : b.owner.name}`}
+                  </p>
                 </Sheet>
                 <ul className="leaves">
                   {b.leaves.map((l) => (
@@ -389,8 +453,8 @@ export default async function Familia({ searchParams }: Props) {
                     </li>
                   ))}
                   <li>
-                    <Sheet title={`Adicionar em ${b.name}`} triggerClass="node" trigger={<Plus label="Pessoa" />} items={b.id === myHouseId ? b.items.slice(0, 2) : []}>
-                      {b.id !== myHouseId && personForm(b.id, true)}
+                    <Sheet title={`Adicionar em ${b.name}`} triggerClass="node" trigger={<Plus label="Pessoa" />} items={b.id === myHouseId && ownsMine ? b.items.slice(0, 2) : []}>
+                      {!(b.id === myHouseId && ownsMine) && personForm(b.id, true)}
                     </Sheet>
                   </li>
                 </ul>
@@ -434,10 +498,19 @@ export default async function Familia({ searchParams }: Props) {
           {familyForm("Criar família")}
         </section>
       )}
-      {sent.length + toHouse.length > 0 && (
+      {(sent.length + toHouse.length > 0 || wanted) && (
         <section className="card">
           <h2>Convites sem resposta</h2>
           <ul className="people">
+            {wanted && (
+              <li>
+                <span className="who">
+                  {wanted.name}
+                  <small>Você pediu para morar nela</small>
+                </span>
+                <ActionForm action={cancelHouseRequest} submit="Cancelar" pendingLabel="Cancelando…" tone="quiet" />
+              </li>
+            )}
             {toHouse.map((i) => (
               <li key={i.id}>
                 <span className="who">

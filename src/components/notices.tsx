@@ -4,10 +4,12 @@ import {
   acceptFamilyLink,
   acceptFriend,
   acceptHouseInvite,
+  acceptHouseRequest,
   declineFamilyInvite,
   declineFamilyLink,
   declineFriend,
   declineHouseInvite,
+  declineHouseRequest,
 } from "@/app/actions";
 import type { getNotices } from "@/lib/library";
 import { ActionForm } from "./action-form";
@@ -40,6 +42,21 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
                 </label>
               )}
             </ActionForm>
+          </div>
+        </section>
+      ))}
+      {notices.requests.map((r) => (
+        <section key={r.id} className="card notice">
+          <h2>
+            {r.fromName} pediu para morar em {r.houseName}
+          </h2>
+          <p className="hint">
+            {r.fromEmail}. Você responde por essa casa.
+            {r.merge && " As duas casas viram uma só, com quem está nelas. Não dá para desfazer."}
+          </p>
+          <div className="answers">
+            <ActionForm action={declineHouseRequest} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ fromId: r.id }} />
+            <ActionForm action={acceptHouseRequest} submit="Aceitar" pendingLabel="Aceitando…" hidden={{ fromId: r.id }} />
           </div>
         </section>
       ))}

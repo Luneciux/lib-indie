@@ -6,6 +6,7 @@ import { getDb } from "@/db";
 import { appUrl } from "@/lib/auth";
 import { lookUp } from "@/lib/book-search";
 import * as links from "@/lib/family-links";
+import * as owners from "@/lib/house-owner";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
 import { mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
@@ -198,8 +199,11 @@ export async function addHouse(_: Result, form: FormData): Promise<Result> {
 }
 
 export async function setMyHouse(_: Result, form: FormData): Promise<Result> {
-  const result = await run((userId) => lib.setMyHouse(getDb(), userId, field(form, "houseId"), houseFrom(form)));
-  if (result.error) return result;
+  const result = await run(async (userId) => {
+    const owner = await lib.setMyHouse(getDb(), userId, field(form, "houseId"), houseFrom(form));
+    if (owner) return { info: `Pedido enviado para ${owner}, responsável pela casa. Você muda quando for aceito.` };
+  });
+  if (result.error || result.info) return result;
   redirect(safePath(field(form, "next")));
 }
 
@@ -209,6 +213,30 @@ export async function updateHouse(_: Result, form: FormData): Promise<Result> {
 
 export async function removeHouse(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.removeHouse(getDb(), userId, field(form, "familyId"), field(form, "houseId")));
+}
+
+export async function passHouse(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => owners.passHouse(getDb(), userId, field(form, "userId")));
+}
+
+export async function removeResident(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => owners.removeResident(getDb(), userId, field(form, "userId"), form.has("fromFamilies")));
+}
+
+export async function setHouseOnly(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => owners.setHouseOnly(getDb(), userId, field(form, "bookId"), form.has("houseOnly")));
+}
+
+export async function acceptHouseRequest(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => owners.answerHouseRequest(getDb(), userId, field(form, "fromId"), true));
+}
+
+export async function declineHouseRequest(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => owners.answerHouseRequest(getDb(), userId, field(form, "fromId"), false));
+}
+
+export async function cancelHouseRequest(): Promise<Result> {
+  return run((userId) => owners.cancelHouseRequest(getDb(), userId));
 }
 
 export async function joinHouses(_: Result, form: FormData): Promise<Result> {

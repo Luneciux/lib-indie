@@ -170,8 +170,30 @@ export const resident = pgTable(
     houseId: uuid("house_id")
       .notNull()
       .references(() => house.id, { onDelete: "cascade" }),
+    /** Responsável pela casa: decide quem mora nela e quais livros a família vê. Um por casa. */
+    isOwner: boolean("is_owner").notNull().default(false),
   },
-  (t) => [index("resident_house_idx").on(t.houseId)],
+  (t) => [
+    index("resident_house_idx").on(t.houseId),
+    uniqueIndex("resident_one_owner_idx").on(t.houseId).where(sql`${t.isOwner}`),
+  ],
+);
+
+/** Alguém da família quer morar em uma casa, e o responsável por ela ainda não respondeu. */
+export const houseRequest = pgTable(
+  "house_request",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    houseId: uuid("house_id")
+      .notNull()
+      .references(() => house.id, { onDelete: "cascade" }),
+    /** A casa de quem pede é a mesma: as duas viram uma. */
+    merge: boolean("merge").notNull().default(false),
+    createdAt: now("created_at"),
+  },
+  (t) => [index("house_request_house_idx").on(t.houseId)],
 );
 
 /** Uma pessoa pode participar de várias famílias. Os livros dela aparecem em todas. */
@@ -321,6 +343,8 @@ export const book = pgTable(
       .default(sql`'{}'::text[]`),
     genreCheckedAt: when("genre_checked_at"),
     /** aberto: a família vê e empresta; bloqueado: vê, mas só o dono empresta; escondido: só o dono vê. */
+    /** O responsável pela casa escondeu da família: só quem mora com o dono do livro vê. */
+    houseOnly: boolean("house_only").notNull().default(false),
     privacy: text("privacy", { enum: ["aberto", "bloqueado", "escondido"] })
       .notNull()
       .default("aberto"),

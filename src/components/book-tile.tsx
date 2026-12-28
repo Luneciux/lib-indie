@@ -4,6 +4,7 @@ import type { ShelfItem } from "@/lib/shelf-filter";
 import { Cover } from "./cover";
 
 const PRIVACY = {
+  casa: { label: "só a casa vê", icon: "M4 11l8-7 8 7M6 9.5V20h12V9.5" },
   bloqueado: { label: "bloqueado", icon: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" },
   escondido: { label: "escondido da família", icon: "M4 4l16 16M9.5 5.4A10 10 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.5 3.7M6 7.5A13 13 0 0 0 2.5 12c1 2.5 4.5 7 9.5 7a9.5 9.5 0 0 0 4-.9" },
 };
