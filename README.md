@@ -10,7 +10,7 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Empréstimos**: busca de quem pegou, entre a família, os amigos, qualquer pessoa com conta no app ou só um nome, para quem não tem conta.
 - **Histórico**: tudo que saiu e voltou, por pessoa e por livro.
 - **Listas**: agrupam livros da estante. Só quem criou vê.
-- **Casa e família**: cada pessoa cria a própria casa ao entrar e a leva junto quando entra em uma família. A mesma casa pode fazer parte de várias famílias: os livros de quem mora nela aparecem em todas, mas uma família não vê os livros, as casas nem as pessoas da outra. Quem já tem conta é achado pela busca e responde pelo sino de avisos; para os outros há um link. Na família, todos emprestam e dão baixa. Só o dono edita ou apaga um livro.
+- **Casa e família**: cada pessoa cria a própria casa ao entrar e a leva junto quando entra em uma família. A mesma casa pode fazer parte de várias famílias: os livros de quem mora nela aparecem em todas, mas uma família não vê os livros, as casas nem as pessoas da outra. Quem já tem conta é achado pela busca e responde pelo sino de avisos; para os outros há um link. Na família, todos emprestam e dão baixa. Só o dono edita ou apaga um livro. Quem está em mais de uma família vê todas juntas em um grafo só, ligadas pelas casas em comum (`/familia/todas`).
 - **Amigos**: veem sua estante e quais livros estão livres, mas não com quem estão.
 - **Foto da estante**: o app dá um prompt pronto. A pessoa manda o prompt e a foto para a IA que já usa (Gemini, ChatGPT, Claude), cola o JSON da resposta e confere a lista antes de salvar. O app não chama nenhuma IA.
 

@@ -17,11 +17,11 @@ import {
   updatePerson,
 } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
-import { Avatar } from "@/components/avatar";
-import { Cover } from "@/components/cover";
+import { FamilyTabs } from "@/components/family-tabs";
 import { Notices } from "@/components/notices";
 import { PeopleInviter } from "@/components/people-inviter";
 import { PersonFields } from "@/components/person-fields";
+import { PersonNode, type Node } from "@/components/person-node";
 import { Screen } from "@/components/screen";
 import { Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
@@ -36,12 +36,9 @@ import {
   getSentHouseInvites,
   getSentInvites,
   getShelf,
-  type ShelfBook,
 } from "@/lib/library";
 import { requireUser } from "@/lib/session";
 
-type Kind = "account" | "saved" | "outside";
-type Node = { key: string; name: string; initial?: string; image?: string | null; kind: Kind; note: string; items: SheetItem[]; books: ShelfBook[] };
 type Props = { searchParams: Promise<{ f?: string | string[] }> };
 
 function HouseFields({ name, address }: { name?: string; address?: string }) {
@@ -56,48 +53,6 @@ function HouseFields({ name, address }: { name?: string; address?: string }) {
         <input name="address" maxLength={300} autoComplete="off" defaultValue={address} />
       </label>
     </>
-  );
-}
-
-/** Os livros que estão com a pessoa agora. */
-function Holding({ books }: { books: ShelfBook[] }) {
-  if (!books.length) return null;
-  return (
-    <ul className="rows">
-      {books.map((b) => (
-        <li key={b.id}>
-          <Link href={`/livro/${b.id}`} className="row">
-            <Cover title={b.title} author={b.author} url={b.coverUrl} />
-            <span>
-              <b>{b.title}</b>
-              <small>está com a pessoa</small>
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Uma ponta da árvore: tocar abre as opções da pessoa. */
-function PersonNode({ node }: { node: Node }) {
-  const count = node.books.length;
-  return (
-    <Sheet
-      title={node.name}
-      triggerClass="node"
-      trigger={
-        <>
-          <Avatar name={node.initial ?? node.name} image={node.image} tone={node.kind} />
-          {count > 0 && <em aria-label={`, com ${count} ${count === 1 ? "livro" : "livros"}`}>{count}</em>}
-          <span>{node.name}</span>
-        </>
-      }
-      items={node.items}
-    >
-      <p className="hint">{node.note}</p>
-      <Holding books={node.books} />
-    </Sheet>
   );
 }
 
@@ -345,15 +300,7 @@ export default async function Familia({ searchParams }: Props) {
 
   return (
     <Screen block title={family ? `Família ${family.name}` : "Sua casa"} tagline="Toque em uma casa ou pessoa para editar">
-      {families.length > 1 && (
-        <nav className="chips families" aria-label="Suas famílias">
-          {families.map((x) => (
-            <Link key={x.id} href={`/familia?f=${x.id}`} aria-current={x.id === family?.id ? "page" : undefined}>
-              {x.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <FamilyTabs families={families} current={family?.id} />
       <Notices notices={notices} />
 
       <div className="tree-scroll">
