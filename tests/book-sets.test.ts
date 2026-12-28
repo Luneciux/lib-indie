@@ -59,8 +59,8 @@ test("livro escondido não aparece e continua no conjunto; conjunto vazio some",
 
   const [x, y] = await importBooks(db, "ana", [{ title: "X" }, { title: "Y" }]);
   await saveBookSet(db, "ana", x!.id, { name: "Outro", kind: "box", bookIds: [x!.id, y!.id] });
-  await saveBookSet(db, "ana", ids[0]!, { name: "Tudo", kind: "box", bookIds: [ids[0]!, x!.id, y!.id] });
-  expect((await db.select().from(schema.bookSet)).map((s) => s.name)).toEqual(["Tudo"]);
+  await saveBookSet(db, "ana", ids[0]!, { name: "Tudo", kind: "colecao", bookIds: [ids[0]!, x!.id, y!.id] });
+  expect((await db.select().from(schema.bookSet)).map((s) => [s.name, s.kind])).toEqual([["Tudo", "colecao"]]);
 });
 
 test("outro exemplar mostra o mesmo conjunto, e o lugar passa quando uma cópia sai", async () => {

@@ -905,7 +905,7 @@ a.card.notice small { color: var(--soft); }
 .change dd small { color: var(--soft); }
 @media (min-width: 900px) { .keep-all { width: 16rem; } }
 
-/* Box e continuações. */
+/* Box, coleções e continuações. */
 .volumes > small { margin-top: -.5rem; color: var(--soft); }
 .volumes [aria-current] .cover { outline: 2px solid var(--ink); outline-offset: 3px; }
 .set-editor { display: grid; gap: 1rem; }

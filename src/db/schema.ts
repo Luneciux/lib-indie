@@ -582,13 +582,13 @@ export const coverPhoto = pgTable("cover_photo", {
   createdAt: now("created_at"),
 });
 
-// ---- Box e continuações ----
+// ---- Box, coleções e continuações ----
 
-/** Livros que andam juntos, na ordem: um box ou uma série. */
+/** Livros que andam juntos, na ordem: um box, uma coleção ou uma série. */
 export const bookSet = pgTable("book_set", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  kind: text("kind", { enum: ["box", "serie"] }).notNull(),
+  kind: text("kind", { enum: ["box", "colecao", "serie"] }).notNull(),
   createdAt: now("created_at"),
 });
 

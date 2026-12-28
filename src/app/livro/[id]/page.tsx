@@ -224,7 +224,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       },
       { label: "Trocar ou ajustar a capa", panel: coverPicker },
       {
-        label: "Box ou continuações",
+        label: "Box, coleção ou continuações",
         hint: mySet ? mySet.name : "Junte os livros que andam juntos",
         panel: (
           <SetEditor
@@ -381,7 +381,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         <section className="reel volumes">
           <h2>{set.name}</h2>
           <small>
-            {set.kind === "box" ? "Box" : "Série"} com {set.books.length} livros
+            {{ box: "Box", colecao: "Coleção", serie: "Série" }[set.kind]} com {set.books.length} livros
           </small>
           <ul>
             {set.books.map((b, i) => (

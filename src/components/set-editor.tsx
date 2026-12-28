@@ -16,12 +16,13 @@ type Props = {
 };
 
 const KINDS = [
-  { value: "serie", label: "Continuações" },
-  { value: "box", label: "Box" },
+  { value: "serie", label: "Continuações", name: "Nome da série", example: "O Senhor dos Anéis" },
+  { value: "box", label: "Box", name: "Nome do box", example: "Box Machado de Assis" },
+  { value: "colecao", label: "Coleção", name: "Nome da coleção", example: "Coleção Vaga-Lume" },
 ] as const;
 const MOST = 30;
 
-/** Junta livros de um box ou de uma série, na ordem. */
+/** Junta livros de um box, de uma coleção ou de uma série, na ordem. */
 export function SetEditor({ book, set, others }: Props) {
   const [kind, setKind] = useState<SetKind>(set?.kind ?? "serie");
   const [name, setName] = useState(set?.name ?? "");
@@ -31,6 +32,7 @@ export function SetEditor({ book, set, others }: Props) {
   const [pending, start] = useTransition();
   const close = useCloseSheet();
 
+  const words = KINDS.find((k) => k.value === kind)!;
   const wanted = titleKey(query);
   const kin = (b: Item) => Number(Boolean(b.author && book.author) && sameAuthor(b.author, book.author));
   // Os do mesmo autor vêm primeiro: quase sempre a continuação está entre eles.
@@ -60,8 +62,8 @@ export function SetEditor({ book, set, others }: Props) {
         ))}
       </div>
       <label>
-        {kind === "box" ? "Nome do box" : "Nome da série"}
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" placeholder={kind === "box" ? "Box Machado de Assis" : "O Senhor dos Anéis"} />
+        {words.name}
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" placeholder={words.example} />
       </label>
       <ol>
         {chosen.map((b, i) => (

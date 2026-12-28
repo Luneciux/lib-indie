@@ -5,10 +5,11 @@ import { getHomeBooks } from "./copies";
 import { clean, getShelf, UserError, type Tx } from "./library";
 import { sameWork } from "./title";
 
-// Box e continuações. Quem pode mexer no livro (o dono e quem mora com ele) monta o conjunto só com livros
+// Box, coleções e continuações. Quem pode mexer no livro (o dono e quem mora com ele) monta o conjunto só com livros
 // da própria casa. Quem vê os livros vê o conjunto, sem os que não pode ver.
 
-export type SetKind = "box" | "serie";
+const KINDS = ["box", "colecao", "serie"] as const;
+export type SetKind = (typeof KINDS)[number];
 export type SetInput = { name: string; kind: string; bookIds: string[] };
 export const MAX_IN_SET = 60;
 
@@ -38,8 +39,8 @@ const dropEmpty = (tx: Tx, ids: string[]) =>
 export async function saveBookSet(db: Db, userId: string, bookId: string, input: SetInput) {
   const name = clean(input.name, 120);
   if (!name) throw new UserError("Dê um nome para o conjunto.");
-  if (input.kind !== "box" && input.kind !== "serie") throw new UserError("Escolha se é um box ou uma série.");
-  const kind = input.kind;
+  const kind = KINDS.find((k) => k === input.kind);
+  if (!kind) throw new UserError("Escolha se é um box, uma coleção ou uma série.");
   const home = new Set((await getHomeBooks(db, userId)).map((b) => b.id));
   const ids = [...new Set(input.bookIds)];
   if (!home.has(bookId) || ids.some((id) => !home.has(id))) throw new UserError("Só dá para juntar livros da sua casa.");

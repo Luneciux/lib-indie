@@ -189,7 +189,7 @@ export async function deletePerson(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.deletePerson(getDb(), userId, field(form, "personId")));
 }
 
-// ---- Box e continuações ----
+// ---- Box, coleções e continuações ----
 
 export async function saveBookSet(bookId: string, input: sets.SetInput): Promise<Result> {
   return run((userId) =>
