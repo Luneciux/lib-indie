@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, bookQueue, coverPhoto, resident } from "@/db/schema";
 import { photoCover } from "./covers";
+import { editBook } from "./house-edits";
 import { addBooks, clean, getShelf, UserError, type NewBook, type Tx } from "./library";
 import { dropCopy } from "./merge";
 import { findSame, type OwnedBook } from "./owned";
@@ -9,8 +10,10 @@ import { sameWork } from "./title";
 
 export const MAX_COPIES = 20;
 
+export type HomeBook = OwnedBook & { ownerId: string };
+
 /** Os livros da minha casa: os meus e os de quem mora comigo. */
-export async function getHomeBooks(db: Db, userId: string): Promise<OwnedBook[]> {
+export async function getHomeBooks(db: Db, userId: string): Promise<HomeBook[]> {
   const home = db.select({ id: resident.houseId }).from(resident).where(eq(resident.userId, userId));
   const [shelf, people] = await Promise.all([
     getShelf(db, userId),
@@ -18,7 +21,7 @@ export async function getHomeBooks(db: Db, userId: string): Promise<OwnedBook[]>
   ]);
   return shelf
     .filter((b) => b.ownerId === userId || people.some((p) => p.id === b.ownerId))
-    .map(({ id, title, author, coverUrl, ownerId, ownerName }) => ({ id, title, author, coverUrl, owner: ownerName, isMine: ownerId === userId }));
+    .map(({ id, title, author, coverUrl, ownerId, ownerName }) => ({ id, title, author, coverUrl, ownerId, owner: ownerName, isMine: ownerId === userId }));
 }
 
 /** again: a pessoa disse que tem outra cópia, além da que já está em casa. */
@@ -26,21 +29,21 @@ export type ImportBook = NewBook & { copies?: number; again?: boolean };
 
 const count = (value: unknown) => Math.min(MAX_COPIES, Math.max(1, Math.trunc(Number(value)) || 1));
 
-/** Um livro meu que muda de título ou autor durante a importação. */
+/** Um livro de casa que muda de título ou autor durante a importação. */
 export type BookFix = { bookId: string; title: string; author: string };
 
-/** Corrige título e autor em todas as minhas cópias da obra. O que falta, como a capa, é procurado de novo. */
-async function fixBooks(tx: Tx, userId: string, fixes: BookFix[], owned: OwnedBook[]) {
+/** Corrige título e autor em todas as cópias da obra que são da mesma pessoa. O que falta, como a capa, é procurado de novo. */
+async function fixBooks(tx: Tx, userId: string, fixes: BookFix[], owned: HomeBook[]) {
   for (const fix of fixes) {
     const title = clean(fix.title, 300);
-    const target = owned.find((b) => b.id === fix.bookId && b.isMine);
-    if (!target) throw new UserError("Só o dono pode editar este livro.");
+    const target = owned.find((b) => b.id === fix.bookId);
+    if (!target) throw new UserError("Só o dono e quem mora com ele podem mexer neste livro.");
     if (!title) throw new UserError("O livro precisa de um título.");
-    const copies = owned.filter((b) => b.isMine && sameWork(b, target)).map((b) => b.id);
-    await tx
-      .update(book)
-      .set({ title, author: clean(fix.author, 300), coverCheckedAt: null, genreCheckedAt: null })
-      .where(and(inArray(book.id, copies), eq(book.ownerId, userId)));
+    const copies = owned.filter((b) => b.ownerId === target.ownerId && sameWork(b, target)).map((b) => b.id);
+    for (const id of copies)
+      await editBook(tx, userId, id, (inner) =>
+        inner.update(book).set({ title, author: clean(fix.author, 300), coverCheckedAt: null, genreCheckedAt: null }).where(eq(book.id, id)),
+      );
   }
 }
 

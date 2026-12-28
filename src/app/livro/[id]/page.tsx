@@ -70,7 +70,12 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
 
   const waiting = queue.filter((q) => q.id !== book.ownerId).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image }));
 
-  const coverPicker = <CoverPicker bookId={book.id} title={book.title} author={book.author} current={book.coverUrl} />;
+  const coverPicker = (
+    <>
+      <CoverPicker bookId={book.id} title={book.title} author={book.author} current={book.coverUrl} />
+      {!book.isMine && <p className="hint">{book.ownerName} recebe um aviso e pode desfazer.</p>}
+    </>
+  );
 
   // Na página fica só o que se usa sempre. O resto mora aqui.
   const items: SheetItem[] = [
@@ -160,7 +165,9 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       danger: true,
       panel: <ActionForm action={deleteReview} submit="Apagar avaliação" tone="danger" hidden={{ bookId: book.id }} />,
     });
-  if (book.isMine)
+  // Quem mora com o dono também mexe, e o dono recebe um aviso com a opção de desfazer.
+  const warns = !book.isMine && <p className="hint">O livro é de {book.ownerName}, que recebe um aviso e pode desfazer.</p>;
+  if (book.canEdit)
     items.push(
       {
         label: "Editar livro",
@@ -199,9 +206,12 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
               Anotações
               <textarea name="notes" defaultValue={book.notes} rows={3} maxLength={2000} />
             </label>
+            {warns}
           </ActionForm>
         ),
       },
+      { label: "Trocar capa", panel: coverPicker },
+      ...(book.isMine ? [
       {
         label: "Quantas cópias eu tenho",
         hint: myCopies === 1 ? "Uma" : `${myCopies} cópias`,
@@ -212,7 +222,6 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           </ActionForm>
         ),
       },
-      { label: "Trocar capa", panel: coverPicker },
       {
         label: "Quem pode ver",
         hint: privacy.label,
@@ -230,13 +239,18 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           </ActionForm>
         ),
       },
+      ] : []),
       {
         label: "Tirar da biblioteca",
         danger: true,
         panel: (
           <>
-            <p>O livro e o histórico de empréstimos dele serão apagados.</p>
-            <ActionForm action={deleteBook} submit="Apagar livro" tone="danger" hidden={{ bookId: book.id }} />
+            <p>
+              {book.isMine
+                ? "O livro e o histórico de empréstimos dele serão apagados."
+                : `O livro sai da estante, e ${book.ownerName} recebe um aviso para confirmar ou trazer de volta.`}
+            </p>
+            <ActionForm action={deleteBook} submit={book.isMine ? "Apagar livro" : "Tirar da estante"} tone="danger" hidden={{ bookId: book.id }} />
           </>
         ),
       },
@@ -270,7 +284,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       menu={<Sheet title={book.title} trigger={<Dots />} triggerLabel="Opções do livro" items={items} />}
     >
       <section className="book">
-        {book.isMine ? (
+        {book.canEdit ? (
           <Sheet
             title="Escolher a capa"
             triggerClass="cover-button"

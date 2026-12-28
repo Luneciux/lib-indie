@@ -17,6 +17,7 @@ import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 import * as shares from "@/lib/shares";
+import * as houseEdits from "@/lib/house-edits";
 import * as wishes from "@/lib/wishes";
 
 export type Result = { error?: string; url?: string; info?: string };
@@ -100,6 +101,19 @@ export async function updateBook(_: Result, form: FormData): Promise<Result> {
       themes: form.getAll("themes").map(String),
     }),
   );
+}
+
+/** Resposta do dono ao que quem mora com ele mudou. */
+export async function undoChange(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => houseEdits.answerChange(getDb(), userId, field(form, "bookId"), true));
+}
+
+export async function keepChange(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => houseEdits.answerChange(getDb(), userId, field(form, "bookId"), false));
+}
+
+export async function keepAllChanges(): Promise<Result> {
+  return run((userId) => houseEdits.keepAllChanges(getDb(), userId));
 }
 
 export async function setPrivacy(_: Result, form: FormData): Promise<Result> {

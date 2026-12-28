@@ -141,7 +141,7 @@ export function ImportReview({ books, owned, swipe = false, empty, again, onRest
   const doubt = ({ item, index }: (typeof rows)[number]) => {
     const near = item.near as Near;
     const home = "index" in near.from ? null : near.from;
-    const fixing = item.choice === "fica" && home?.mine;
+    const fixing = item.choice === "fica" && home !== null;
     const { title, author } = fixing ? (item.fix ?? near) : item;
     const edit = (patch: { title?: string; author?: string }) =>
       change(index, fixing ? { fix: { title, author, ...patch } } : { ...patch, coverUrl: undefined });
@@ -159,6 +159,7 @@ export function ImportReview({ books, owned, swipe = false, empty, again, onRest
             </>
           )}
           {chosen === "troca" && home && <small>O livro da estante passa a ter este título e autor. Capa, avaliações e empréstimos continuam.</small>}
+          {home && !home.mine && (chosen === "troca" || item.fix) && <small>{home.owner} recebe um aviso e pode desfazer.</small>}
           {enters[index] && <Stepper label="Cópias" value={item.copies} onChange={(copies) => change(index, { copies })} />}
         </div>
       </li>

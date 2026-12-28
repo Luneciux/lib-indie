@@ -18,6 +18,8 @@ import {
 const now = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
 const when = (name: string) => timestamp(name, { withTimezone: true });
 
+const bytes = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
+
 // ---- Contas (tabelas do Better Auth) ----
 
 export const user = pgTable("user", {
@@ -322,10 +324,26 @@ export const book = pgTable(
     privacy: text("privacy", { enum: ["aberto", "bloqueado", "escondido"] })
       .notNull()
       .default("aberto"),
+    /** Quem mora com o dono tirou da estante. Some para todos, e o dono desfaz ou apaga de vez. */
+    removedAt: when("removed_at"),
     createdAt: now("created_at"),
   },
   (t) => [index("book_owner_idx").on(t.ownerId)],
 );
+
+/** O que quem mora com o dono mudou e ele ainda não respondeu. before e after só têm os campos que mudaram. */
+export const bookChange = pgTable("book_change", {
+  bookId: uuid("book_id")
+    .primaryKey()
+    .references(() => book.id, { onDelete: "cascade" }),
+  byIds: text("by_ids").array().notNull(),
+  before: jsonb("before").$type<BookPatch>().notNull(),
+  after: jsonb("after").$type<BookPatch>().notNull(),
+  /** A foto da capa de antes, que sai de cover_photo quando a capa muda. */
+  beforePhoto: bytes("before_photo"),
+  updatedAt: now("updated_at"),
+});
+export type BookPatch = Partial<Pick<typeof book.$inferSelect, "title" | "author" | "genre" | "themes" | "notes" | "coverUrl">>;
 
 export const loan = pgTable(
   "loan",
@@ -505,7 +523,6 @@ export const review = pgTable(
   ],
 );
 
-const bytes = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 
 /** O áudio da avaliação, à parte para as listas não o carregarem. */
 export const reviewAudio = pgTable(

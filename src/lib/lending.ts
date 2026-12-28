@@ -46,7 +46,7 @@ export async function cancelRecall(db: Db, userId: string, bookId: string) {
 // ---- Fila ----
 
 /** Livro de um amigo que ele deixa ver, para eu pedir emprestado. */
-const fromFriend = (friends: string[]) => and(inArray(book.ownerId, friends), ne(book.privacy, "escondido"), eq(book.houseOnly, false));
+const fromFriend = (friends: string[]) => and(inArray(book.ownerId, friends), isNull(book.removedAt), ne(book.privacy, "escondido"), eq(book.houseOnly, false));
 const friendIds = async (db: Db, userId: string) => (await getFriends(db, userId)).map((f) => f.id);
 /** Quem pode pedir um livro desta pessoa: a família e os amigos dela. */
 const mayAsk = async (db: Db, ownerId: string) => (await Promise.all([householdIds(db, ownerId), friendIds(db, ownerId)])).flat();
@@ -118,7 +118,7 @@ export const getLoanNotices = cache(async (db: Db, userId: string) => {
       .select({ id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl })
       .from(book)
       .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
-      .where(and(eq(book.ownerId, userId), isNull(loan.id), inArray(book.id, db.select({ id: bookQueue.bookId }).from(bookQueue)))),
+      .where(and(eq(book.ownerId, userId), isNull(book.removedAt), isNull(loan.id), inArray(book.id, db.select({ id: bookQueue.bookId }).from(bookQueue)))),
   ]);
   const ids = [...borrowed, ...waiting, ...mine].map((b) => b.id);
   const lines = ids.length

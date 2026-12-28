@@ -27,6 +27,7 @@ export async function friendsOfMine(db: Db, userId: string) {
     .where(
       and(
         or(inArray(book.ownerId, ids), inArray(book.id, [...readings, ...reviews].map((r) => r.bookId))),
+        isNull(book.removedAt),
         ne(book.privacy, "escondido"),
         eq(book.houseOnly, false),
       ),

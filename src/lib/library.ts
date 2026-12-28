@@ -3,6 +3,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import {
   book,
+  bookChange,
   bookQueue,
   coverPhoto,
   demoAccount,
@@ -26,6 +27,7 @@ import { cache } from "react";
 import { cleanCoverUrl, photoCover } from "./covers";
 import { dueDay, RETURN_DAYS } from "./dates";
 import { cleanGenre, cleanThemes } from "./genres";
+import { editBook } from "./house-edits";
 
 /** Erro com texto pronto para mostrar na tela. */
 export class UserError extends Error {}
@@ -53,17 +55,20 @@ const openLoan = and(eq(loan.bookId, book.id), isNull(loan.returnedAt));
 // Cada família tem um dono, que edita, apaga e dá admin. O admin convida, tira gente e cuida das casas (family-roles.ts).
 // Quem entra em uma família pode não mostrar os livros nela.
 // Amigos: veem quais livros existem e se estão disponíveis, nunca com quem estão.
-// Só o dono edita ou apaga um livro.
+// Quem mora com o dono edita e tira os livros dele, e o dono pode desfazer (house-edits.ts). Da família, mais ninguém.
 // Livro bloqueado só o dono empresta; livro escondido só o dono vê.
 // Cada casa tem um responsável: ele edita a casa, decide quem mora nela e pode deixar um livro
 // de quem mora com ele visível só para a casa (house-owner.ts).
 
-const sameHouse = (userId: string) =>
+export const sameHouse = (userId: string) =>
   sql`exists (select 1 from ${resident} mine join ${resident} theirs on theirs.house_id = mine.house_id where mine.user_id = ${userId} and theirs.user_id = ${book.ownerId})`;
 
 /** Livro meu, ou de outra pessoa que não o escondeu de mim. */
 export const notHiddenFrom = (userId: string) =>
-  or(eq(book.ownerId, userId), and(ne(book.privacy, "escondido"), or(eq(book.houseOnly, false), sameHouse(userId))));
+  and(
+    isNull(book.removedAt),
+    or(eq(book.ownerId, userId), and(ne(book.privacy, "escondido"), or(eq(book.houseOnly, false), sameHouse(userId)))),
+  );
 
 /** Meu, de quem mora comigo ou de alguém que mostra os livros em uma família em que estamos. */
 const sharedWith = (userId: string) =>
@@ -236,10 +241,11 @@ export const getBook = cache(async (db: Db, userId: string, bookId: string) => {
     .leftJoin(loanRule, eq(loanRule.userId, book.ownerId))
     .where(and(eq(book.id, bookId), visibleTo(userId, await householdIds(db, userId))));
   if (!row) return null;
-  const [{ members, houses }, people, ownerHouse] = await Promise.all([
+  const [{ members, houses }, people, ownerHouse, myHouse] = await Promise.all([
     getHousehold(db, userId),
     getPeople(db, userId),
     getMyHouse(db, row.book.ownerId),
+    getMyHouse(db, userId),
   ]);
   const houseOwner = ownerHouse && (await getHouseOwner(db, ownerHouse.id));
   const home = (id: string | null | undefined) => houses.find((h) => h.id === id);
@@ -266,6 +272,8 @@ export const getBook = cache(async (db: Db, userId: string, bookId: string) => {
     ...row.book,
     ownerName: row.ownerName,
     isMine: row.book.ownerId === userId,
+    /** Meu, ou de quem mora comigo. */
+    canEdit: row.book.ownerId === userId || (myHouse !== null && myHouse?.id === ownerHouse?.id),
     /** Em quantos dias os livros deste dono devem voltar. */
     returnDays: row.days,
     /** Responsável pela casa de quem é dono do livro. */
@@ -308,20 +316,20 @@ export async function updateBook(db: Db, userId: string, bookId: string, input: 
   // Título ou autor corrigido: vale procurar de novo o que estiver faltando.
   const unlessRenamed = (column: AnyPgColumn) =>
     sql`case when ${book.title} = ${title} and ${book.author} = ${author} then ${column} end`;
-  const updated = await db
-    .update(book)
-    .set({
-      title,
-      author,
-      notes: input.notes.trim().slice(0, 2000),
-      genre,
-      themes,
-      coverCheckedAt: unlessRenamed(book.coverCheckedAt),
-      genreCheckedAt: unlessRenamed(book.genreCheckedAt),
-    })
-    .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
-    .returning({ id: book.id });
-  if (!updated.length) throw new UserError("Só o dono pode editar este livro.");
+  await editBook(db, userId, bookId, (tx) =>
+    tx
+      .update(book)
+      .set({
+        title,
+        author,
+        notes: input.notes.trim().slice(0, 2000),
+        genre,
+        themes,
+        coverCheckedAt: unlessRenamed(book.coverCheckedAt),
+        genreCheckedAt: unlessRenamed(book.genreCheckedAt),
+      })
+      .where(eq(book.id, bookId)),
+  );
 }
 
 export async function setPrivacy(db: Db, userId: string, bookId: string, privacy: string) {
@@ -337,12 +345,14 @@ export async function setPrivacy(db: Db, userId: string, bookId: string, privacy
   if (!updated.length) throw new UserError("Só o dono pode mudar isso.");
 }
 
+/** O dono apaga na hora. Quem mora com ele só tira da estante, até o dono confirmar. */
 export async function deleteBook(db: Db, userId: string, bookId: string) {
-  const deleted = await db
-    .delete(book)
-    .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
-    .returning({ id: book.id });
-  if (!deleted.length) throw new UserError("Só o dono pode apagar este livro.");
+  await editBook(db, userId, bookId, async (tx, found) => {
+    if (found.ownerId === userId) return tx.delete(book).where(eq(book.id, bookId));
+    const [lent] = await tx.select({ id: loan.id }).from(loan).where(and(eq(loan.bookId, bookId), isNull(loan.returnedAt)));
+    if (lent) throw new UserError("O livro está emprestado. Dê baixa quando ele voltar, e depois tire da estante.");
+    return tx.update(book).set({ removedAt: new Date() }).where(eq(book.id, bookId));
+  });
 }
 
 // ---- Empréstimos ----
@@ -565,40 +575,39 @@ export async function deletePerson(db: Db, userId: string, personId: string) {
 
 // ---- Capas ----
 
-async function putCover(tx: Tx, userId: string, bookId: string, coverUrl: string | null) {
-  const updated = isUuid(bookId)
-    ? await tx
-        .update(book)
-        .set({ coverUrl, coverCheckedAt: new Date() })
-        .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
-        .returning({ id: book.id })
-    : [];
-  if (!updated.length) throw new UserError("Só o dono pode trocar a capa.");
+async function putCover(tx: Tx, bookId: string, coverUrl: string | null) {
+  await tx.update(book).set({ coverUrl, coverCheckedAt: new Date() }).where(eq(book.id, bookId));
   await tx.delete(coverPhoto).where(eq(coverPhoto.bookId, bookId));
 }
 
 export async function setCover(db: Db, userId: string, bookId: string, url: string | null) {
   const coverUrl = cleanCoverUrl(url);
   if (url && !coverUrl) throw new UserError("Essa capa não pode ser usada.");
-  await db.transaction((tx) => putCover(tx, userId, bookId, coverUrl));
+  await editBook(db, userId, bookId, (tx) => putCover(tx, bookId, coverUrl));
 }
 
 export const MAX_COVER = 600_000;
 
-/** Usa a foto que o dono tirou da capa. */
+/** Usa uma foto da capa, tirada em casa. */
 export async function setCoverPhoto(db: Db, userId: string, bookId: string, data: Uint8Array) {
   const jpeg = data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
   if (!jpeg || data.byteLength > MAX_COVER) throw new UserError("Essa foto não funciona aqui. Tente outra.");
   const id = crypto.randomUUID();
-  await db.transaction(async (tx) => {
-    await putCover(tx, userId, bookId, photoCover(id));
+  await editBook(db, userId, bookId, async (tx) => {
+    await putCover(tx, bookId, photoCover(id));
     await tx.insert(coverPhoto).values({ id, bookId, data });
   });
 }
 
 export async function getCoverPhoto(db: Db, id: string) {
   const [found] = await db.select({ data: coverPhoto.data }).from(coverPhoto).where(eq(coverPhoto.id, id));
-  return found?.data ?? null;
+  if (found) return found.data;
+  // A capa que foi trocada por outra pessoa ainda aparece no aviso do dono.
+  const [old] = await db
+    .select({ data: bookChange.beforePhoto })
+    .from(bookChange)
+    .where(sql`${bookChange.before}->>'coverUrl' = ${photoCover(id)}`);
+  return old?.data ?? null;
 }
 
 const needsCover = and(isNull(book.coverUrl), isNull(book.coverCheckedAt));
@@ -609,7 +618,7 @@ export async function booksMissingInfo(db: Db, userId: string) {
   return db
     .select({ id: book.id, title: book.title, author: book.author, isbn: book.isbn })
     .from(book)
-    .where(and(eq(book.ownerId, userId), or(needsCover, needsGenre)))
+    .where(and(eq(book.ownerId, userId), isNull(book.removedAt), or(needsCover, needsGenre)))
     .orderBy(asc(sql`lower(${book.title})`));
 }
 

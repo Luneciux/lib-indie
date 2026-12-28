@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { BookChanges } from "@/components/book-changes";
 import { BookRow } from "@/components/book-row";
 import { BuyReel } from "@/components/buy-reel";
 import { Cover } from "@/components/cover";
@@ -21,6 +22,7 @@ import { Sheet } from "@/components/sheet";
 import { WishReel } from "@/components/wish-reel";
 import { Showcase } from "@/components/showcase";
 import { getDb } from "@/db";
+import { getBookChanges } from "@/lib/house-edits";
 import { getLoanNotices } from "@/lib/lending";
 import { booksMissingInfo, getMyHouse, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
@@ -44,7 +46,7 @@ export default async function Home() {
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -54,6 +56,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getMyReads(getDb(), user.id),
     getWishList(getDb(), user.id),
     getReadShelf(getDb(), user.id),
+    getBookChanges(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -61,7 +64,8 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     return (
       <Screen block title={<Greeting name={user.name} />} tagline="Sua estante está vazia. Comece por uma foto dela, ou adicione um livro.">
         <LoanNotices notices={loans} />
-      <Notices notices={notices} />
+        <Notices notices={notices} />
+        <BookChanges changes={changes} brief />
         <InstallCard />
         <Link href="/foto" className="button main">
           Importar por foto
@@ -92,6 +96,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     >
       <LoanNotices notices={loans} />
       <Notices notices={notices} />
+      <BookChanges changes={changes} brief />
       <InstallCard />
       <Link href="/buscar" className="button main">
         Ver todos os livros

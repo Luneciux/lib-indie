@@ -51,7 +51,7 @@ export async function getUsage(db: Db) {
       .from(visit)
       .where(and(gte(visit.day, days[0]!), notInArray(visit.userId, demo(db))))
       .orderBy(desc(visit.lastAt)),
-    db.select({ ownerId: book.ownerId, n: count() }).from(book).where(notInArray(book.ownerId, demo(db))).groupBy(book.ownerId),
+    db.select({ ownerId: book.ownerId, n: count() }).from(book).where(and(isNull(book.removedAt), notInArray(book.ownerId, demo(db)))).groupBy(book.ownerId),
     db
       .select({ n: count() })
       .from(loan)

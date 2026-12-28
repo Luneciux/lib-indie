@@ -148,6 +148,13 @@
       "when": 1798487950067,
       "tag": "0020_procurar_capas_de_novo",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798494643805,
+      "tag": "0021_mudancas_em_casa",
+      "breakpoints": true
     }
   ]
 }

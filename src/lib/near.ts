@@ -26,12 +26,12 @@ export function nearOf(book: Work, owned: OwnedBook[], earlier: (Work & { coverU
   return twin && { ...earlier[Number(twin.id)]!, title: twin.title, author: twin.author, from: { index: Number(twin.id) } };
 }
 
-/** O que dá para escolher. O livro de outra pessoa da casa só ela pode mudar. */
+/** O que dá para escolher. */
 export function choicesFor({ from }: Near): { value: Choice; label: string }[] {
   const inList = "index" in from;
   return [
     { value: "fica", label: inList ? "Ficar com o primeiro" : from.mine ? "Manter o da estante" : `Manter o de ${from.owner}` },
-    ...(inList || from.mine ? [{ value: "troca" as const, label: inList ? "Ficar com o segundo" : "Trocar pelo novo" }] : []),
+    { value: "troca", label: inList ? "Ficar com o segundo" : "Trocar pelo novo" },
     { value: "ambos", label: "São livros diferentes" },
   ];
 }
@@ -48,7 +48,7 @@ export function resolveNear<T extends Row>(items: T[]) {
     return item.choice === "ambos" || (item.choice === "troca" && "index" in item.near.from);
   };
   const fixes = items.flatMap(({ near, choice, keep, fix, title, author }) => {
-    if (!keep || !near || "index" in near.from || !near.from.mine) return [];
+    if (!keep || !near || "index" in near.from) return [];
     const wanted = choice === "troca" ? { title, author } : choice === "fica" ? fix : undefined;
     if (!wanted?.title.trim() || (wanted.title === near.title && wanted.author === near.author)) return [];
     return [{ bookId: near.from.bookId, title: wanted.title, author: wanted.author }];
