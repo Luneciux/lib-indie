@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { setCover, setCoverPhoto } from "@/app/actions";
-import { coverSrc } from "@/lib/covers";
+import { coverSrc, isPhotoCover } from "@/lib/covers";
 import { shrinkPhoto } from "@/lib/photo";
 import { BarcodeScanner } from "./barcode-scanner";
+import { PhotoAdjust } from "./photo-adjust";
 import { useCloseSheet } from "./sheet";
 
 type Props = { bookId: string; title: string; author: string; current: string | null; /** Sem isso, fecha a folha onde está. */ onDone?: () => void };
@@ -24,6 +25,8 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
   const [scanned, setScanned] = useState(false);
   /** As imagens são da edição do ISBN, e não só do mesmo título. */
   const [exact, setExact] = useState(false);
+  /** A foto que está sendo ajustada, antes de guardar. */
+  const [raw, setRaw] = useState<Blob | null>(null);
   const [saving, start] = useTransition();
   const closeSheet = useCloseSheet();
   const close = onDone ?? closeSheet;
@@ -97,6 +100,28 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
       else close?.();
     });
 
+  const adjustCurrent = async () => {
+    try {
+      const response = await fetch(coverSrc(current!));
+      if (!response.ok) throw new Error();
+      setRaw(await response.blob());
+    } catch {
+      setError("Não deu para abrir a foto de agora. Tente de novo.");
+    }
+  };
+
+  if (raw)
+    return (
+      <>
+        <PhotoAdjust file={raw} saving={saving} onDone={sendPhoto} onCancel={() => setRaw(null)} />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </>
+    );
+
   return (
     <>
       {error ? (
@@ -135,8 +160,16 @@ export function CoverPicker({ bookId, title, author, current, onDone }: Props) {
       </ul>
       <label className="button main file" aria-busy={saving}>
         {saving ? "Guardando…" : "Tirar ou escolher uma foto da capa"}
-        <input type="file" accept="image/*" disabled={saving} onChange={(e) => sendPhoto(e.target.files?.[0])} />
+        <input type="file" accept="image/*" disabled={saving} onChange={(e) => {
+          setError("");
+          setRaw(e.target.files?.[0] ?? null);
+        }} />
       </label>
+      {current && isPhotoCover(current) && (
+        <button type="button" className="button quiet" disabled={saving} onClick={adjustCurrent}>
+          Ajustar a foto de agora
+        </button>
+      )}
       <div className="paste">
         <a href={imageSearch(title, author)} target="_blank" rel="noreferrer" className="button quiet">
           Procurar no Google

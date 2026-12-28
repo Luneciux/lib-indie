@@ -17,6 +17,7 @@ import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 import * as shares from "@/lib/shares";
+import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
 import * as wishes from "@/lib/wishes";
 
@@ -186,6 +187,18 @@ export async function updatePerson(_: Result, form: FormData): Promise<Result> {
 
 export async function deletePerson(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.deletePerson(getDb(), userId, field(form, "personId")));
+}
+
+// ---- Box e continuações ----
+
+export async function saveBookSet(bookId: string, input: sets.SetInput): Promise<Result> {
+  return run((userId) =>
+    sets.saveBookSet(getDb(), userId, String(bookId), { name: String(input.name), kind: String(input.kind), bookIds: Array.isArray(input.bookIds) ? input.bookIds.map(String) : [] }),
+  );
+}
+
+export async function removeBookSet(bookId: string): Promise<Result> {
+  return run((userId) => sets.removeBookSet(getDb(), userId, String(bookId)));
 }
 
 // ---- Capas ----

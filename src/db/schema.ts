@@ -581,3 +581,28 @@ export const coverPhoto = pgTable("cover_photo", {
   data: bytes("data").notNull(),
   createdAt: now("created_at"),
 });
+
+// ---- Box e continuações ----
+
+/** Livros que andam juntos, na ordem: um box ou uma série. */
+export const bookSet = pgTable("book_set", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  kind: text("kind", { enum: ["box", "serie"] }).notNull(),
+  createdAt: now("created_at"),
+});
+
+/** Cada livro fica em um conjunto só. */
+export const bookSetItem = pgTable(
+  "book_set_item",
+  {
+    bookId: uuid("book_id")
+      .primaryKey()
+      .references(() => book.id, { onDelete: "cascade" }),
+    setId: uuid("set_id")
+      .notNull()
+      .references(() => bookSet.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+  },
+  (t) => [index("book_set_item_set_idx").on(t.setId)],
+);

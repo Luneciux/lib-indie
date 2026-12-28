@@ -14,6 +14,7 @@ import { PdfButton, PdfLink } from "@/components/pdf-button";
 import { PublicRating } from "@/components/public-rating";
 import { Screen } from "@/components/screen";
 import { SendText } from "@/components/share-link";
+import { SetEditor } from "@/components/set-editor";
 import { Stepper } from "@/components/stepper";
 import { WishButton } from "@/components/wish-button";
 import { Dots, Sheet, type SheetItem } from "@/components/sheet";
@@ -21,6 +22,8 @@ import { getDb } from "@/db";
 import { formatDate, formatDay, isLate } from "@/lib/dates";
 import { GENRES, THEMES } from "@/lib/genres";
 import { appUrl } from "@/lib/auth";
+import { getBookSet } from "@/lib/book-sets";
+import { getHomeBooks } from "@/lib/copies";
 import { getQueue } from "@/lib/lending";
 import { familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
@@ -28,7 +31,7 @@ import { getCopies, getReadingNow, hasRead, reviewsOf } from "@/lib/reading";
 import { ANSWERS, average, formatScore, QUESTIONS } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
 import { getMyShare } from "@/lib/shares";
-import { titleKey } from "@/lib/title";
+import { groupWorks, sameWork, titleKey } from "@/lib/title";
 import { getWishes } from "@/lib/wishes";
 
 const PRIVACY = [
@@ -42,7 +45,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home] = await Promise.all([
     getBorrowers(getDb(), user.id, book.owners),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
@@ -51,6 +54,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     getQueue(getDb(), book),
     getMyShare(getDb(), user.id, book.id),
     getWishes(getDb(), [user.id]),
+    getBookSet(getDb(), user.id, book),
+    book.canEdit ? getHomeBooks(getDb(), user.id) : [],
   ]);
   const ids = copies.map((c) => c.id);
   const [reviews, finished] = await Promise.all([reviewsOf(getDb(), ids, members.map((m) => m.id)), hasRead(getDb(), user.id, ids)]);
@@ -70,6 +75,11 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const privacy = PRIVACY.find((p) => p.value === book.privacy)!;
 
   const waiting = queue.filter((q) => !book.owners.includes(q.id)).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image }));
+
+  // Dá para mexer no conjunto que está nos livros da casa. O da casa de outra pessoa só aparece.
+  const homeIds = new Set(home.map((b) => b.id));
+  const inSet = set?.books.find((b) => b.current && homeIds.has(b.id));
+  const mySet = set && inSet ? { ...set, books: set.books.filter((b) => homeIds.has(b.id)) } : null;
 
   const coverPicker = (
     <>
@@ -213,6 +223,18 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         ),
       },
       { label: "Trocar capa", panel: coverPicker },
+      {
+        label: "Box ou continuações",
+        hint: mySet ? mySet.name : "Junte os livros que andam juntos",
+        panel: (
+          <SetEditor
+            // O exemplar que está no conjunto é o que vale, mesmo que a página seja de outro.
+            book={{ id: inSet?.id ?? book.id, title: book.title, author: book.author, coverUrl: book.coverUrl }}
+            set={mySet}
+            others={groupWorks(home.filter((b) => !sameWork(b, book) && !mySet?.books.some((x) => sameWork(x, b)))).map(([b]) => ({ id: b!.id, title: b!.title, author: b!.author, coverUrl: b!.coverUrl ?? null }))}
+          />
+        ),
+      },
       ...(book.isMine ? [
       {
         label: book.joint ? "Quantas cópias a casa tem" : "Quantas cópias eu tenho",
@@ -354,6 +376,27 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           )}
         </div>
       </section>
+
+      {set && set.books.length > 1 && (
+        <section className="reel volumes">
+          <h2>{set.name}</h2>
+          <small>
+            {set.kind === "box" ? "Box" : "Série"} com {set.books.length} livros
+          </small>
+          <ul>
+            {set.books.map((b, i) => (
+              <li key={b.id}>
+                <Link href={`/livro/${b.id}`} className="tile" aria-current={b.current ? "page" : undefined}>
+                  <Cover title={b.title} author={b.author} url={b.coverUrl} />
+                  <span className="caption">
+                    {i + 1}º{b.current ? ", este aqui" : ""}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {reading.length > 0 && (
         <ul className="readers">

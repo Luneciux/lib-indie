@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
-  book,
+  book, bookSetItem,
   family,
   familyHouse,
   familyInvite,
@@ -208,6 +208,9 @@ export async function dropCopy(tx: Tx, mine: string, keep: string) {
         .set({ bookId: keep })
         .where(and(eq(reviewAudio.userId, r.userId), eq(reviewAudio.bookId, mine)));
   }
+  // O lugar no box ou na série também passa, se o que fica ainda não está em um.
+  const [kept] = await tx.select().from(bookSetItem).where(eq(bookSetItem.bookId, keep));
+  if (!kept) await tx.update(bookSetItem).set({ bookId: keep }).where(eq(bookSetItem.bookId, mine));
   await tx.update(loan).set({ bookId: keep }).where(eq(loan.bookId, mine));
   await tx.delete(book).where(eq(book.id, mine));
 }

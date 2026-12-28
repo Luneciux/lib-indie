@@ -904,3 +904,34 @@ a.card.notice { display: grid; gap: .2rem; text-decoration: none; }
 a.card.notice small { color: var(--soft); }
 .change dd small { color: var(--soft); }
 @media (min-width: 900px) { .keep-all { width: 16rem; } }
+
+/* Box e continuações. */
+.volumes > small { margin-top: -.5rem; color: var(--soft); }
+.volumes [aria-current] .cover { outline: 2px solid var(--ink); outline-offset: 3px; }
+.set-editor { display: grid; gap: 1rem; }
+.set-editor > ol, .set-editor > ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.set-editor li > .cover, .set-editor .pick .cover { width: 2.4rem; flex: none; border-radius: .3rem; }
+.set-editor > ol > li { display: flex; align-items: center; gap: .4rem; }
+.set-editor > ol > li > span:not(.cover) { flex: 1; min-width: 0; display: grid; margin-left: .3rem; line-height: 1.25; overflow-wrap: anywhere; }
+.set-editor small { color: var(--soft); }
+.set-editor > ol .round { width: 2.4rem; height: 2.4rem; flex: none; }
+.set-editor .round:disabled { opacity: .3; }
+.set-editor > .save { display: grid; gap: .6rem; }
+
+/* Ajuste da foto da capa. */
+.adjust { display: grid; gap: 1rem; }
+.stage { position: relative; width: 100%; margin: .8rem auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stage > img { width: 100%; height: 100%; display: block; border-radius: .4rem; }
+.stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.stage path { fill: #000a; stroke: none; }
+.stage polygon { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.stage polygon.bad { stroke: #ff6b5c; }
+.stage > button { position: absolute; width: 3rem; height: 3rem; padding: 0; border: 0; border-radius: 50%; background: none; transform: translate(-50%, -50%); touch-action: none; cursor: grab; }
+.stage > button::after { content: ""; position: absolute; inset: .8rem; border: 3px solid #fff; border-radius: 50%; background: #ff734dcc; box-shadow: 0 0 .4rem #000a; }
+.stage > .loupe { position: absolute; top: .5rem; width: 96px; height: 96px; border: 3px solid #fff; border-radius: 50%; background-color: #000; background-repeat: no-repeat; box-shadow: var(--lift); pointer-events: none; }
+.stage > .loupe::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#fff, #fff) 50% / 1.2rem 2px no-repeat, linear-gradient(#fff, #fff) 50% / 2px 1.2rem no-repeat; mix-blend-mode: difference; }
+.loupe.left { left: .5rem; }
+.loupe.right { right: .5rem; }
+.adjust .result { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
+.adjust .result > img { width: 4.6rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .5rem; box-shadow: var(--lift); }
+.adjust .result > div { display: flex; flex-wrap: wrap; gap: .5rem; }
