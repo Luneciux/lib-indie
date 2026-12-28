@@ -10,7 +10,7 @@ import * as lending from "@/lib/lending";
 import * as lib from "@/lib/library";
 import { frameOne, layoutMap, zoomAt } from "@/lib/map-layout";
 import * as reads from "@/lib/reading";
-import { getWishes, setWish } from "@/lib/wishes";
+import { getWishes, getWishList, setWish } from "@/lib/wishes";
 
 let db: Db;
 let silva = "";
@@ -133,4 +133,13 @@ test("o zoom mantém no lugar o ponto embaixo do dedo", () => {
   expect((at.x - after.x) / after.k).toBeCloseTo((at.x - before.x) / before.k);
   expect((at.y - after.y) / after.k).toBeCloseTo((at.y - before.y) / before.k);
   expect(zoomAt(before, at, 100, [0.2, 2]).k).toBe(2);
+});
+
+test("a lista quero ler junta o salvo e aponta para o livro da estante", async () => {
+  const id = await add("bia", "Duna");
+  await setWish(db, "ana", { title: "Duna", author: "", coverUrl: null }, true);
+  await setWish(db, "ana", { title: "Iracema", author: "", coverUrl: null }, true);
+  const list = await getWishList(db, "ana");
+  expect(list.map((b) => [b.title, b.href])).toEqual(expect.arrayContaining([["Duna", `/livro/${id}`], ["Iracema", undefined]]));
+  expect(await getWishList(db, "caio")).toEqual([]);
 });

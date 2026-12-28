@@ -57,6 +57,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const reading = readers.filter((r) => copies.some((c) => c.id === r.bookId));
   const myReading = reading.find((r) => r.userId === user.id);
   const homeOf = (ownerId: string) => houses.find((h) => h.id === members.find((m) => m.id === ownerId)?.houseId)?.name;
+  const iWant = wanted.some((w) => w.key === titleKey(book.title));
   const { loan } = book;
   const blocked = book.privacy === "bloqueado" && !book.isMine;
   const canQueue = !queue.some((q) => q.id === user.id) && loan?.borrowerId !== user.id && (!book.isMine || loan !== null);
@@ -291,8 +292,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             <ActionForm action={startReading} submit="Estou lendo" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
           )}
           <PdfLink bookId={book.id} />
-          {!mine && !myReading && (
-            <WishButton round book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={wanted.some((w) => w.key === titleKey(book.title))} />
+          {(iWant || (!mine && !myReading)) && (
+            <WishButton round book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={iWant} />
           )}
         </div>
       </section>

@@ -6,12 +6,15 @@ import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { getLists } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
+import { getWishList } from "@/lib/wishes";
 
 export default async function Listas() {
   const user = await requireUser("/listas");
-  const lists = await getLists(getDb(), user.id);
+  const [own, wishes] = await Promise.all([getLists(getDb(), user.id), getWishList(getDb(), user.id)]);
+  // A primeira já vem pronta e junta o que foi salvo no marcador.
+  const lists = [{ id: "quero-ler", name: "Quero ler", books: wishes.map((w) => ({ ...w, id: w.key })) }, ...own];
   return (
-    <Screen block back="/" title="Listas" tagline="Junte livros do seu jeito. Só você vê as suas listas.">
+    <Screen block back="/" title="Listas" tagline="O que você salva no marcador vai para Quero ler. As outras, só você vê.">
       <ul className="lists">
         {lists.map((l) => (
           <li key={l.id}>

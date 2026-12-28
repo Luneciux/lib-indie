@@ -1,29 +1,21 @@
-import { BuyPanel } from "./buy-panel";
-import { Cover } from "./cover";
-import { Sheet } from "./sheet";
+import Link from "next/link";
+import { WishTile, type Wished } from "./wish-tile";
 
 /** A minha lista do que quero ler. */
-export function WishReel({ books }: { books: { key: string; title: string; author: string; coverUrl: string | null }[] }) {
+export function WishReel({ books }: { books: Wished[] }) {
   if (!books.length) return null;
   return (
     <section className="reel">
-      <h2>Quero ler</h2>
+      <Link href="/listas/quero-ler">
+        <h2>Quero ler</h2>
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </Link>
       <ul>
-        {books.map((b) => (
+        {books.slice(0, 20).map((b) => (
           <li key={b.key}>
-            <Sheet
-              title={b.title}
-              triggerClass="tile"
-              triggerLabel={b.title}
-              trigger={
-                <>
-                  <Cover title={b.title} author={b.author} url={b.coverUrl} />
-                  <span className="caption">{b.title}</span>
-                </>
-              }
-            >
-              <BuyPanel book={b} wanted />
-            </Sheet>
+            <WishTile book={b} />
           </li>
         ))}
       </ul>

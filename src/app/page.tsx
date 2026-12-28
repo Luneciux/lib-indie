@@ -28,7 +28,7 @@ import { getMyReads, getReadingNow } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
-import { getWishes } from "@/lib/wishes";
+import { getWishList } from "@/lib/wishes";
 import { nextReads } from "@/lib/suggestions";
 
 export default async function Home() {
@@ -51,7 +51,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getReadingNow(getDb(), user.id),
     friendsOfMine(getDb(), user.id),
     getMyReads(getDb(), user.id),
-    getWishes(getDb(), [user.id]),
+    getWishList(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
