@@ -2,9 +2,12 @@
 
 App de celular para organizar a biblioteca de casa: o que você tem, com quem está cada livro e a estante da família em um lugar só.
 
-- **Estante**: os livros aparecem na prateleira; livro emprestado deixa um vão com o nome de quem levou.
-- **Empréstimos**: para um amigo ou familiar com conta, ou para qualquer pessoa pelo nome, com contato, endereço e prazo.
-- **Família**: todos veem a mesma estante, emprestam e dão baixa. Só o dono edita ou apaga um livro.
+- **Estante**: as capas dos livros, com busca e filtros por situação, autor, lista e dono. Livro emprestado fica apagado, com o nome de quem levou.
+- **Capas**: vêm do Open Library, grátis e sem chave. O app procura sozinho as que faltam e o dono pode escolher outra. `/capa/<id>` entrega a imagem com cache.
+- **Empréstimos**: é só escolher quem pegou. Aparecem a família, os amigos com conta e as pessoas cadastradas, que não precisam de conta.
+- **Histórico**: tudo que saiu e voltou, por pessoa e por livro.
+- **Listas**: agrupam livros da estante. Só quem criou vê.
+- **Família**: pode ter várias casas, cada pessoa na sua, e o livro mostra em qual casa está. Cada conta fica em uma família só; famílias diferentes não se veem. Todos veem a mesma estante, emprestam e dão baixa. Só o dono edita ou apaga um livro.
 - **Amigos**: veem sua estante e quais livros estão livres, mas não com quem estão.
 - **Foto da estante**: o app dá um prompt pronto. A pessoa manda o prompt e a foto para a IA que já usa (Gemini, ChatGPT, Claude), cola o JSON da resposta e confere a lista antes de salvar. O app não chama nenhuma IA.
 

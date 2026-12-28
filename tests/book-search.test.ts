@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { asIsbn, searchBooks } from "@/lib/book-search";
+import { asIsbn, coverOptions, findCover, fromOpenLibrary, sameBook, searchBooks } from "@/lib/book-search";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -35,4 +35,38 @@ test("sem resultado é lista vazia; os dois fora do ar é erro", async () => {
     "www.googleapis.com": () => new Response("", { status: 429 }),
   });
   await expect(searchBooks("zzz")).rejects.toThrow("Nenhum catálogo");
+});
+
+const cover = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`;
+
+test("prefere título e capa da edição em português", () => {
+  const doc = { title: "It Ends with Us", author_name: ["Colleen Hoover", "Outra"], cover_i: 1 };
+  expect(fromOpenLibrary([{ ...doc, editions: { docs: [{ title: "É assim que acaba", cover_i: 2 }] } }], null)).toEqual([
+    { title: "É assim que acaba", author: "Colleen Hoover", isbn: null, coverUrl: cover(2) },
+  ]);
+  expect(fromOpenLibrary([doc], null)[0]).toMatchObject({ title: "It Ends with Us", coverUrl: cover(1) });
+});
+
+test("mesmo livro: aceita subtítulo e nome abreviado, recusa outro autor", () => {
+  const b = (title: string, author = "") => ({ title, author });
+  expect(sameBook(b("Sapiens", "Harari"), b("Sapiens: uma breve história", "Yuval Noah Harari"))).toBe(true);
+  expect(sameBook(b("Sapiens", "Harari"), b("Sapiens", "Outra Pessoa"))).toBe(false);
+  expect(sameBook(b("It"), b("Itaca"))).toBe(false);
+});
+
+test("capa automática não aceita livro diferente; opções vêm com as edições em português antes", async () => {
+  const docs = [
+    { key: "/works/X", title: "Outro Livro", author_name: ["Jorge Amado"], cover_i: 9 },
+    { key: "/works/Y", title: "Capitães da Areia", author_name: ["Jorge Amado"], cover_i: 1 },
+  ];
+  const entries = [
+    { covers: [3], languages: [{ key: "/languages/eng" }] },
+    { covers: [-1] },
+    { covers: [2], languages: [{ key: "/languages/por" }] },
+  ];
+  vi.stubGlobal("fetch", async (url: string) => Response.json(url.includes("/works/Y/") ? { entries } : { docs }));
+  const wanted = { title: "Capitães da Areia", author: "Jorge Amado" };
+  expect(await findCover(wanted)).toBe(cover(1));
+  expect(await findCover({ title: "Gabriela", author: "Jorge Amado" })).toBeNull();
+  expect(await coverOptions(wanted)).toEqual([cover(1), cover(2), cover(3)]);
 });

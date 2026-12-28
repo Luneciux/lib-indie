@@ -9,3 +9,7 @@ export const formatDay = (day: string) => short.format(new Date(`${day}T12:00:00
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone });
 
 export const isLate = (dueOn: string | null) => dueOn !== null && dueOn < today();
+
+/** "dezembro de 2026" */
+export const formatMonth = (date: Date) =>
+  date.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone });

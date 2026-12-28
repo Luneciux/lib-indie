@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { deleteList, renameList } from "@/app/actions";
+import { ActionForm } from "@/components/action-form";
+import { Cover } from "@/components/cover";
+import { ListPicker } from "@/components/list-picker";
+import { Screen } from "@/components/screen";
+import { getDb } from "@/db";
+import { getShelf } from "@/lib/library";
+import { getLists } from "@/lib/lists";
+import { requireUser } from "@/lib/session";
+
+export default async function Lista({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await requireUser(`/listas/${id}`);
+  const [lists, shelf] = await Promise.all([getLists(getDb(), user.id), getShelf(getDb(), user.id)]);
+  const list = lists.find((l) => l.id === id);
+  if (!list) notFound();
+  const inside = new Set(list.books.map((b) => b.id));
+
+  return (
+    <Screen
+      title={list.name}
+      tagline={`${list.books.length} ${list.books.length === 1 ? "livro" : "livros"}`}
+      back="/listas"
+    >
+      <ul className="shelf">
+        {list.books.map((b) => (
+          <li key={b.id}>
+            <Link href={`/livro/${b.id}`} aria-label={b.title}>
+              <Cover title={b.title} author={b.author} url={b.coverUrl} />
+              <span className="caption">{b.title}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {shelf.length === 0 ? (
+        <p className="empty">Adicione livros à estante para montar a lista.</p>
+      ) : (
+        <ListPicker
+          listId={list.id}
+          startOpen={list.books.length === 0}
+          books={shelf
+            .filter((b) => !inside.has(b.id))
+            .map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))}
+        />
+      )}
+      {list.books.length > 0 && <p className="hint">Para tirar um livro, abra ele e toque no nome da lista.</p>}
+      <div className="more">
+        <details key={list.name}>
+          <summary>Mudar o nome</summary>
+          <ActionForm action={renameList} submit="Salvar" hidden={{ listId: list.id }}>
+            <label>
+              Nome da lista
+              <input name="name" defaultValue={list.name} required maxLength={80} />
+            </label>
+          </ActionForm>
+        </details>
+        <details>
+          <summary>Apagar lista</summary>
+          <p>Os livros continuam na estante.</p>
+          <ActionForm action={deleteList} submit="Apagar lista" tone="danger" hidden={{ listId: list.id }} />
+        </details>
+      </div>
+    </Screen>
+  );
+}

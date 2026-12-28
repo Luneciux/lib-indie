@@ -87,6 +87,21 @@ export const family = pgTable("family", {
   createdAt: now("created_at"),
 });
 
+/** Uma família pode ter várias casas. Todas dividem a mesma estante. */
+export const house = pgTable(
+  "house",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => family.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    address: text("address").notNull().default(""),
+    createdAt: now("created_at"),
+  },
+  (t) => [index("house_family_idx").on(t.familyId)],
+);
+
 /** Cada pessoa participa de no máximo uma família. */
 export const familyMember = pgTable(
   "family_member",
@@ -97,6 +112,7 @@ export const familyMember = pgTable(
     familyId: uuid("family_id")
       .notNull()
       .references(() => family.id, { onDelete: "cascade" }),
+    houseId: uuid("house_id").references(() => house.id, { onDelete: "set null" }),
     joinedAt: now("joined_at"),
   },
   (t) => [index("family_member_family_idx").on(t.familyId)],
@@ -132,6 +148,24 @@ export const invite = pgTable("invite", {
   createdAt: now("created_at"),
 });
 
+/** Alguém que pega livros mas não tem conta no app. */
+export const person = pgTable(
+  "person",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    inFamily: boolean("in_family").notNull().default(false),
+    houseId: uuid("house_id").references(() => house.id, { onDelete: "set null" }),
+    contact: text("contact").notNull().default(""),
+    address: text("address").notNull().default(""),
+    createdAt: now("created_at"),
+  },
+  (t) => [index("person_owner_idx").on(t.ownerId)],
+);
+
 // ---- Livros ----
 
 export const book = pgTable(
@@ -146,6 +180,8 @@ export const book = pgTable(
     isbn: text("isbn"),
     coverUrl: text("cover_url"),
     notes: text("notes").notNull().default(""),
+    /** Quando a capa foi escolhida ou procurada, para não repetir a busca à toa. */
+    coverCheckedAt: when("cover_checked_at"),
     createdAt: now("created_at"),
   },
   (t) => [index("book_owner_idx").on(t.ownerId)],
@@ -160,6 +196,8 @@ export const loan = pgTable(
       .references(() => book.id, { onDelete: "cascade" }),
     /** Conta de quem pegou, quando a pessoa usa o app. */
     borrowerId: text("borrower_id").references(() => user.id, { onDelete: "set null" }),
+    /** Pessoa sem conta. O nome fica copiado abaixo, caso o cadastro seja apagado. */
+    personId: uuid("person_id").references(() => person.id, { onDelete: "set null" }),
     borrowerName: text("borrower_name").notNull(),
     contact: text("contact").notNull().default(""),
     address: text("address").notNull().default(""),
@@ -173,4 +211,32 @@ export const loan = pgTable(
     // Um livro físico só pode estar com uma pessoa por vez.
     uniqueIndex("loan_one_open_per_book").on(t.bookId).where(sql`${t.returnedAt} is null`),
   ],
+);
+
+/** Listas pessoais: só quem criou vê. */
+export const list = pgTable(
+  "list",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: now("created_at"),
+  },
+  (t) => [index("list_owner_idx").on(t.ownerId)],
+);
+
+export const listItem = pgTable(
+  "list_item",
+  {
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => list.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    addedAt: now("added_at"),
+  },
+  (t) => [primaryKey({ columns: [t.listId, t.bookId] }), index("list_item_book_idx").on(t.bookId)],
 );

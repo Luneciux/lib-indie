@@ -16,16 +16,11 @@ export default async function Amigo({ params }: { params: Promise<{ id: string }
       <ul className="shelf">
         {shelf.books.map((b) => (
           <li key={b.id}>
-            {b.lent ? (
-              <span className="gap">
-                <b>{b.title}</b>
-                <span className="tag">emprestado</span>
-              </span>
-            ) : (
-              <span role="img" aria-label={`${b.title}, ${b.author}`}>
-                <Cover title={b.title} author={b.author} url={b.coverUrl} />
-              </span>
-            )}
+            <span className={b.lent ? "away" : undefined}>
+              <Cover title={b.title} author={b.author} url={b.coverUrl} />
+              {b.lent && <span className="tag">emprestado</span>}
+              <span className="caption">{b.title}</span>
+            </span>
           </li>
         ))}
       </ul>

@@ -2,11 +2,14 @@ import { notFound } from "next/navigation";
 import { deleteBook, returnBook, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Cover } from "@/components/cover";
+import { CoverPicker } from "@/components/cover-picker";
 import { LendForm } from "@/components/lend-form";
+import { ListToggles } from "@/components/list-toggles";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { formatDate, formatDay, isLate } from "@/lib/dates";
-import { getBook, getContacts } from "@/lib/library";
+import { getBook, getBorrowers, getFamily } from "@/lib/library";
+import { getLists } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 
 export default async function Livro({ params }: { params: Promise<{ id: string }> }) {
@@ -14,19 +17,29 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const contacts = (await getContacts(getDb(), user.id)).filter((c) => c.id !== book.ownerId);
+  const [borrowers, lists, family] = await Promise.all([
+    getBorrowers(getDb(), user.id, book.ownerId),
+    getLists(getDb(), user.id),
+    getFamily(getDb(), user.id),
+  ]);
   const { loan } = book;
 
   return (
-    <Screen title="Livro" back="/">
+    <Screen back="/">
       <section className="book">
-        <Cover title={book.title} author={book.author} url={book.coverUrl} />
-        <div>
-          <h2>{book.title}</h2>
-          <p>{book.author}</p>
-          {!book.isMine && <p className="hint">Livro de {book.ownerName}</p>}
-          {book.notes && <p className="notes">{book.notes}</p>}
+        <div className="halo">
+          <Cover title={book.title} author={book.author} url={book.coverUrl} />
         </div>
+        <h1>{book.title}</h1>
+        {book.author && <p>{book.author}</p>}
+        {(!book.isMine || book.house) && (
+          <p className="hint">
+            {book.isMine ? "Livro seu" : `Livro de ${book.ownerName}`}
+            {book.house && `, ${book.house}`}
+          </p>
+        )}
+        {book.notes && <p className="notes">{book.notes}</p>}
+        {book.isMine && <CoverPicker bookId={book.id} current={book.coverUrl} />}
       </section>
 
       {loan ? (
@@ -34,6 +47,12 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           <p>Está com</p>
           <h2>{loan.borrowerName}</h2>
           <dl>
+            {loan.house && (
+              <>
+                <dt>Casa</dt>
+                <dd>{loan.house}</dd>
+              </>
+            )}
             <dt>Desde</dt>
             <dd>{formatDate(loan.lentAt)}</dd>
             {loan.dueOn && (
@@ -68,12 +87,20 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       ) : (
         <section className="card">
           <h2>Emprestar</h2>
-          <LendForm bookId={book.id} contacts={contacts.map(({ id, name }) => ({ id, name }))} />
+          <LendForm bookId={book.id} groups={borrowers} houses={family?.houses ?? []} />
         </section>
       )}
 
+      <section className="card">
+        <h2>Listas</h2>
+        <ListToggles
+          bookId={book.id}
+          lists={lists.map((l) => ({ id: l.id, name: l.name, has: l.books.some((b) => b.id === book.id) }))}
+        />
+      </section>
+
       {book.history.length > 0 && (
-        <section>
+        <section className="card">
           <h2>Já passou por</h2>
           <ul className="history">
             {book.history.map((h) => (
@@ -89,7 +116,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       )}
 
       {book.isMine && (
-        <>
+        <div className="more">
           <details>
             <summary>Editar livro</summary>
             <ActionForm action={updateBook} submit="Salvar" hidden={{ bookId: book.id }}>
@@ -112,7 +139,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             <p>O livro e o histórico de empréstimos dele serão apagados.</p>
             <ActionForm action={deleteBook} submit="Apagar livro" tone="danger" hidden={{ bookId: book.id }} />
           </details>
-        </>
+        </div>
       )}
     </Screen>
   );

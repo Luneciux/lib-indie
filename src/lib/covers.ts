@@ -1,0 +1,17 @@
+/** Sites de onde as capas podem vir. */
+const COVER_HOSTS = new Set(["covers.openlibrary.org", "books.google.com"]);
+
+export function cleanCoverUrl(value: string | null | undefined): string | null {
+  if (!value || value.length > 500 || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.protocol === "https:" && COVER_HOSTS.has(url.hostname) ? value : null;
+}
+
+/** "default=false" faz o site responder erro, e não uma imagem vazia, quando a capa não existe. */
+export const openLibraryCover = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`;
+
+/**
+ * Endereço que a tela usa. As capas do Open Library passam por /capa/<id>, que guarda
+ * a imagem no cache da Vercel: o site de origem é lento e responde com redirecionamentos.
+ */
+export const coverSrc = (url: string) => url.replace(/^https:\/\/covers\.openlibrary\.org\/b\/id\/(\d+)-.*$/, "/capa/$1");

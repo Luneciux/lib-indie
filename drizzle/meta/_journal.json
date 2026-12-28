@@ -8,6 +8,20 @@
       "when": 1798463814772,
       "tag": "0000_inicial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798466533788,
+      "tag": "0001_pessoas_listas_capas",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798467072435,
+      "tag": "0002_casas",
+      "breakpoints": true
     }
   ]
 }

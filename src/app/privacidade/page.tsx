@@ -14,8 +14,9 @@ export default function Privacidade() {
         <li>Seu nome e e-mail. Se você entra com o Google, também a foto do perfil e os códigos de acesso que o Google envia no login.</li>
         <li>Se você cria uma senha, só uma versão embaralhada dela, que não dá para ler.</li>
         <li>O endereço IP e o navegador de cada acesso à conta, para manter a sessão segura.</li>
-        <li>Seus livros, anotações, empréstimos, família, amigos e convites.</li>
-        <li>O nome, o contato e o endereço de quem pegou um livro, se você preencher. Avise a pessoa antes de anotar os dados dela.</li>
+        <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
+        <li>As casas da família, com o endereço, se você preencher.</li>
+        <li>As pessoas que você cadastra para emprestar: nome, se é da família, em qual casa mora e, se você preencher, contato e endereço. Avise a pessoa antes de anotar os dados dela.</li>
       </ul>
 
       <h2>Dados do Google</h2>
@@ -23,7 +24,8 @@ export default function Privacidade() {
 
       <h2>Quem vê o quê</h2>
       <ul>
-        <li>Sua família no app vê seus livros, as anotações e os dados dos empréstimos.</li>
+        <li>Sua família no app vê seus livros, as anotações, os empréstimos, as casas e as pessoas que você cadastrou.</li>
+        <li>Suas listas, só você vê.</li>
         <li>Seus amigos no app veem seus livros e se estão livres, mas não com quem estão.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela.</li>
@@ -34,7 +36,7 @@ export default function Privacidade() {
       <h2>Serviços usados</h2>
       <ul>
         <li>Vercel hospeda o app e Neon guarda o banco de dados. Os dois podem manter os dados fora do Brasil.</li>
-        <li>Open Library e Google Livros recebem o título, autor ou ISBN buscado. As capas são carregadas direto desses sites.</li>
+        <li>Open Library e Google Livros recebem o título, autor ou ISBN buscado, também quando o app procura sozinho a capa de um livro. As capas do Open Library chegam pelo próprio app, e as do Google são carregadas direto do Google.</li>
         <li>Na importação por foto, você envia a foto por conta própria para a IA que escolher. O app não recebe a foto.</li>
       </ul>
 
@@ -42,7 +44,7 @@ export default function Privacidade() {
       <p>O app usa apenas os cookies necessários para o login.</p>
 
       <h2>Apagar seus dados</h2>
-      <p>Você pode apagar cada livro, com o histórico dele, dentro do app. Para ver, corrigir ou apagar sua conta inteira, escreva para o e-mail de suporte que aparece na tela de login do Google, ao tocar no nome do app, ou fale com quem convidou você. Os dados ficam guardados até você apagar ou pedir.</p>
+      <p>Você pode apagar cada livro, com o histórico dele, cada lista e cada pessoa cadastrada dentro do app. O nome de quem pegou um livro continua no histórico até o livro ser apagado. Para ver, corrigir ou apagar sua conta inteira, escreva para o e-mail de suporte que aparece na tela de login do Google, ao tocar no nome do app, ou fale com quem convidou você. Os dados ficam guardados até você apagar ou pedir.</p>
 
       <p>
         <Link href="/termos">Termos de Serviço</Link> · <Link href="/entrar">Voltar para o app</Link>

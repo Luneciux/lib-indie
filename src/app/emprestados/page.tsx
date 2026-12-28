@@ -2,6 +2,7 @@ import Link from "next/link";
 import { returnBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Cover } from "@/components/cover";
+import { LoanTabs } from "@/components/loan-tabs";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { formatDate, formatDay, isLate } from "@/lib/dates";
@@ -18,7 +19,8 @@ export default async function Emprestados() {
     .sort((a, b) => a.loan.lentAt.getTime() - b.loan.lentAt.getTime());
 
   return (
-    <Screen title="Emprestados">
+    <Screen title="Emprestados" tagline="O que está fora e o que está com você">
+      <LoanTabs current="agora" />
       <h2>Fora de casa</h2>
       {away.length === 0 && <p className="empty">Todos os livros estão na estante.</p>}
       <ul className="rows">

@@ -35,6 +35,11 @@ export function BookFinder() {
     return (
       <section className="card">
         <h2>Conferir e guardar</h2>
+        {chosen.title && (
+          <span className="preview">
+            <Cover title={chosen.title} author={chosen.author} url={chosen.coverUrl} />
+          </span>
+        )}
         <ActionForm
           action={addBook}
           submit="Pôr na estante"

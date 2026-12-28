@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { appUrl } from "@/lib/auth";
+import { findCover } from "@/lib/book-search";
 import * as lib from "@/lib/library";
+import * as lists from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 
 export type Result = { error?: string; url?: string };
@@ -23,6 +25,14 @@ async function run(work: (userId: string) => Promise<Result | void>): Promise<Re
 }
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
+
+const personFrom = (form: FormData): lib.PersonInput => ({
+  name: field(form, "name"),
+  contact: field(form, "contact"),
+  address: field(form, "address"),
+  inFamily: form.has("inFamily"),
+  houseId: field(form, "houseId"),
+});
 
 export async function addBook(_: Result, form: FormData): Promise<Result> {
   let id = "";
@@ -46,7 +56,8 @@ export async function addScannedBooks(books: lib.NewBook[]): Promise<Result> {
     await lib.addBooks(
       getDb(),
       userId,
-      books.map((b) => ({ title: String(b.title), author: String(b.author ?? ""), isbn: b.isbn, coverUrl: b.coverUrl })),
+      // As capas são procuradas depois, com os livros já na estante.
+      books.map((b) => ({ title: String(b.title), author: String(b.author ?? "") })),
     );
   });
   if (result.error) return result;
@@ -72,10 +83,8 @@ export async function deleteBook(_: Result, form: FormData): Promise<Result> {
 export async function lendBook(_: Result, form: FormData): Promise<Result> {
   return run((userId) =>
     lib.lendBook(getDb(), userId, field(form, "bookId"), {
-      borrowerId: field(form, "borrowerId"),
-      borrowerName: field(form, "borrowerName"),
-      contact: field(form, "contact"),
-      address: field(form, "address"),
+      borrower: field(form, "borrower"),
+      newPerson: personFrom(form),
       dueOn: field(form, "dueOn"),
     }),
   );
@@ -85,8 +94,87 @@ export async function returnBook(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.returnBook(getDb(), userId, field(form, "bookId")));
 }
 
+export async function addPerson(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.addPerson(getDb(), userId, personFrom(form)));
+}
+
+export async function updatePerson(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.updatePerson(getDb(), userId, field(form, "personId"), personFrom(form)));
+}
+
+export async function deletePerson(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.deletePerson(getDb(), userId, field(form, "personId")));
+}
+
+// ---- Capas ----
+
+export async function setCover(bookId: string, url: string | null): Promise<Result> {
+  return run((userId) => lib.setCover(getDb(), userId, String(bookId), url));
+}
+
+/** Procura a capa de alguns livros por vez. Retorna quantos ainda faltam procurar. */
+export async function findMissingCovers(): Promise<{ left: number }> {
+  let left = 0;
+  await run(async (userId) => {
+    const missing = await lib.booksMissingCover(getDb(), userId);
+    const results = await Promise.allSettled(
+      missing.slice(0, 5).map(async (b) => lib.setCover(getDb(), userId, b.id, await findCover(b))),
+    );
+    // Com o catálogo fora do ar, para por aqui e tenta na próxima visita.
+    if (results.every((r) => r.status === "fulfilled")) left = Math.max(0, missing.length - 5);
+  });
+  return { left };
+}
+
+// ---- Listas ----
+
+export async function createList(_: Result, form: FormData): Promise<Result> {
+  let id = "";
+  const bookId = field(form, "bookId");
+  const result = await run(async (userId) => {
+    id = await lists.createList(getDb(), userId, field(form, "name"));
+    if (bookId) await lists.setInList(getDb(), userId, id, [bookId], true);
+  });
+  if (result.error || bookId) return result;
+  redirect(`/listas/${id}`);
+}
+
+export async function renameList(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lists.renameList(getDb(), userId, field(form, "listId"), field(form, "name")));
+}
+
+export async function deleteList(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => lists.deleteList(getDb(), userId, field(form, "listId")));
+  if (result.error) return result;
+  redirect("/listas");
+}
+
+export async function setInList(listId: string, bookIds: string[], present: boolean): Promise<Result> {
+  return run((userId) => lists.setInList(getDb(), userId, String(listId), bookIds.map(String), Boolean(present)));
+}
+
+// ---- Família, amigos e convites ----
+
 export async function createFamily(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.createFamily(getDb(), userId, field(form, "name")));
+}
+
+const houseFrom = (form: FormData) => ({ name: field(form, "name"), address: field(form, "address") });
+
+export async function addHouse(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.addHouse(getDb(), userId, houseFrom(form)));
+}
+
+export async function updateHouse(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.updateHouse(getDb(), userId, field(form, "houseId"), houseFrom(form)));
+}
+
+export async function deleteHouse(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.deleteHouse(getDb(), userId, field(form, "houseId")));
+}
+
+export async function setMemberHouse(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.setMemberHouse(getDb(), userId, field(form, "memberId"), field(form, "houseId")));
 }
 
 export async function leaveFamily(_: Result, _form: FormData): Promise<Result> {

@@ -3,37 +3,35 @@
 import { useState } from "react";
 import { lendBook } from "@/app/actions";
 import { ActionForm } from "./action-form";
+import { PersonFields, type House } from "./person-fields";
 
-export function LendForm({ bookId, contacts }: { bookId: string; contacts: { id: string; name: string }[] }) {
-  const [borrowerId, setBorrowerId] = useState(contacts[0]?.id ?? "");
+type Option = { value: string; name: string };
+type Props = { bookId: string; groups: { label: string; options: Option[] }[]; houses: House[] };
+
+export function LendForm({ bookId, groups, houses }: Props) {
+  const [borrower, setBorrower] = useState(groups.length ? "" : "new");
+
   return (
-    <ActionForm action={lendBook} submit="Emprestar" hidden={{ bookId, borrowerId }}>
-      {contacts.length > 0 && (
-        <div className="chips wrap" role="group" aria-label="Para quem">
-          {contacts.map((c) => (
-            <button type="button" key={c.id} aria-pressed={borrowerId === c.id} onClick={() => setBorrowerId(c.id)}>
-              {c.name}
-            </button>
+    <ActionForm action={lendBook} submit="Emprestar" hidden={{ bookId }}>
+      <label>
+        Quem pegou
+        <select name="borrower" required value={borrower} onChange={(e) => setBorrower(e.target.value)}>
+          <option value="" disabled>
+            Escolha a pessoa
+          </option>
+          {groups.map((g, i) => (
+            <optgroup key={i} label={g.label}>
+              {g.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.name}
+                </option>
+              ))}
+            </optgroup>
           ))}
-          <button type="button" aria-pressed={!borrowerId} onClick={() => setBorrowerId("")}>
-            Outra pessoa
-          </button>
-        </div>
-      )}
-      {!borrowerId && (
-        <label>
-          Nome de quem vai levar
-          <input name="borrowerName" required maxLength={120} autoComplete="off" />
-        </label>
-      )}
-      <label>
-        Telefone ou contato <i>opcional</i>
-        <input name="contact" maxLength={120} autoComplete="off" />
+          <option value="new">Cadastrar outra pessoa…</option>
+        </select>
       </label>
-      <label>
-        Endereço <i>opcional</i>
-        <input name="address" maxLength={300} autoComplete="off" />
-      </label>
+      {borrower === "new" && <PersonFields houses={houses} />}
       <label>
         Devolver até <i>opcional</i>
         <input name="dueOn" type="date" />

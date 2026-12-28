@@ -1,59 +1,187 @@
 import Link from "next/link";
-import { createFamily, leaveFamily, removeFriend } from "@/app/actions";
+import {
+  addHouse,
+  addPerson,
+  createFamily,
+  deleteHouse,
+  deletePerson,
+  leaveFamily,
+  removeFriend,
+  setMemberHouse,
+  updateHouse,
+  updatePerson,
+} from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { InviteButton } from "@/components/invite-button";
+import { HouseSelect, PersonFields, type House } from "@/components/person-fields";
 import { Screen } from "@/components/screen";
 import { SignOut } from "@/components/sign-out";
 import { getDb } from "@/db";
-import { getFamily, getFriends } from "@/lib/library";
+import { getFamily, getFriends, getPeople } from "@/lib/library";
 import { requireUser } from "@/lib/session";
+
+type Family = NonNullable<Awaited<ReturnType<typeof getFamily>>>;
+type Saved = Awaited<ReturnType<typeof getPeople>>[number];
+
+const HistoryLink = ({ who }: { who: string }) => (
+  <Link href={`/emprestados/historico?quem=${encodeURIComponent(who)}`}>Histórico</Link>
+);
+
+function SavedPerson({ person, houses }: { person: Saved; houses: House[] }) {
+  return (
+    <li>
+      <span>
+        {person.name}
+        {person.contact && <small>{person.contact}</small>}
+      </span>
+      <HistoryLink who={`person:${person.id}`} />
+      <details key={JSON.stringify(person)}>
+        <summary>Editar</summary>
+        <ActionForm action={updatePerson} submit="Salvar" hidden={{ personId: person.id }}>
+          <PersonFields person={person} houses={houses} />
+        </ActionForm>
+        <p className="hint">Se apagar, o nome continua no histórico, sem contato nem endereço.</p>
+        <ActionForm action={deletePerson} submit={`Apagar ${person.name}`} tone="danger" hidden={{ personId: person.id }} />
+      </details>
+    </li>
+  );
+}
+
+function HouseFields({ house }: { house?: Family["houses"][number] }) {
+  return (
+    <>
+      <label>
+        Nome da casa
+        <input name="name" required maxLength={80} placeholder="Casa da vó" autoComplete="off" defaultValue={house?.name} />
+      </label>
+      <label>
+        Endereço <i>opcional</i>
+        <input name="address" maxLength={300} autoComplete="off" defaultValue={house?.address} />
+      </label>
+    </>
+  );
+}
+
+/** Quem mora em uma casa: primeiro quem tem conta, depois quem só foi cadastrado. */
+function Residents({ members, people, houses, me }: { members: Family["members"]; people: Saved[]; houses: House[]; me: string }) {
+  return (
+    <ul className="people">
+      {members.map((m) => (
+        <li key={m.id}>
+          <span>
+            {m.name}
+            <small>{m.id === me ? "você" : "tem conta"}</small>
+          </span>
+          {m.id !== me && <HistoryLink who={`user:${m.id}`} />}
+          {houses.length > 0 && (
+            <details key={m.houseId}>
+              <summary>{m.houseId ? "Mudar" : "Pôr em uma casa"}</summary>
+              <ActionForm action={setMemberHouse} submit="Salvar" hidden={{ memberId: m.id }}>
+                <HouseSelect houses={houses} value={m.houseId} />
+              </ActionForm>
+            </details>
+          )}
+        </li>
+      ))}
+      {people.map((p) => (
+        <SavedPerson key={p.id} person={p} houses={houses} />
+      ))}
+    </ul>
+  );
+}
 
 export default async function Pessoas() {
   const user = await requireUser("/pessoas");
-  const [family, friends] = await Promise.all([getFamily(getDb(), user.id), getFriends(getDb(), user.id)]);
+  const [family, friends, people] = await Promise.all([
+    getFamily(getDb(), user.id),
+    getFriends(getDb(), user.id),
+    getPeople(getDb(), user.id),
+  ]);
+  const relatives = people.filter((p) => p.inFamily);
+  const houses = family?.houses ?? [];
+  const residents = (houseId: string | null) => ({
+    members: family?.members.filter((m) => m.houseId === houseId) ?? [],
+    people: relatives.filter((p) => p.houseId === houseId),
+    houses,
+    me: user.id,
+  });
+  const loose = residents(null);
+  const others = people.filter((p) => !p.inFamily);
 
   return (
-    <Screen title="Pessoas">
+    <Screen title="Pessoas" tagline="Quem está aqui aparece na hora de emprestar">
       <section className="card">
-        <h2>{family ? `Família ${family.name}` : "Modo família"}</h2>
-        {family ? (
+        <h2>{family ? `Família ${family.name}` : "Família"}</h2>
+        {!family && (
           <>
-            <p>Todos veem a mesma estante, emprestam e dão baixa.</p>
-            <ul className="people">
-              {family.members.map((m) => (
-                <li key={m.id}>
-                  {m.name}
-                  {m.id === user.id && " (você)"}
-                </li>
-              ))}
-            </ul>
+            <p>Dê um nome para a sua família. Depois você cadastra as casas e quem mora em cada uma.</p>
+            <ActionForm action={createFamily} submit="Criar família">
+              <label>
+                Nome da família
+                <input name="name" required maxLength={80} placeholder="Silva" autoComplete="off" />
+              </label>
+            </ActionForm>
+          </>
+        )}
+        {houses.map((h) => (
+          <div key={h.id} className="house">
+            <h3>{h.name}</h3>
+            {h.address && <p className="hint">{h.address}</p>}
+            <Residents {...residents(h.id)} />
+            <details key={h.name + h.address}>
+              <summary>Editar casa</summary>
+              <ActionForm action={updateHouse} submit="Salvar" hidden={{ houseId: h.id }}>
+                <HouseFields house={h} />
+              </ActionForm>
+              <p className="hint">Se apagar, quem mora nela continua na família.</p>
+              <ActionForm action={deleteHouse} submit={`Apagar ${h.name}`} tone="danger" hidden={{ houseId: h.id }} />
+            </details>
+          </div>
+        ))}
+        {loose.members.length + loose.people.length > 0 && (
+          <div className="house">
+            {houses.length > 0 && <h3>Sem casa definida</h3>}
+            <Residents {...loose} />
+          </div>
+        )}
+        {family && (
+          <details key={`casas-${houses.length}`}>
+            <summary className="button quiet">Cadastrar casa</summary>
+            <ActionForm action={addHouse} submit="Salvar casa">
+              <HouseFields />
+            </ActionForm>
+          </details>
+        )}
+        <details key={people.length}>
+          <summary className="button quiet">Cadastrar pessoa</summary>
+          <p className="hint">Ela não precisa ter conta no app.</p>
+          <ActionForm action={addPerson} submit="Cadastrar">
+            <PersonFields person={{ inFamily: true }} houses={houses} />
+          </ActionForm>
+        </details>
+        {family && (
+          <>
             <InviteButton kind="familia" label="Convidar para a família" />
+            <p className="hint">Quem entra com a própria conta vê a mesma estante, empresta e dá baixa, em qualquer casa.</p>
             <details>
               <summary>Sair da família</summary>
               <p>Seus livros saem da estante da família e continuam só com você.</p>
               <ActionForm action={leaveFamily} submit="Sair da família" tone="danger" />
             </details>
           </>
-        ) : (
-          <>
-            <p>Junte os livros da casa em uma estante só. Todos veem, emprestam e dão baixa.</p>
-            <ActionForm action={createFamily} submit="Criar família">
-              <label>
-                Nome da família
-                <input name="name" required maxLength={80} placeholder="Silva" />
-              </label>
-            </ActionForm>
-          </>
         )}
       </section>
 
       <section className="card">
-        <h2>Amigos</h2>
-        <p>Amigos veem sua estante e quais livros estão livres, mas não com quem está cada um.</p>
+        <h2>Amigos com conta</h2>
+        <p className="hint">Eles veem sua estante e quais livros estão livres, mas não com quem está cada um.</p>
         <ul className="people">
           {friends.map((f) => (
             <li key={f.id}>
-              <Link href={`/amigo/${f.id}`}>{f.name}</Link>
+              <Link href={`/amigo/${f.id}`} className="name">
+                {f.name}
+              </Link>
+              <HistoryLink who={`user:${f.id}`} />
               <details>
                 <summary>Remover</summary>
                 <ActionForm action={removeFriend} submit={`Remover ${f.name}`} tone="danger" hidden={{ friendId: f.id }} />
@@ -63,6 +191,17 @@ export default async function Pessoas() {
         </ul>
         <InviteButton kind="amigo" label="Convidar um amigo" />
       </section>
+
+      {others.length > 0 && (
+        <section className="card">
+          <h2>Outras pessoas</h2>
+          <ul className="people">
+            {others.map((p) => (
+              <SavedPerson key={p.id} person={p} houses={houses} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       <p className="hint account">
         Você entrou como {user.email}. <SignOut />

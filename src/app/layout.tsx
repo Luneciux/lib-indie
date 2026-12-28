@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { Figtree } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--display" });
 const body = Figtree({ subsets: ["latin"], variable: "--body" });
 
 export const metadata: Metadata = {
@@ -12,11 +11,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Estante", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#e9eef0", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#fcfcfb", viewportFit: "cover" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${display.variable} ${body.variable}`}>
+    <html lang="pt-BR" className={body.variable}>
       <body>{children}</body>
     </html>
   );

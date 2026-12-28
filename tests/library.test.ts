@@ -5,6 +5,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
+import * as lists from "@/lib/lists";
 import { titleKey } from "@/lib/title";
 
 let db: Db;
@@ -20,6 +21,10 @@ beforeEach(async () => {
 
 const addOne = async (owner: string, title = "Dom Casmurro") =>
   (await lib.addBooks(db, owner, [{ title }]))[0]!.id;
+const to = (name: string, extra: Partial<lib.PersonInput> = {}): lib.LoanInput => ({
+  borrower: "new",
+  newPerson: { name, ...extra },
+});
 const befriend = async (a: string, b: string) =>
   lib.acceptInvite(db, b, await lib.createInvite(db, a, "amigo"));
 const makeFamily = async (a: string, b: string) => {
@@ -29,9 +34,9 @@ const makeFamily = async (a: string, b: string) => {
 
 test("empresta, mostra com quem está e volta para a estante", async () => {
   const id = await addOne("ana");
-  await lib.lendBook(db, "ana", id, { borrowerName: "Tio Zé", address: "Rua A, 10", dueOn: "2027-01-10" });
+  await lib.lendBook(db, "ana", id, { ...to("Tio Zé", { address: "Rua A, 10" }), dueOn: "2027-01-10" });
   expect((await lib.getShelf(db, "ana"))[0]!.loan).toMatchObject({ borrowerName: "Tio Zé", address: "Rua A, 10" });
-  await expect(lib.lendBook(db, "ana", id, { borrowerName: "Outro" })).rejects.toThrow("já está com Tio Zé");
+  await expect(lib.lendBook(db, "ana", id, to("Outro"))).rejects.toThrow("já está com Tio Zé");
   await lib.returnBook(db, "ana", id);
   const after = (await lib.getBook(db, "ana", id))!;
   expect(after.loan).toBeNull();
@@ -41,19 +46,19 @@ test("empresta, mostra com quem está e volta para a estante", async () => {
 test("dois empréstimos simultâneos: só um vale", async () => {
   const id = await addOne("ana");
   const results = await Promise.allSettled(
-    ["X", "Y"].map((borrowerName) => lib.lendBook(db, "ana", id, { borrowerName })),
+    ["X", "Y"].map((name) => lib.lendBook(db, "ana", id, to(name))),
   );
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
 });
 
 test("estranho não vê, não empresta, não dá baixa, não edita nem apaga", async () => {
   const id = await addOne("ana");
-  await lib.lendBook(db, "ana", id, { borrowerName: "Zé" });
+  await lib.lendBook(db, "ana", id, to("Zé"));
   expect(await lib.getBook(db, "duda", id)).toBeNull();
   expect(await lib.getBook(db, "duda", "nao-e-id")).toBeNull();
   expect(await lib.getFriendShelf(db, "duda", "ana")).toBeNull();
   await expect(lib.returnBook(db, "duda", id)).rejects.toThrow(lib.UserError);
-  await expect(lib.lendBook(db, "duda", id, { borrowerName: "D" })).rejects.toThrow(lib.UserError);
+  await expect(lib.lendBook(db, "duda", id, to("D"))).rejects.toThrow(lib.UserError);
   await expect(lib.updateBook(db, "duda", id, { title: "x", author: "", notes: "" })).rejects.toThrow(lib.UserError);
   await expect(lib.deleteBook(db, "duda", id)).rejects.toThrow(lib.UserError);
 });
@@ -62,7 +67,7 @@ test("família compartilha a estante e dá baixa, mas só o dono apaga", async (
   await makeFamily("ana", "bia");
   const id = await addOne("ana");
   expect((await lib.getShelf(db, "bia")).map((b) => b.id)).toEqual([id]);
-  await lib.lendBook(db, "bia", id, { borrowerName: "Zé" });
+  await lib.lendBook(db, "bia", id, to("Zé"));
   await lib.returnBook(db, "bia", id);
   await expect(lib.deleteBook(db, "bia", id)).rejects.toThrow("Só o dono");
   await lib.leaveFamily(db, "bia");
@@ -72,7 +77,7 @@ test("família compartilha a estante e dá baixa, mas só o dono apaga", async (
 test("amigo vê a estante sem saber com quem está o livro", async () => {
   await befriend("ana", "caio");
   const id = await addOne("ana");
-  await lib.lendBook(db, "ana", id, { borrowerName: "Zé", address: "Rua Secreta" });
+  await lib.lendBook(db, "ana", id, to("Zé", { address: "Rua Secreta" }));
   const shelf = (await lib.getFriendShelf(db, "caio", "ana"))!;
   expect(shelf.books[0]!.lent).toBe(true);
   expect(JSON.stringify(shelf)).not.toMatch(/Zé|Secreta/);
@@ -82,8 +87,8 @@ test("amigo vê a estante sem saber com quem está o livro", async () => {
 test("empréstimo pela conta aparece para quem pegou, e só vale para contatos", async () => {
   await befriend("ana", "caio");
   const id = await addOne("ana");
-  await expect(lib.lendBook(db, "ana", id, { borrowerId: "duda" })).rejects.toThrow("não está nos seus amigos");
-  await lib.lendBook(db, "ana", id, { borrowerId: "caio" });
+  await expect(lib.lendBook(db, "ana", id, { borrower: "user:duda" })).rejects.toThrow("não está nos seus amigos");
+  await lib.lendBook(db, "ana", id, { borrower: "user:caio" });
   expect((await lib.getBorrowed(db, "caio"))[0]).toMatchObject({ title: "Dom Casmurro", ownerName: "ana" });
 });
 
@@ -107,9 +112,139 @@ test("quem já tem família não entra em outra, e o convite continua valendo", 
   expect((await lib.getFamily(db, "caio"))!.members).toHaveLength(2);
 });
 
-test("título é obrigatório, capa só por https e chave ignora acento", async () => {
+test("título é obrigatório, capa só de sites conhecidos e chave ignora acento", async () => {
   await expect(lib.addBooks(db, "ana", [{ title: "  " }])).rejects.toThrow("título");
   await lib.addBooks(db, "ana", [{ title: "A", coverUrl: "javascript:alert(1)" }]);
-  expect((await lib.getShelf(db, "ana"))[0]!.coverUrl).toBeNull();
+  await lib.addBooks(db, "ana", [{ title: "B", coverUrl: "https://example.com/x.jpg" }]);
+  expect((await lib.getShelf(db, "ana")).map((b) => b.coverUrl)).toEqual([null, null]);
   expect(titleKey("Memórias Póstumas!")).toBe(titleKey("MEMORIAS POSTUMAS"));
+});
+
+test("pessoa nova entra no cadastro uma vez, vai para o grupo certo e a família também usa", async () => {
+  await makeFamily("ana", "bia");
+  await befriend("ana", "caio");
+  const [first, second] = [await addOne("ana", "A"), await addOne("ana", "B")];
+  await lib.lendBook(db, "ana", first, to("Vó Lu", { inFamily: true, contact: "123" }));
+  await lib.lendBook(db, "bia", second, to("vó lu"));
+  const [saved, ...rest] = await lib.getPeople(db, "bia");
+  expect(rest).toEqual([]);
+  expect(await lib.getBorrowers(db, "bia", "ana")).toEqual([
+    {
+      label: "Família",
+      options: [
+        { value: "user:bia", name: "bia (eu)" },
+        { value: `person:${saved!.id}`, name: "Vó Lu" },
+      ],
+    },
+  ]);
+  expect((await lib.getBorrowers(db, "ana", "ana"))[1]).toEqual({
+    label: "Amigos",
+    options: [{ value: "user:caio", name: "caio" }],
+  });
+
+  // Contato corrigido vale para o empréstimo aberto; apagar a pessoa mantém o nome.
+  await lib.updatePerson(db, "bia", saved!.id, { name: "Vó Lu", contact: "456" });
+  expect((await lib.getBook(db, "ana", first))!.loan!.contact).toBe("456");
+  await lib.deletePerson(db, "ana", saved!.id);
+  expect((await lib.getHistory(db, "ana")).map((h) => h.borrowerName)).toEqual(["Vó Lu", "Vó Lu"]);
+});
+
+test("pessoa cadastrada por outra casa não pode ser usada, vista nem alterada", async () => {
+  await lib.addPerson(db, "ana", { name: "Zé" });
+  const id = (await lib.getPeople(db, "ana"))[0]!.id;
+  expect(await lib.getPeople(db, "duda")).toEqual([]);
+  const other = await addOne("duda");
+  await expect(lib.lendBook(db, "duda", other, { borrower: `person:${id}` })).rejects.toThrow("não está mais");
+  await expect(lib.lendBook(db, "duda", other, { borrower: "" })).rejects.toThrow("Escolha quem");
+  await expect(lib.updatePerson(db, "duda", id, { name: "X" })).rejects.toThrow("não encontrada");
+  await lib.deletePerson(db, "duda", id);
+  expect(await lib.getPeople(db, "ana")).toHaveLength(1);
+});
+
+test("histórico mostra o que saiu, o que voltou e o que eu peguei, só para quem pode", async () => {
+  await befriend("ana", "caio");
+  const id = await addOne("ana");
+  await lib.lendBook(db, "ana", id, { borrower: "user:caio" });
+  await lib.returnBook(db, "ana", id);
+  await lib.lendBook(db, "ana", id, to("Zé"));
+  expect((await lib.getHistory(db, "ana")).map((h) => [h.borrowerName, h.returnedAt !== null])).toEqual([
+    ["Zé", false],
+    ["caio", true],
+  ]);
+  expect((await lib.getHistory(db, "caio")).map((h) => h.borrowerName)).toEqual(["caio"]);
+  expect(await lib.getHistory(db, "duda")).toEqual([]);
+});
+
+test("listas são pessoais, só aceitam livros visíveis e não apagam livros", async () => {
+  await makeFamily("ana", "bia");
+  const [mine, hers, foreign] = [await addOne("ana", "A"), await addOne("bia", "B"), await addOne("duda", "C")];
+  await expect(lists.createList(db, "ana", " ")).rejects.toThrow("nome");
+  const list = await lists.createList(db, "ana", "Férias");
+  await lists.setInList(db, "ana", list, [mine, hers, foreign], true);
+  await lists.setInList(db, "ana", list, [mine], true);
+  const names = async () => (await lists.getLists(db, "ana"))[0]!.books.map((b) => b.title).sort();
+  expect(await names()).toEqual(["A", "B"]);
+  expect(await lists.getLists(db, "bia")).toEqual([]);
+  await expect(lists.setInList(db, "bia", list, [hers], true)).rejects.toThrow("não encontrada");
+  await expect(lists.deleteList(db, "bia", list)).rejects.toThrow("não encontrada");
+  await lists.setInList(db, "ana", list, [mine], false);
+  expect(await names()).toEqual(["B"]);
+  await lib.leaveFamily(db, "bia");
+  expect(await names()).toEqual([]);
+  await lists.deleteList(db, "ana", list);
+  expect(await lib.getShelf(db, "ana")).toHaveLength(1);
+});
+
+test("capa: só o dono troca, e cada livro sem capa é procurado uma vez", async () => {
+  const id = await addOne("ana");
+  const url = "https://covers.openlibrary.org/b/id/1-L.jpg?default=false";
+  expect(await lib.booksMissingCover(db, "ana")).toHaveLength(1);
+  await lib.setCover(db, "ana", id, null);
+  expect(await lib.booksMissingCover(db, "ana")).toHaveLength(0);
+  await lib.updateBook(db, "ana", id, { title: "Dom Casmurro", author: "Machado", notes: "" });
+  expect(await lib.booksMissingCover(db, "ana")).toHaveLength(1);
+  await expect(lib.setCover(db, "duda", id, url)).rejects.toThrow("Só o dono");
+  await expect(lib.setCover(db, "ana", id, "https://example.com/a.jpg")).rejects.toThrow("não pode");
+  await lib.setCover(db, "ana", id, url);
+  expect((await lib.getBook(db, "ana", id))!.coverUrl).toBe(url);
+});
+
+test("família com várias casas: o livro mostra a casa e o endereço de quem está com ele", async () => {
+  await makeFamily("ana", "bia");
+  await lib.addHouse(db, "ana", { name: "Casa da Ana", address: "Rua A, 1" });
+  await lib.addHouse(db, "bia", { name: "Casa da Vó", address: "Rua B, 2" });
+  const [first, second] = (await lib.getFamily(db, "ana"))!.houses;
+  await lib.setMemberHouse(db, "ana", "ana", first!.id);
+  await lib.setMemberHouse(db, "ana", "bia", second!.id);
+  await lib.addPerson(db, "ana", { name: "Vó Lu", inFamily: true, houseId: second!.id });
+  expect((await lib.getBorrowers(db, "ana", "ana")).map((g) => [g.label, g.options.map((o) => o.name)])).toEqual([
+    ["Casa da Vó", ["bia", "Vó Lu"]],
+  ]);
+  const id = await addOne("ana");
+  await lib.lendBook(db, "ana", id, { borrower: "user:bia" });
+  expect(await lib.getBook(db, "bia", id)).toMatchObject({
+    house: "Casa da Ana",
+    loan: { house: "Casa da Vó", address: "Rua B, 2" },
+  });
+
+  // Apagar a casa ou sair da família não apaga ninguém.
+  await lib.deleteHouse(db, "bia", second!.id);
+  expect((await lib.getPeople(db, "ana")).map((p) => [p.name, p.houseId])).toEqual([["Vó Lu", null]]);
+  await lib.updatePerson(db, "ana", (await lib.getPeople(db, "ana"))[0]!.id, { name: "Vó Lu", inFamily: true, houseId: first!.id });
+  await lib.leaveFamily(db, "ana");
+  expect((await lib.getPeople(db, "ana"))[0]!.houseId).toBeNull();
+});
+
+test("outra família não vê nem mexe nas minhas casas", async () => {
+  await lib.createFamily(db, "ana", "Silva");
+  await lib.createFamily(db, "duda", "Souza");
+  await lib.addHouse(db, "ana", { name: "Casa", address: "Rua Secreta" });
+  const id = (await lib.getFamily(db, "ana"))!.houses[0]!.id;
+  expect((await lib.getFamily(db, "duda"))!.houses).toEqual([]);
+  await expect(lib.updateHouse(db, "duda", id, { name: "X", address: "" })).rejects.toThrow("não é da sua");
+  await expect(lib.deleteHouse(db, "duda", id)).rejects.toThrow("não é da sua");
+  await expect(lib.setMemberHouse(db, "duda", "duda", id)).rejects.toThrow("não é da sua");
+  await expect(lib.setMemberHouse(db, "duda", "ana", "")).rejects.toThrow("não está na sua");
+  await expect(lib.addPerson(db, "duda", { name: "Z", inFamily: true, houseId: id })).rejects.toThrow("não é da sua");
+  await expect(lib.addHouse(db, "caio", { name: "X", address: "" })).rejects.toThrow("Crie a família");
 });

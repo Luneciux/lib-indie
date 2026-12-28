@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, family, familyMember, friendship, invite, loan, user } from "@/db/schema";
+import { book, family, familyMember, friendship, house, invite, loan, person, user } from "@/db/schema";
+import { cleanCoverUrl } from "./covers";
 
 /** Erro com texto pronto para mostrar na tela. */
 export class UserError extends Error {}
@@ -26,13 +27,20 @@ export async function getFamily(db: Db, userId: string) {
     .innerJoin(family, eq(family.id, familyMember.familyId))
     .where(eq(familyMember.userId, userId));
   if (!row) return null;
-  const members = await db
-    .select(personColumns)
-    .from(familyMember)
-    .innerJoin(user, eq(user.id, familyMember.userId))
-    .where(eq(familyMember.familyId, row.id))
-    .orderBy(asc(user.name));
-  return { ...row, members };
+  const [members, houses] = await Promise.all([
+    db
+      .select({ ...personColumns, houseId: familyMember.houseId })
+      .from(familyMember)
+      .innerJoin(user, eq(user.id, familyMember.userId))
+      .where(eq(familyMember.familyId, row.id))
+      .orderBy(asc(user.name)),
+    db
+      .select({ id: house.id, name: house.name, address: house.address })
+      .from(house)
+      .where(eq(house.familyId, row.id))
+      .orderBy(asc(house.createdAt)),
+  ]);
+  return { ...row, members, houses };
 }
 
 export async function getFriends(db: Db, userId: string): Promise<Person[]> {
@@ -47,16 +55,8 @@ export async function getFriends(db: Db, userId: string): Promise<Person[]> {
     .orderBy(asc(user.name));
 }
 
-/** Família e amigos juntos, sem repetir: para quem dá para emprestar pela conta. */
-export async function getContacts(db: Db, userId: string): Promise<Person[]> {
-  const [fam, friends] = await Promise.all([getFamily(db, userId), getFriends(db, userId)]);
-  const all = new Map([...(fam?.members ?? []), ...friends].map((p) => [p.id, p]));
-  all.delete(userId);
-  return [...all.values()];
-}
-
 /** O próprio usuário mais os membros da família dele. */
-async function householdIds(db: Db, userId: string): Promise<string[]> {
+export async function householdIds(db: Db, userId: string): Promise<string[]> {
   const fam = await getFamily(db, userId);
   return fam ? fam.members.map((m) => m.id) : [userId];
 }
@@ -92,7 +92,7 @@ export async function getFriendShelf(db: Db, userId: string, friendId: string) {
   return { friend, books };
 }
 
-const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+export const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 
 export async function getBook(db: Db, userId: string, bookId: string) {
   if (!isUuid(bookId)) return null;
@@ -102,22 +102,36 @@ export async function getBook(db: Db, userId: string, bookId: string) {
     .innerJoin(user, eq(user.id, book.ownerId))
     .where(and(eq(book.id, bookId), inArray(book.ownerId, await householdIds(db, userId))));
   if (!row) return null;
-  const loans = await db.select().from(loan).where(eq(loan.bookId, bookId)).orderBy(desc(loan.lentAt));
+  const fam = await getFamily(db, userId);
+  const home = (id: string | null | undefined) => fam?.houses.find((h) => h.id === id);
+  const rows = await db
+    .select({ loan, person })
+    .from(loan)
+    .leftJoin(person, eq(person.id, loan.personId))
+    .where(eq(loan.bookId, bookId))
+    .orderBy(desc(loan.lentAt));
+  // Contato e endereço vêm do cadastro atual da pessoa, quando ele existe, e da casa dela.
+  const loans = rows.map((r) => {
+    const house = home(r.person ? r.person.houseId : fam?.members.find((m) => m.id === r.loan.borrowerId)?.houseId);
+    return {
+      ...r.loan,
+      contact: r.person ? r.person.contact : r.loan.contact,
+      address: (r.person ? r.person.address : r.loan.address) || house?.address || "",
+      house: house?.name ?? null,
+    };
+  });
   return {
     ...row.book,
     ownerName: row.ownerName,
     isMine: row.book.ownerId === userId,
+    house: home(fam?.members.find((m) => m.id === row.book.ownerId)?.houseId)?.name ?? null,
     loan: loans.find((l) => !l.returnedAt) ?? null,
     history: loans.filter((l) => l.returnedAt),
   };
 }
 
-const clean = (value: string | null | undefined, max: number) =>
+export const clean = (value: string | null | undefined, max: number) =>
   (value ?? "").trim().replace(/\s+/g, " ").slice(0, max);
-
-/** Só aceita capa por https; o resto vira "sem capa". */
-const cleanUrl = (value: string | null | undefined) =>
-  value && /^https:\/\/\S{1,500}$/.test(value) ? value : null;
 
 function bookValues(input: NewBook) {
   const title = clean(input.title, 300);
@@ -126,7 +140,7 @@ function bookValues(input: NewBook) {
     title,
     author: clean(input.author, 300),
     isbn: clean(input.isbn, 20).replace(/[^0-9Xx]/g, "") || null,
-    coverUrl: cleanUrl(input.coverUrl),
+    coverUrl: cleanCoverUrl(input.coverUrl),
   };
 }
 
@@ -148,7 +162,13 @@ export async function updateBook(
   const { title, author } = bookValues(input);
   const updated = await db
     .update(book)
-    .set({ title, author, notes: input.notes.trim().slice(0, 2000) })
+    .set({
+      title,
+      author,
+      notes: input.notes.trim().slice(0, 2000),
+      // Título ou autor corrigido: vale procurar a capa de novo se ela estiver faltando.
+      coverCheckedAt: sql`case when ${book.title} = ${title} and ${book.author} = ${author} then ${book.coverCheckedAt} end`,
+    })
     .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
     .returning({ id: book.id });
   if (!updated.length) throw new UserError("Só o dono pode editar este livro.");
@@ -164,48 +184,109 @@ export async function deleteBook(db: Db, userId: string, bookId: string) {
 
 // ---- Empréstimos ----
 
+export type PersonInput = { name: string; contact?: string; address?: string; inFamily?: boolean; houseId?: string };
+
 export type LoanInput = {
-  borrowerId?: string;
-  borrowerName?: string;
-  contact?: string;
-  address?: string;
+  /** "user:<id>" para quem tem conta, "person:<id>" para quem foi cadastrado, "new" para cadastrar agora. */
+  borrower: string;
+  newPerson?: PersonInput;
   dueOn?: string;
 };
+
+export function personValues(input: PersonInput) {
+  const name = clean(input.name, 120);
+  if (!name) throw new UserError("Diga o nome da pessoa.");
+  return {
+    name,
+    contact: clean(input.contact, 120),
+    address: clean(input.address, 300),
+    inFamily: Boolean(input.inFamily),
+  };
+}
+
+/** Pessoas sem conta cadastradas por mim ou pela minha família. */
+export async function getPeople(db: Db, userId: string) {
+  return db
+    .select()
+    .from(person)
+    .where(inArray(person.ownerId, await householdIds(db, userId)))
+    .orderBy(asc(sql`lower(${person.name})`));
+}
+
+/** Os campos da pessoa, com a casa só se ela for da minha família. */
+async function personRow(db: Db, userId: string, input: PersonInput) {
+  const values = personValues(input);
+  return { ...values, houseId: values.inFamily ? await checkHouse(db, userId, input.houseId) : null };
+}
+
+/** Opções para "quem pegou", em grupos: cada casa da família, amigos e outras pessoas. */
+export async function getBorrowers(db: Db, userId: string, bookOwnerId: string) {
+  const [fam, friends, people] = await Promise.all([
+    getFamily(db, userId),
+    getFriends(db, userId),
+    getPeople(db, userId),
+  ]);
+  const members = fam?.members ?? [];
+  const houses = fam?.houses ?? [];
+  const memberIds = new Set(members.map((m) => m.id));
+  const account = (p: Person) => ({ value: `user:${p.id}`, name: p.id === userId ? `${p.name} (eu)` : p.name });
+  const saved = (p: { id: string; name: string }) => ({ value: `person:${p.id}`, name: p.name });
+  const relatives = (houseId: string | null) => [
+    ...members.filter((m) => m.id !== bookOwnerId && m.houseId === houseId).map(account),
+    ...people.filter((p) => p.inFamily && p.houseId === houseId).map(saved),
+  ];
+  return [
+    ...houses.map((h) => ({ label: h.name, options: relatives(h.id) })),
+    { label: houses.length ? "Família, sem casa definida" : "Família", options: relatives(null) },
+    { label: "Amigos", options: friends.filter((f) => f.id !== bookOwnerId && !memberIds.has(f.id)).map(account) },
+    { label: "Outras pessoas", options: people.filter((p) => !p.inFamily).map(saved) },
+  ].filter((g) => g.options.length > 0);
+}
 
 export async function lendBook(db: Db, userId: string, bookId: string, input: LoanInput) {
   const target = await getBook(db, userId, bookId);
   if (!target) throw new UserError("Livro não encontrado.");
   if (target.loan) throw new UserError(`Este livro já está com ${target.loan.borrowerName}.`);
 
-  let borrowerId: string | null = null;
-  let borrowerName = clean(input.borrowerName, 120);
-  if (input.borrowerId) {
-    const person = (await getContacts(db, userId)).find((c) => c.id === input.borrowerId);
-    if (!person) throw new UserError("Essa pessoa não está nos seus amigos nem na sua família.");
-    if (person.id === target.ownerId) throw new UserError("Este livro já é dessa pessoa.");
-    borrowerId = person.id;
-    borrowerName = person.name;
-  }
-  if (!borrowerName) throw new UserError("Diga com quem o livro vai ficar.");
-
   const dueOn = input.dueOn || null;
   if (dueOn && (!/^\d{4}-\d{2}-\d{2}$/.test(dueOn) || Number.isNaN(Date.parse(dueOn))))
     throw new UserError("Data de devolução inválida.");
 
-  // O índice único garante um empréstimo aberto por livro, mesmo com dois toques juntos.
-  const created = await db
-    .insert(loan)
-    .values({
-      bookId,
-      borrowerId,
-      borrowerName,
-      contact: clean(input.contact, 120),
-      address: clean(input.address, 300),
-      dueOn,
-    })
-    .onConflictDoNothing()
-    .returning({ id: loan.id });
-  if (!created.length) throw new UserError("Este livro acabou de ser emprestado.");
+  const separator = input.borrower.indexOf(":");
+  const kind = separator < 0 ? input.borrower : input.borrower.slice(0, separator);
+  const id = separator < 0 ? "" : input.borrower.slice(separator + 1);
+  const people = await getPeople(db, userId);
+  const newPerson = kind === "new" ? await personRow(db, userId, input.newPerson ?? { name: "" }) : null;
+  const accounts = [...((await getFamily(db, userId))?.members ?? []), ...(await getFriends(db, userId))];
+
+  await db.transaction(async (tx) => {
+    let who: { borrowerId?: string; personId?: string; borrowerName: string; contact?: string; address?: string };
+    if (kind === "user") {
+      const found = accounts.find((a) => a.id === id);
+      if (!found) throw new UserError("Essa pessoa não está nos seus amigos nem na sua família.");
+      if (found.id === target.ownerId) throw new UserError("Este livro já é dessa pessoa.");
+      who = { borrowerId: found.id, borrowerName: found.name };
+    } else if (kind === "person" || kind === "new") {
+      let found = people.find((p) => p.id === id);
+      if (newPerson) {
+        // Quem já está cadastrado com o mesmo nome não é duplicado.
+        found = people.find((p) => p.name.toLowerCase() === newPerson.name.toLowerCase());
+        found ??= (await tx.insert(person).values({ ...newPerson, ownerId: userId }).returning())[0];
+      }
+      if (!found) throw new UserError("Essa pessoa não está mais cadastrada.");
+      who = { personId: found.id, borrowerName: found.name, contact: found.contact, address: found.address };
+    } else {
+      throw new UserError("Escolha quem pegou o livro.");
+    }
+
+    // O índice único garante um empréstimo aberto por livro, mesmo com dois toques juntos.
+    const created = await tx
+      .insert(loan)
+      .values({ bookId, dueOn, ...who })
+      .onConflictDoNothing()
+      .returning({ id: loan.id });
+    if (!created.length) throw new UserError("Este livro acabou de ser emprestado.");
+  });
 }
 
 export async function returnBook(db: Db, userId: string, bookId: string) {
@@ -235,6 +316,80 @@ export async function getBorrowed(db: Db, userId: string) {
     .orderBy(asc(loan.lentAt));
 }
 
+/** Tudo que já saiu e voltou: livros da casa e livros que eu peguei. */
+export async function getHistory(db: Db, userId: string) {
+  return db
+    .select({
+      id: loan.id,
+      bookId: book.id,
+      title: book.title,
+      author: book.author,
+      coverUrl: book.coverUrl,
+      ownerId: book.ownerId,
+      ownerName: user.name,
+      borrowerId: loan.borrowerId,
+      personId: loan.personId,
+      borrowerName: loan.borrowerName,
+      lentAt: loan.lentAt,
+      returnedAt: loan.returnedAt,
+    })
+    .from(loan)
+    .innerJoin(book, eq(book.id, loan.bookId))
+    .innerJoin(user, eq(user.id, book.ownerId))
+    .where(or(inArray(book.ownerId, await householdIds(db, userId)), eq(loan.borrowerId, userId)))
+    .orderBy(desc(loan.lentAt))
+    .limit(500);
+}
+
+// ---- Pessoas sem conta ----
+
+export async function addPerson(db: Db, userId: string, input: PersonInput) {
+  await db.insert(person).values({ ...(await personRow(db, userId, input)), ownerId: userId });
+}
+
+const personAccess = async (db: Db, userId: string, personId: string) =>
+  and(eq(person.id, personId), inArray(person.ownerId, await householdIds(db, userId)));
+
+export async function updatePerson(db: Db, userId: string, personId: string, input: PersonInput) {
+  const updated = isUuid(personId)
+    ? await db
+        .update(person)
+        .set(await personRow(db, userId, input))
+        .where(await personAccess(db, userId, personId))
+        .returning({ id: person.id })
+    : [];
+  if (!updated.length) throw new UserError("Pessoa não encontrada.");
+}
+
+/** O histórico continua com o nome da pessoa. */
+export async function deletePerson(db: Db, userId: string, personId: string) {
+  if (isUuid(personId)) await db.delete(person).where(await personAccess(db, userId, personId));
+}
+
+// ---- Capas ----
+
+export async function setCover(db: Db, userId: string, bookId: string, url: string | null) {
+  const coverUrl = cleanCoverUrl(url);
+  if (url && !coverUrl) throw new UserError("Essa capa não pode ser usada.");
+  const updated = isUuid(bookId)
+    ? await db
+        .update(book)
+        .set({ coverUrl, coverCheckedAt: new Date() })
+        .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
+        .returning({ id: book.id })
+    : [];
+  if (!updated.length) throw new UserError("Só o dono pode trocar a capa.");
+}
+
+/** Meus livros sem capa que ainda não foram procurados. */
+export async function booksMissingCover(db: Db, userId: string) {
+  return db
+    .select({ id: book.id, title: book.title, author: book.author })
+    .from(book)
+    .where(and(eq(book.ownerId, userId), isNull(book.coverUrl), isNull(book.coverCheckedAt)))
+    .orderBy(asc(sql`lower(${book.title})`));
+}
+
 // ---- Família, amigos e convites ----
 
 export async function createFamily(db: Db, userId: string, name: string) {
@@ -258,11 +413,53 @@ export async function leaveFamily(db: Db, userId: string) {
       .where(eq(familyMember.userId, userId))
       .returning({ familyId: familyMember.familyId });
     if (!left) return;
+    // As pessoas que eu cadastrei vêm comigo; as casas ficam com a família.
+    await tx.update(person).set({ houseId: null }).where(eq(person.ownerId, userId));
     // Os convites de quem saiu param de valer para esta família.
     await tx.delete(invite).where(and(eq(invite.fromUserId, userId), eq(invite.familyId, left.familyId)));
     const rest = await tx.select().from(familyMember).where(eq(familyMember.familyId, left.familyId)).limit(1);
     if (!rest.length) await tx.delete(family).where(eq(family.id, left.familyId));
   });
+}
+
+// ---- Casas ----
+
+/** Vazio é "sem casa". Uma casa de outra família não vale. */
+async function checkHouse(db: Db, userId: string, houseId: string | undefined) {
+  if (!houseId) return null;
+  const fam = await getFamily(db, userId);
+  if (!fam?.houses.some((h) => h.id === houseId)) throw new UserError("Essa casa não é da sua família.");
+  return houseId;
+}
+
+function houseValues(input: { name: string; address: string }) {
+  const name = clean(input.name, 80);
+  if (!name) throw new UserError("Dê um nome para a casa.");
+  return { name, address: clean(input.address, 300) };
+}
+
+export async function addHouse(db: Db, userId: string, input: { name: string; address: string }) {
+  const fam = await getFamily(db, userId);
+  if (!fam) throw new UserError("Crie a família antes de cadastrar as casas.");
+  await db.insert(house).values({ ...houseValues(input), familyId: fam.id });
+}
+
+export async function updateHouse(db: Db, userId: string, houseId: string, input: { name: string; address: string }) {
+  const id = await checkHouse(db, userId, houseId);
+  if (id) await db.update(house).set(houseValues(input)).where(eq(house.id, id));
+}
+
+/** Quem morava nela continua na família, sem casa definida. */
+export async function deleteHouse(db: Db, userId: string, houseId: string) {
+  const id = await checkHouse(db, userId, houseId);
+  if (id) await db.delete(house).where(eq(house.id, id));
+}
+
+/** Qualquer pessoa da família pode dizer em qual casa cada uma mora. */
+export async function setMemberHouse(db: Db, userId: string, memberId: string, houseId: string) {
+  const id = await checkHouse(db, userId, houseId);
+  if (!(await householdIds(db, userId)).includes(memberId)) throw new UserError("Essa pessoa não está na sua família.");
+  await db.update(familyMember).set({ houseId: id }).where(eq(familyMember.userId, memberId));
 }
 
 const pair = (a: string, b: string) => (a < b ? { userA: a, userB: b } : { userA: b, userB: a });
