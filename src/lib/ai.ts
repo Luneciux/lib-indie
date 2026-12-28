@@ -31,6 +31,9 @@ function limitEnd(response: Response) {
   return new Date(Date.now() + Math.min(seconds > 0 ? seconds : 60, 86_400) * 1000);
 }
 
+/** O que o Groq disse por último sobre o limite grátis, neste servidor. */
+export const lastQuota: Partial<Record<AiKind, { remaining: number; limit: number }>> = {};
+
 async function call(kind: AiKind, path: string, init: RequestInit) {
   const response = await fetch(`${API}${path}`, {
     ...init,
@@ -43,6 +46,8 @@ async function call(kind: AiKind, path: string, init: RequestInit) {
   if (response.ok) {
     // No plano grátis são 100 por dia. Um número maior no log quer dizer que a conta virou paga.
     const left = ["remaining", "limit"].map((n) => response.headers.get(`x-ratelimit-${n}-requests`));
+    const [remaining, limit] = left.map(Number);
+    if (limit) lastQuota[kind] = { remaining: remaining!, limit };
     console.info(`Groq (${kind}): restam ${left.join(" de ")} pedidos hoje`);
     return response;
   }

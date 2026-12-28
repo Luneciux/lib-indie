@@ -1,7 +1,7 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { aiPause } from "@/db/schema";
-import { AiLimitError, type AiKind } from "./ai";
+import { aiPause, aiQuota } from "@/db/schema";
+import { AiLimitError, lastQuota, type AiKind } from "./ai";
 
 // Quando o limite grátis acaba, todo mundo fica sabendo antes de tentar, e o app não insiste no Groq.
 
@@ -14,6 +14,16 @@ export async function pausedUntil(db: Db, kinds: AiKind[]): Promise<Date | null>
 
 export async function rememberPause(db: Db, { kind, until }: AiLimitError) {
   await db.insert(aiPause).values({ kind, until }).onConflictDoUpdate({ target: aiPause.kind, set: { until } });
+}
+
+/** Guarda para o painel quantos pedidos grátis restam. */
+export async function rememberQuota(db: Db) {
+  const rows = Object.entries(lastQuota).map(([kind, q]) => ({ kind: kind as AiKind, ...q, at: new Date() }));
+  if (!rows.length) return;
+  await db
+    .insert(aiQuota)
+    .values(rows)
+    .onConflictDoUpdate({ target: aiQuota.kind, set: { remaining: sql`excluded.remaining`, limit: sql`excluded."limit"`, at: sql`excluded.at` } });
 }
 
 export const limitResponse = (until: Date) => Response.json({ until: until.toISOString() }, { status: 429 });

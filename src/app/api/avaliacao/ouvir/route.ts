@@ -1,6 +1,7 @@
+import { after } from "next/server";
 import { getDb } from "@/db";
 import { AiError, aiEnabled, AiLimitError, answersFrom, transcribe } from "@/lib/ai";
-import { limitResponse, pausedUntil, rememberPause } from "@/lib/ai-pause";
+import { limitResponse, pausedUntil, rememberPause, rememberQuota } from "@/lib/ai-pause";
 import { UserError } from "@/lib/library";
 import { readAudio } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
   const paused = await pausedUntil(getDb(), ["texto", "voz"]);
   if (paused) return limitResponse(paused);
   let text = "";
+  after(() => rememberQuota(getDb()));
   try {
     const form = await request.formData();
     const audio = form.get("audio");

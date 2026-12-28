@@ -14,6 +14,7 @@ export default function Privacidade() {
         <li>Seu nome e e-mail. Se você entra com o Google, também a foto do perfil e os códigos de acesso que o Google envia no login.</li>
         <li>Se você cria uma senha, só uma versão embaralhada dela, que não dá para ler.</li>
         <li>O endereço IP e o navegador de cada acesso à conta, para manter a sessão segura.</li>
+        <li>Os dias em que você abriu o app e a hora do último acesso de cada dia, sem as telas que você viu.</li>
         <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
         <li>O que você quer ler, está lendo ou já leu, suas avaliações e o áudio que você grava nelas. Você pode trocar ou apagar tudo isso quando quiser.</li>
         <li>A sua casa e as da família, com o endereço, se você preencher.</li>
@@ -37,7 +38,7 @@ export default function Privacidade() {
         <li>Quem recebe um convite para a sua família e quer juntar as duas vê, antes de aceitar, os nomes das pessoas, as casas com endereço, quantos livros vocês têm e quais aparecem nos dois lados.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. Se você convidar uma conta pela busca, ela também vê o seu e-mail.</li>
-        <li>Quem administra o app tem acesso ao banco de dados para fazer manutenção.</li>
+        <li>Quem administra o app tem acesso ao banco de dados para fazer manutenção. No painel de uso, essa pessoa vê o seu nome, o seu último acesso, em quantos dias você abriu o app e quantos livros você tem, além dos totais do app.</li>
       </ul>
       <p>Seus dados não são vendidos nem usados para publicidade.</p>
 

@@ -529,6 +529,28 @@ export const aiPause = pgTable("ai_pause", {
   until: when("until").notNull(),
 });
 
+/** O que o Groq disse na última resposta: quantos pedidos grátis restavam. */
+export const aiQuota = pgTable("ai_quota", {
+  kind: text("kind", { enum: ["texto", "voz"] }).primaryKey(),
+  remaining: integer("remaining").notNull(),
+  limit: integer("limit").notNull(),
+  at: now("at"),
+});
+
+/** Quem abriu o app em cada dia, para o painel de uso. Não guarda o que a pessoa viu. */
+export const visit = pgTable(
+  "visit",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Dia de São Paulo. */
+    day: date("day", { mode: "string" }).notNull(),
+    lastAt: now("last_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] }), index("visit_day_idx").on(t.day)],
+);
+
 /** Foto da capa tirada pelo dono, para o livro que nenhum catálogo tem. O id muda a cada foto, e o endereço também. */
 export const coverPhoto = pgTable("cover_photo", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { after } from "next/server";
 import type { ReactNode } from "react";
+import { getDb } from "@/db";
 import { currentUser } from "@/lib/session";
+import { isAdmin, recordVisit } from "@/lib/usage";
 import { Bell } from "./bell";
 import { InstallSteps } from "./install-app";
 import { Nav } from "./nav";
@@ -24,6 +27,7 @@ type Props = {
 
 async function AppMenu() {
   const user = await currentUser();
+  const admin = user && (await isAdmin(getDb(), user.id));
   return (
     <Sheet
       title="Menu"
@@ -34,6 +38,7 @@ async function AppMenu() {
         { label: "Minhas listas", href: "/listas" },
         { label: "Histórico de empréstimos", href: "/emprestados/historico" },
         { label: "Importar por foto", href: "/foto" },
+        ...(admin ? [{ label: "Painel de uso", hint: "Só você vê", href: "/painel" }] : []),
         { label: "Aparência", hint: "Claro ou escuro", panel: <ThemePicker /> },
         { label: "Instalar app", hint: "Na tela inicial do celular", panel: <InstallSteps /> },
         {
@@ -58,7 +63,10 @@ async function AppMenu() {
   );
 }
 
-export function Screen({ block, title, tagline, back, hero, menu, children }: Props) {
+export async function Screen({ block, title, tagline, back, hero, menu, children }: Props) {
+  const user = await currentUser();
+  // Depois da resposta, para a tela não esperar.
+  if (user) after(() => recordVisit(getDb(), user.id).catch((error) => console.warn("Visita não anotada:", error)));
   return (
     <>
       <main className="screen">

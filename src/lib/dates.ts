@@ -29,3 +29,13 @@ export function formatReturn(until: Date, now = new Date()) {
   if (day(until) === day(now)) return hour;
   return `em ${until.toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone })}, ${hour}`;
 }
+
+/** Os últimos dias, até hoje, em ordem ("2026-12-28"). */
+export const lastDays = (count: number) =>
+  Array.from({ length: count }, (_, i) => new Date(Date.now() - (count - 1 - i) * 86_400_000).toLocaleDateString("en-CA", { timeZone }));
+
+/** "hoje, 15:22" ou "3 de dez." */
+export function formatSeen(date: Date) {
+  if (date.toLocaleDateString("en-CA", { timeZone }) !== today()) return date.toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone });
+  return `hoje, ${date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone })}`;
+}
