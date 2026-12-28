@@ -44,7 +44,7 @@ export type NewBook = {
   themes?: string[];
 };
 export const PRIVACY = ["aberto", "bloqueado", "escondido"] as const;
-export type ShelfBook = Book & { ownerName: string; loan: (Loan & { outside: boolean }) | null };
+export type ShelfBook = Book & { ownerName: string; isMine: boolean; loan: (Loan & { outside: boolean }) | null };
 
 const personColumns = { id: user.id, name: user.name, image: user.image };
 const openLoan = and(eq(loan.bookId, book.id), isNull(loan.returnedAt));
@@ -56,12 +56,26 @@ const openLoan = and(eq(loan.bookId, book.id), isNull(loan.returnedAt));
 // Quem entra em uma família pode não mostrar os livros nela.
 // Amigos: veem quais livros existem e se estão disponíveis, nunca com quem estão.
 // Quem mora com o dono edita e tira os livros dele, e o dono pode desfazer (house-edits.ts). Da família, mais ninguém.
+// Em uma casa com livros de todos, cada morador vale como dono (ownedBy).
 // Livro bloqueado só o dono empresta; livro escondido só o dono vê.
 // Cada casa tem um responsável: ele edita a casa, decide quem mora nela e pode deixar um livro
 // de quem mora com ele visível só para a casa (house-owner.ts).
 
 export const sameHouse = (userId: string) =>
   sql`exists (select 1 from ${resident} mine join ${resident} theirs on theirs.house_id = mine.house_id where mine.user_id = ${userId} and theirs.user_id = ${book.ownerId})`;
+
+/** Livro da casa: os moradores escolheram que os livros são de todos. O escondido continua de quem adicionou. */
+export const ownedBy = (userId: string) =>
+  or(
+    eq(book.ownerId, userId),
+    and(
+      ne(book.privacy, "escondido"),
+      sql`exists (select 1 from ${resident} mine join ${resident} theirs on theirs.house_id = mine.house_id join ${house} home on home.id = mine.house_id where mine.user_id = ${userId} and theirs.user_id = ${book.ownerId} and home.joint_books)`,
+    ),
+  );
+
+/** De quem é o livro: a casa, quando os livros dela são de todos, ou quem adicionou. Só em consultas que juntam user. */
+const ownerLabel = sql<string>`coalesce((select home.name from ${resident} lives join ${house} home on home.id = lives.house_id where lives.user_id = ${book.ownerId} and home.joint_books and ${book.privacy} <> 'escondido'), ${user.name})`;
 
 /** Livro meu, ou de outra pessoa que não o escondeu de mim. */
 export const notHiddenFrom = (userId: string) =>
@@ -86,7 +100,7 @@ const returnDays = sql<number>`coalesce(${loanRule.days}, ${RETURN_DAYS})`.mapWi
 /** Empréstimo sem data volta no prazo de quem é dono do livro. */
 const withDue = <T extends { dueOn: string | null; lentAt: Date }>(l: T, days: number): T => ({ ...l, dueOn: l.dueOn ?? dueDay(l.lentAt, days) });
 
-const houseColumns = { id: house.id, name: house.name, address: house.address };
+const houseColumns = { id: house.id, name: house.name, address: house.address, jointBooks: house.jointBooks };
 
 /** As famílias de que participo, da mais antiga para a mais nova, com quem está nelas e as casas. */
 export const getFamilies = cache(async (db: Db, userId: string) => {
@@ -213,7 +227,7 @@ export const getShelf = cache(async (db: Db, userId: string): Promise<ShelfBook[
   const [household, people] = await Promise.all([householdIds(db, userId), getPeople(db, userId)]);
   const relatives = new Set(people.filter((p) => p.inFamily).map((p) => p.id));
   const rows = await db
-    .select({ book, loan, ownerName: user.name, days: returnDays })
+    .select({ book, loan, ownerName: ownerLabel, isMine: sql<boolean>`${ownedBy(userId)}`, days: returnDays })
     .from(book)
     .innerJoin(user, eq(user.id, book.ownerId))
     .leftJoin(loan, openLoan)
@@ -223,6 +237,7 @@ export const getShelf = cache(async (db: Db, userId: string): Promise<ShelfBook[
   return rows.map((r) => ({
     ...r.book,
     ownerName: r.ownerName,
+    isMine: r.isMine,
     loan: r.loan && {
       ...withDue(r.loan, r.days),
       outside: r.loan.borrowerId ? !household.includes(r.loan.borrowerId) : !relatives.has(r.loan.personId ?? ""),
@@ -247,6 +262,11 @@ export const getBook = cache(async (db: Db, userId: string, bookId: string) => {
     getMyHouse(db, row.book.ownerId),
     getMyHouse(db, userId),
   ]);
+  // Livro da casa: todos os moradores são donos.
+  const joint = Boolean(ownerHouse?.jointBooks) && row.book.privacy !== "escondido";
+  const owners = joint
+    ? (await db.select({ id: resident.userId }).from(resident).where(eq(resident.houseId, ownerHouse!.id))).map((r) => r.id)
+    : [row.book.ownerId];
   const houseOwner = ownerHouse && (await getHouseOwner(db, ownerHouse.id));
   const home = (id: string | null | undefined) => houses.find((h) => h.id === id);
   const rows = await db
@@ -270,8 +290,12 @@ export const getBook = cache(async (db: Db, userId: string, bookId: string) => {
   });
   return {
     ...row.book,
-    ownerName: row.ownerName,
-    isMine: row.book.ownerId === userId,
+    ownerName: joint ? ownerHouse!.name : row.ownerName,
+    /** Quem pôs na estante. Em livro da casa, é quem confirma se ele sai. */
+    addedBy: row.ownerName,
+    joint,
+    owners,
+    isMine: owners.includes(userId),
     /** Meu, ou de quem mora comigo. */
     canEdit: row.book.ownerId === userId || (myHouse !== null && myHouse?.id === ownerHouse?.id),
     /** Em quantos dias os livros deste dono devem voltar. */
@@ -335,11 +359,13 @@ export async function updateBook(db: Db, userId: string, bookId: string, input: 
 export async function setPrivacy(db: Db, userId: string, bookId: string, privacy: string) {
   const value = PRIVACY.find((p) => p === privacy);
   if (!value) throw new UserError("Escolha quem pode ver o livro.");
+  // Esconder tira o livro da vista dos outros donos, então só quem adicionou pode.
+  const allowed = value === "escondido" ? eq(book.ownerId, userId) : ownedBy(userId);
   const updated = isUuid(bookId)
     ? await db
         .update(book)
         .set({ privacy: value })
-        .where(and(eq(book.id, bookId), eq(book.ownerId, userId)))
+        .where(and(eq(book.id, bookId), allowed))
         .returning({ id: book.id })
     : [];
   if (!updated.length) throw new UserError("Só o dono pode mudar isso.");
@@ -416,7 +442,7 @@ async function personRow(db: Db, userId: string, input: PersonInput) {
 }
 
 /** Opções para "quem pegou", em grupos: cada casa da família, amigos e outras pessoas. */
-export async function getBorrowers(db: Db, userId: string, bookOwnerId: string) {
+export async function getBorrowers(db: Db, userId: string, owners: string[]) {
   const [{ members, houses }, friends, people] = await Promise.all([
     getHousehold(db, userId),
     getFriends(db, userId),
@@ -426,13 +452,13 @@ export async function getBorrowers(db: Db, userId: string, bookOwnerId: string) 
   const account = (p: Person) => ({ value: `user:${p.id}`, name: p.id === userId ? `${p.name} (eu)` : p.name, image: p.image });
   const saved = (p: { id: string; name: string }) => ({ value: `person:${p.id}`, name: p.name });
   const relatives = (houseId: string | null) => [
-    ...members.filter((m) => m.id !== bookOwnerId && m.houseId === houseId).map(account),
+    ...members.filter((m) => !owners.includes(m.id) && m.houseId === houseId).map(account),
     ...people.filter((p) => p.inFamily && p.houseId === houseId).map(saved),
   ];
   return [
     ...houses.map((h) => ({ label: h.name, options: relatives(h.id) })),
     { label: houses.length ? "Família, sem casa definida" : "Família", options: relatives(null) },
-    { label: "Amigos", options: friends.filter((f) => f.id !== bookOwnerId && !memberIds.has(f.id)).map(account) },
+    { label: "Amigos", options: friends.filter((f) => !owners.includes(f.id) && !memberIds.has(f.id)).map(account) },
     { label: "Outras pessoas", options: people.filter((p) => !p.inFamily).map(saved) },
   ].filter((g) => g.options.length > 0);
 }
@@ -461,7 +487,7 @@ export async function lendBook(db: Db, userId: string, bookId: string, input: Lo
     let who: { borrowerId?: string; personId?: string; borrowerName: string; contact?: string; address?: string };
     if (kind === "user") {
       if (!account) throw new UserError("Essa conta não existe mais.");
-      if (account.id === target.ownerId) throw new UserError("Este livro já é dessa pessoa.");
+      if (target.owners.includes(account.id)) throw new UserError("Este livro já é dessa pessoa.");
       who = { borrowerId: account.id, borrowerName: account.name };
     } else if (kind === "person" || kind === "new") {
       let found = people.find((p) => p.id === id);
@@ -508,7 +534,7 @@ export async function getBorrowed(db: Db, userId: string) {
       title: book.title,
       author: book.author,
       coverUrl: book.coverUrl,
-      ownerName: user.name,
+      ownerName: ownerLabel,
       lentAt: loan.lentAt,
       dueOn: loan.dueOn,
       recalled: sql<boolean>`${loan.recalledAt} is not null`,
@@ -533,7 +559,7 @@ export async function getHistory(db: Db, userId: string) {
       author: book.author,
       coverUrl: book.coverUrl,
       ownerId: book.ownerId,
-      ownerName: user.name,
+      ownerName: ownerLabel,
       borrowerId: loan.borrowerId,
       personId: loan.personId,
       borrowerName: loan.borrowerName,
@@ -618,7 +644,7 @@ export async function booksMissingInfo(db: Db, userId: string) {
   return db
     .select({ id: book.id, title: book.title, author: book.author, isbn: book.isbn })
     .from(book)
-    .where(and(eq(book.ownerId, userId), isNull(book.removedAt), or(needsCover, needsGenre)))
+    .where(and(ownedBy(userId), isNull(book.removedAt), or(needsCover, needsGenre)))
     .orderBy(asc(sql`lower(${book.title})`));
 }
 
@@ -629,7 +655,7 @@ export async function fillInfo(
   bookId: string,
   info: { coverUrl: string | null; genre: string; themes: string[] },
 ) {
-  const mine = and(eq(book.id, bookId), eq(book.ownerId, userId));
+  const mine = and(eq(book.id, bookId), ownedBy(userId));
   const now = new Date();
   await db
     .update(book)
@@ -1075,7 +1101,7 @@ export const getNotices = cache(async (db: Db, userId: string) => {
       .where(eq(friendRequest.toUserId, userId))
       .orderBy(asc(friendRequest.createdAt)),
     db
-      .select({ id: house.id, houseName: house.name, merge: houseInvite.merge, fromName: user.name, fromEmail: user.email })
+      .select({ id: house.id, houseName: house.name, jointBooks: house.jointBooks, merge: houseInvite.merge, fromName: user.name, fromEmail: user.email })
       .from(houseInvite)
       .innerJoin(house, eq(house.id, houseInvite.houseId))
       .innerJoin(user, eq(user.id, houseInvite.fromUserId))
@@ -1313,6 +1339,7 @@ export async function getInvite(db: Db, code: string) {
       familyName: family.name,
       houseId: invite.houseId,
       houseName: house.name,
+      jointBooks: house.jointBooks,
     })
     .from(invite)
     .innerJoin(user, eq(user.id, invite.fromUserId))

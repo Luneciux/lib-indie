@@ -6,6 +6,8 @@ import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { answerChange, getBookChanges, keepAllChanges } from "@/lib/house-edits";
+import { setCopies } from "@/lib/copies";
+import { setJointBooks } from "@/lib/house-owner";
 import * as lib from "@/lib/library";
 
 let db: Db;
@@ -102,4 +104,41 @@ test("livro tirado some, volta com o histórico, ou é apagado pelo dono", async
 test("livro escondido continua só do dono", async () => {
   await lib.setPrivacy(db, "bia", duna, "escondido");
   await expect(lib.updateBook(db, "ana", duna, edit)).rejects.toThrow("Só o dono");
+});
+
+test("casa com livros de todos: qualquer morador é dono, sem avisos", async () => {
+  await expect(setJointBooks(db, "bia", true)).rejects.toThrow("Só ana");
+  await setJointBooks(db, "ana", true);
+  const seen = (await lib.getBook(db, "ana", duna))!;
+  expect(seen).toMatchObject({ isMine: true, joint: true, ownerName: "Casa", addedBy: "bia" });
+  expect(seen.owners.sort()).toEqual(["ana", "bia"]);
+  expect(await lib.getBook(db, "caio", duna)).toMatchObject({ isMine: false, canEdit: false, ownerName: "Casa" });
+  expect(await lib.getShelf(db, "ana")).toMatchObject([{ isMine: true, ownerName: "Casa" }]);
+  expect(await lib.getShelf(db, "caio")).toMatchObject([{ isMine: false }]);
+
+  await lib.updateBook(db, "ana", duna, { ...edit, title: "Duna 2" });
+  await lib.setPrivacy(db, "ana", duna, "bloqueado");
+  await setCopies(db, "ana", duna, 2);
+  expect(await titles("bia")).toEqual(["Duna 2", "Duna 2"]);
+  expect(await changes()).toEqual([]);
+  await setCopies(db, "ana", duna, 1);
+  await expect(lib.lendBook(db, "caio", duna, { borrower: "user:caio" })).rejects.toThrow("bloqueou");
+  await expect(lib.lendBook(db, "ana", duna, { borrower: "user:bia" })).rejects.toThrow("já é dessa pessoa");
+  await lib.lendBook(db, "ana", duna, { borrower: "user:caio" });
+  await lib.returnBook(db, "ana", duna);
+
+  // Tirar da estante ainda espera quem adicionou.
+  await lib.deleteBook(db, "ana", duna);
+  expect(await changes()).toMatchObject([{ removed: true, by: "ana" }]);
+  await answerChange(db, "bia", duna, true);
+
+  // Esconder é só de quem adicionou, e o escondido sai do que é da casa.
+  await expect(lib.setPrivacy(db, "ana", duna, "escondido")).rejects.toThrow("Só o dono");
+  await lib.setPrivacy(db, "bia", duna, "escondido");
+  expect(await lib.getBook(db, "ana", duna)).toBeNull();
+  await expect(lib.updateBook(db, "ana", duna, edit)).rejects.toThrow("Só o dono");
+  await lib.setPrivacy(db, "bia", duna, "aberto");
+
+  await setJointBooks(db, "ana", false);
+  expect(await lib.getBook(db, "ana", duna)).toMatchObject({ isMine: false, canEdit: true, ownerName: "bia" });
 });

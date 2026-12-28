@@ -183,7 +183,7 @@ test("pessoa nova entra no cadastro uma vez, vai para o grupo certo e a família
   await lib.lendBook(db, "bia", second, to("vó lu"));
   const [saved, ...rest] = await lib.getPeople(db, "bia");
   expect(rest).toEqual([]);
-  expect(await lib.getBorrowers(db, "bia", "ana")).toEqual([
+  expect(await lib.getBorrowers(db, "bia", ["ana"])).toEqual([
     {
       label: "Família",
       options: [
@@ -192,7 +192,7 @@ test("pessoa nova entra no cadastro uma vez, vai para o grupo certo e a família
       ],
     },
   ]);
-  expect((await lib.getBorrowers(db, "ana", "ana"))[1]).toEqual({
+  expect((await lib.getBorrowers(db, "ana", ["ana"]))[1]).toEqual({
     label: "Amigos",
     options: [{ value: "user:caio", name: "caio", image: null }],
   });
@@ -303,7 +303,7 @@ test("família com várias casas: o livro mostra a casa e o endereço de quem es
   const fam = await makeFamily("ana", "bia");
   const second = (await familyOf("ana")).houses[1];
   await lib.addPerson(db, "ana", { name: "Vó Lu", inFamily: true, houseId: second!.id });
-  expect((await lib.getBorrowers(db, "ana", "ana")).map((g) => [g.label, g.options.map((o) => o.name)])).toEqual([
+  expect((await lib.getBorrowers(db, "ana", ["ana"])).map((g) => [g.label, g.options.map((o) => o.name)])).toEqual([
     ["Casa da Vó", ["bia", "Vó Lu"]],
   ]);
   const id = await addOne("ana");

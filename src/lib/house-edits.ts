@@ -1,12 +1,13 @@
-import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import type { Db } from "@/db";
-import { book, bookChange, coverPhoto, type BookPatch } from "@/db/schema";
+import { book, bookChange, coverPhoto, user, type BookPatch } from "@/db/schema";
 import { isPhotoCover } from "./covers";
-import { isUuid, sameHouse, UserError, type Book, type Tx } from "./library";
+import { isUuid, ownedBy, sameHouse, UserError, type Book, type Tx } from "./library";
 
 // Quem mora na mesma casa mexe nos livros uns dos outros. O dono recebe um aviso com o resumo e escolhe
 // desfazer ou manter. Mudanças seguidas no mesmo livro viram um aviso só, que desfaz tudo até como era antes.
+// Em uma casa com livros de todos, só a saída de um livro gera aviso, para quem o adicionou.
 // Um livro tirado por outra pessoa some da estante (removedAt), mas só é apagado quando o dono confirma.
 
 const FIELDS = ["title", "author", "genre", "themes", "notes", "coverUrl"] as const;
@@ -19,15 +20,18 @@ const pick = (from: Pick<Book, Field>, fields: Field[]) => Object.fromEntries(fi
 export async function editBook(db: Db | Tx, userId: string, bookId: string, work: (tx: Tx, before: Book) => Promise<unknown>) {
   await db.transaction(async (tx) => {
     const mine = or(eq(book.ownerId, userId), and(sameHouse(userId), ne(book.privacy, "escondido")));
-    const [before] = isUuid(bookId)
-      ? await tx.select().from(book).where(and(eq(book.id, bookId), isNull(book.removedAt), mine)).for("update")
+    const [found] = isUuid(bookId)
+      ? await tx.select({ book, joint: sql<boolean>`${ownedBy(userId)}` }).from(book).innerJoin(user, eq(user.id, book.ownerId)).where(and(eq(book.id, bookId), isNull(book.removedAt), mine)).for("update", { of: book })
       : [];
+    const before = found?.book;
     if (!before) throw new UserError("Só o dono e quem mora com ele podem mexer neste livro.");
     if (before.ownerId === userId) return void (await work(tx, before));
 
     const [photo] = await tx.select({ data: coverPhoto.data }).from(coverPhoto).where(eq(coverPhoto.bookId, bookId));
     await work(tx, before);
     const [after] = await tx.select().from(book).where(eq(book.id, bookId));
+    // Livro da casa: quem mora nela é dono também. Só a saída dele espera quem adicionou.
+    if (found.joint && !after!.removedAt) return;
     const [pending] = await tx.select().from(bookChange).where(eq(bookChange.bookId, bookId));
     // Vale como era antes da primeira mudança sem resposta. O que o dono mudou depois dela vale mais.
     const kept = pending ? FIELDS.filter((f) => f in pending.before && equal(before[f], pending.after[f])) : [];

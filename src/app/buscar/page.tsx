@@ -8,9 +8,12 @@ export default async function Buscar() {
   const user = await requireUser("/buscar");
   const { items, members, houses, lists } = await getShelfItems(getDb(), user.id);
   const named = (all: { id: string; name: string }[]) => all.map(({ id, name }) => ({ id, name }));
+  // Onde os livros são de todos, o dono é a casa.
+  const joint = houses.filter((h) => h.jointBooks);
+  const owners = [...joint, ...members.filter((m) => !joint.some((h) => h.id === m.houseId))];
   return (
     <Screen block title="Buscar">
-      <Shelf items={items} owners={named(members)} houses={named(houses)} lists={named(lists)} />
+      <Shelf items={items} owners={named(owners)} houses={named(houses)} lists={named(lists)} />
     </Screen>
   );
 }

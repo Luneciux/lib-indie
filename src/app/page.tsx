@@ -81,7 +81,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   const recent = [...items].sort((a, b) => b.addedAt - a.addedAt);
   const showcase = groupCopies(recent.filter((b) => b.coverUrl)).slice(0, 9);
   // Os que ainda estão na fila da busca automática não entram.
-  const bare = items.filter((b) => b.ownerId === user.id && !b.coverUrl && !missing.some((m) => m.id === b.id));
+  const bare = items.filter((b) => b.isMine && !b.coverUrl && !missing.some((m) => m.id === b.id));
 
   return (
     <Screen

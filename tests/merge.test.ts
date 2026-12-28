@@ -70,7 +70,7 @@ test("junta as duas famílias de um casal sem repetir casa, pessoa nem livro", a
   // Quem entra não muda o nome da família do outro.
   const families = await lib.getFamilies(db, "bia");
   expect(families.map((f) => [f.id, f.name])).toEqual([[silva, "Silva"]]);
-  expect(families[0]!.houses).toEqual([{ id: home, name: "Nossa casa", address: "Rua A, 10" }]);
+  expect(families[0]!.houses).toMatchObject([{ id: home, name: "Nossa casa", address: "Rua A, 10" }]);
   expect(families[0]!.members.every((m) => m.houseId === home)).toBe(true);
   expect(await db.select().from(schema.house)).toHaveLength(1);
   expect(await db.select().from(schema.family)).toHaveLength(1);

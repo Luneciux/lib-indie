@@ -291,6 +291,10 @@ export async function removeResident(_: Result, form: FormData): Promise<Result>
   return run((userId) => owners.removeResident(getDb(), userId, field(form, "userId"), form.has("fromFamilies")));
 }
 
+export async function setJointBooks(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => owners.setJointBooks(getDb(), userId, form.has("joint")));
+}
+
 export async function setHouseOnly(_: Result, form: FormData): Promise<Result> {
   return run((userId) => owners.setHouseOnly(getDb(), userId, field(form, "bookId"), form.has("houseOnly")));
 }

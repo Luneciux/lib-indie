@@ -19,6 +19,7 @@ import {
   removeResident,
   renameFamily,
   setAdmin,
+  setJointBooks,
   setMyHouse,
   setSharesBooks,
   updateHouse,
@@ -369,6 +370,24 @@ export default async function Familia({ searchParams }: Props) {
               hint: "Entra direto na casa e na família, sem criar nada",
               panel: <PeopleInviter house={{ members: members.filter((m) => m.houseId === h.id).map((m) => m.id), invited: toHouse.map((i) => i.id) }} />,
             },
+            {
+              label: h.jointBooks ? "Voltar a separar os livros" : "Tornar os livros de todos da casa",
+              hint: h.jointBooks ? "Agora os livros são de todos que moram aqui" : "Agora cada livro é de quem adicionou",
+              panel: h.jointBooks ? (
+                <>
+                  <p>Cada livro volta a ser de quem adicionou. Se outra pessoa da casa mexer nele, o dono recebe um aviso e pode desfazer.</p>
+                  <ActionForm action={setJointBooks} submit="Separar os livros" tone="quiet" />
+                </>
+              ) : (
+                <>
+                  <p>Vale para os livros que já estão na estante e para os próximos. Quem mora em {h.name} edita, empresta e escolhe quem pode ver, sem avisos.</p>
+                  <p className="hint">
+                    Livro escondido continua só de quem escondeu. Se alguém tirar um livro da estante, quem adicionou ainda confirma. Quem se mudar leva os livros que adicionou.
+                  </p>
+                  <ActionForm action={setJointBooks} submit="Tornar de todos" hidden={{ joint: "on" }} />
+                </>
+              ),
+            },
           ]
         : []),
       { label: "Adicionar pessoa", hint: "Só o nome, sem conta no app", panel: personForm(h.id, true) },
@@ -431,6 +450,7 @@ export default async function Familia({ searchParams }: Props) {
           >
             <p className="hint">
               {b.address || "Sem endereço"}
+              {b.jointBooks && ". Os livros são de todos que moram aqui"}
               {b.owner && `. Responsável: ${b.owner.id === user.id ? "você" : b.owner.name}`}
             </p>
           </Sheet>

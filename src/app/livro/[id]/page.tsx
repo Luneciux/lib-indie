@@ -43,7 +43,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
   const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted] = await Promise.all([
-    getBorrowers(getDb(), user.id, book.ownerId),
+    getBorrowers(getDb(), user.id, book.owners),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
     getCopies(getDb(), user.id, book),
@@ -61,14 +61,15 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const reading = readers.filter((r) => copies.some((c) => c.id === r.bookId));
   const myReading = reading.find((r) => r.userId === user.id);
   const homeOf = (ownerId: string) => houses.find((h) => h.id === members.find((m) => m.id === ownerId)?.houseId)?.name;
-  const myCopies = copies.filter((c) => c.ownerId === user.id).length;
+  const jointHome = houses.find((h) => h.id === members.find((m) => m.id === user.id)?.houseId)?.jointBooks;
+  const myCopies = copies.filter((c) => c.isMine).length;
   const iWant = wanted.some((w) => w.key === titleKey(book.title));
   const { loan } = book;
   const blocked = book.privacy === "bloqueado" && !book.isMine;
   const canQueue = !queue.some((q) => q.id === user.id) && loan?.borrowerId !== user.id && (!book.isMine || loan !== null);
   const privacy = PRIVACY.find((p) => p.value === book.privacy)!;
 
-  const waiting = queue.filter((q) => q.id !== book.ownerId).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image }));
+  const waiting = queue.filter((q) => !book.owners.includes(q.id)).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image }));
 
   const coverPicker = (
     <>
@@ -165,6 +166,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       danger: true,
       panel: <ActionForm action={deleteReview} submit="Apagar avaliação" tone="danger" hidden={{ bookId: book.id }} />,
     });
+  const added = book.ownerId === user.id;
   // Quem mora com o dono também mexe, e o dono recebe um aviso com a opção de desfazer.
   const warns = !book.isMine && <p className="hint">O livro é de {book.ownerName}, que recebe um aviso e pode desfazer.</p>;
   if (book.canEdit)
@@ -213,7 +215,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       { label: "Trocar capa", panel: coverPicker },
       ...(book.isMine ? [
       {
-        label: "Quantas cópias eu tenho",
+        label: book.joint ? "Quantas cópias a casa tem" : "Quantas cópias eu tenho",
         hint: myCopies === 1 ? "Uma" : `${myCopies} cópias`,
         panel: (
           <ActionForm action={setCopies} submit="Salvar" hidden={{ bookId: book.id }}>
@@ -227,12 +229,12 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         hint: privacy.label,
         panel: (
           <ActionForm action={setPrivacy} submit="Salvar" hidden={{ bookId: book.id }}>
-            {PRIVACY.map((p) => (
+            {PRIVACY.filter((p) => p.value !== "escondido" || added).map((p) => (
               <label key={p.value} className="check">
                 <input type="radio" name="privacy" value={p.value} defaultChecked={p.value === book.privacy} />
                 <span>
                   {p.label}
-                  <small>{p.hint}</small>
+                  <small>{!book.joint ? p.hint : p.value === "bloqueado" ? "A família vê, mas só quem mora na casa empresta" : p.value === "escondido" ? "Só você vê, e o livro deixa de ser da casa" : p.hint}</small>
                 </span>
               </label>
             ))}
@@ -246,11 +248,11 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         panel: (
           <>
             <p>
-              {book.isMine
+              {added
                 ? "O livro e o histórico de empréstimos dele serão apagados."
-                : `O livro sai da estante, e ${book.ownerName} recebe um aviso para confirmar ou trazer de volta.`}
+                : `O livro sai da estante, e ${book.addedBy} recebe um aviso para confirmar ou trazer de volta.`}
             </p>
-            <ActionForm action={deleteBook} submit={book.isMine ? "Apagar livro" : "Tirar da estante"} tone="danger" hidden={{ bookId: book.id }} />
+            <ActionForm action={deleteBook} submit={added ? "Apagar livro" : "Tirar da estante"} tone="danger" hidden={{ bookId: book.id }} />
           </>
         ),
       },
@@ -313,8 +315,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         )}
         {(!book.isMine || book.house) && (
           <p className="hint">
-            {book.isMine ? "Livro seu" : `Livro de ${book.ownerName}`}
-            {book.house && `, ${book.house}`}
+            {book.joint ? `Livro da casa, ${book.ownerName}` : book.isMine ? "Livro seu" : `Livro de ${book.ownerName}`}
+            {!book.joint && book.house && `, ${book.house}`}
           </p>
         )}
         {(book.genre || book.themes.length > 0 || book.privacy !== "aberto" || book.houseOnly) && (
@@ -336,7 +338,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         <div className="actions">
           {!loan && !blocked ? (
             <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
-              <LendForm bookId={book.id} ownerId={book.ownerId} groups={waiting.length ? [{ label: "Na fila para ler", options: waiting }, ...borrowers] : borrowers} families={familyChoices(families, houses)} returnDays={book.returnDays} />
+              <LendForm bookId={book.id} owners={book.owners} groups={waiting.length ? [{ label: "Na fila para ler", options: waiting }, ...borrowers] : borrowers} families={familyChoices(families, houses)} returnDays={book.returnDays} />
             </Sheet>
           ) : (
             canQueue && <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" hidden={{ bookId: book.id }} />
@@ -366,7 +368,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           ))}
         </ul>
       )}
-      {!loan && blocked && <p className="empty">{book.ownerName} bloqueou este livro. Só o dono pode emprestar.</p>}
+      {!loan && blocked && <p className="empty">{book.ownerName} bloqueou este livro. {book.joint ? "Só quem mora na casa" : "Só o dono"} pode emprestar.</p>}
 
       {loan && (
         <section className={isLate(loan.dueOn) ? "card loan late" : "card loan"}>
@@ -450,7 +452,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
                     <span>
                       <b>{home ?? "Sem casa definida"}</b>
                       <small>
-                        {c.ownerId === user.id ? "Seu" : `De ${c.ownerName}`}
+                        {c.isMine ? (jointHome && c.privacy !== "escondido" ? "Da casa" : "Seu") : `De ${c.ownerName}`}
                         {c.id === book.id && ", é este aqui"}
                       </small>
                     </span>

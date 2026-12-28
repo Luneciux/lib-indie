@@ -80,6 +80,12 @@ export async function removeResident(db: Db, userId: string, targetId: string, f
   });
 }
 
+/** Os livros da casa passam a ser de todos que moram nela, ou voltam a ser de quem adicionou. */
+export async function setJointBooks(db: Db, userId: string, joint: boolean) {
+  const mine = await requireMyHouse(db, userId);
+  await db.update(house).set({ jointBooks: joint }).where(eq(house.id, mine.id));
+}
+
 /** Esconde da família um livro de quem mora na casa, ou volta a mostrar. */
 export async function setHouseOnly(db: Db, userId: string, bookId: string, houseOnly: boolean) {
   const target = await getBook(db, userId, bookId);

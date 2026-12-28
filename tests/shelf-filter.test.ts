@@ -6,6 +6,7 @@ const item = (title: string, extra: Partial<ShelfItem> = {}): ShelfItem => ({
   title,
   author: "",
   coverUrl: null,
+  isMine: true,
   ownerId: "ana",
   houseId: null,
   addedAt: 0,

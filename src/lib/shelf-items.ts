@@ -23,6 +23,7 @@ export async function getShelfItems(db: Db, userId: string) {
     }),
   );
   const homes = new Map(members.map((m) => [m.id, m.houseId]));
+  const joint = new Set(houses.filter((h) => h.jointBooks).map((h) => h.id));
   const items: ShelfItem[] = books.map((b) => ({
     id: b.id,
     title: b.title,
@@ -31,7 +32,9 @@ export async function getShelfItems(db: Db, userId: string) {
     genre: b.genre,
     themes: b.themes,
     privacy: b.houseOnly && b.privacy !== "escondido" ? "casa" : b.privacy,
-    ownerId: b.ownerId,
+    // Livro da casa conta como de todos que moram nela.
+    ownerId: joint.has(homes.get(b.ownerId) ?? "") && b.privacy !== "escondido" ? homes.get(b.ownerId)! : b.ownerId,
+    isMine: b.isMine,
     houseId: homes.get(b.ownerId) ?? null,
     addedAt: b.createdAt.getTime(),
     withWhom: b.loan?.borrowerName ?? null,

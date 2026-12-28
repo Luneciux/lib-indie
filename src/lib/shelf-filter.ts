@@ -5,7 +5,9 @@ export type ShelfItem = {
   title: string;
   author: string;
   coverUrl: string | null;
+  /** A conta de quem é o livro, ou a casa quando os livros dela são de todos. */
   ownerId: string;
+  isMine: boolean;
   houseId: string | null;
   addedAt: number;
   withWhom: string | null;

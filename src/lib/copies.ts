@@ -21,7 +21,7 @@ export async function getHomeBooks(db: Db, userId: string): Promise<HomeBook[]> 
   ]);
   return shelf
     .filter((b) => b.ownerId === userId || people.some((p) => p.id === b.ownerId))
-    .map(({ id, title, author, coverUrl, ownerId, ownerName }) => ({ id, title, author, coverUrl, ownerId, owner: ownerName, isMine: ownerId === userId }));
+    .map(({ id, title, author, coverUrl, ownerId, ownerName, isMine }) => ({ id, title, author, coverUrl, ownerId, owner: ownerName, isMine }));
 }
 
 /** again: a pessoa disse que tem outra cópia, além da que já está em casa. */
@@ -39,7 +39,7 @@ async function fixBooks(tx: Tx, userId: string, fixes: BookFix[], owned: HomeBoo
     const target = owned.find((b) => b.id === fix.bookId);
     if (!target) throw new UserError("Só o dono e quem mora com ele podem mexer neste livro.");
     if (!title) throw new UserError("O livro precisa de um título.");
-    const copies = owned.filter((b) => b.ownerId === target.ownerId && sameWork(b, target)).map((b) => b.id);
+    const copies = owned.filter((b) => (b.ownerId === target.ownerId || (b.isMine && target.isMine)) && sameWork(b, target)).map((b) => b.id);
     for (const id of copies)
       await editBook(tx, userId, id, (inner) =>
         inner.update(book).set({ title, author: clean(fix.author, 300), coverCheckedAt: null, genreCheckedAt: null }).where(eq(book.id, id)),
@@ -62,10 +62,10 @@ export async function importBooks(db: Db, userId: string, inputs: ImportBook[], 
   });
 }
 
-/** Quantas cópias deste livro são minhas. Para diminuir, saem as mais novas que estão em casa, e o histórico delas fica. */
+/** Quantas cópias deste livro são minhas, ou da casa quando os livros são de todos. Para diminuir, saem as mais novas que estão em casa, e o histórico delas fica. */
 export async function setCopies(db: Db, userId: string, bookId: string, wanted: number) {
   if (!Number.isInteger(wanted) || wanted < 1 || wanted > MAX_COPIES) throw new UserError(`Escolha de 1 a ${MAX_COPIES} cópias.`);
-  const shelf = (await getShelf(db, userId)).filter((b) => b.ownerId === userId);
+  const shelf = (await getShelf(db, userId)).filter((b) => b.isMine);
   const kept = shelf.find((b) => b.id === bookId);
   if (!kept) throw new UserError("Só o dono pode dizer quantas cópias tem.");
   const others = shelf.filter((b) => b.id !== bookId && sameWork(b, kept));
@@ -78,7 +78,7 @@ export async function setCopies(db: Db, userId: string, bookId: string, wanted: 
       const copies = Array.from({ length: change }, () => ({ id: crypto.randomUUID(), photo: crypto.randomUUID() }));
       await tx.insert(book).values(
         copies.map((c) => ({
-          ...{ id: c.id, ownerId: userId, title, author, isbn, coverCheckedAt, genre, themes, genreCheckedAt, houseOnly, privacy },
+          ...{ id: c.id, ownerId: kept.ownerId, title, author, isbn, coverCheckedAt, genre, themes, genreCheckedAt, houseOnly, privacy },
           coverUrl: photo ? photoCover(c.photo) : coverUrl,
         })),
       );

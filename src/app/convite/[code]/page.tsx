@@ -38,7 +38,7 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
         <h1>
           {invite.fromName} disse que vocês moram juntos em {invite.houseName}
         </h1>
-        <p>Você entra direto na casa e na família dela. Os livros continuam sendo de cada um.</p>
+        <p>Você entra direto na casa e na família dela. {invite.jointBooks ? "Nesta casa os livros são de todos que moram nela, e os seus também passam a ser." : "Os livros continuam sendo de cada um."}</p>
         {!user ? (
           <>
             <Link href={`/entrar?next=${encodeURIComponent(`/convite/${code}`)}`} className="button main">

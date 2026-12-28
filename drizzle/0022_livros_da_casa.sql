@@ -1,0 +1,1 @@
+ALTER TABLE "house" ADD COLUMN "joint_books" boolean DEFAULT false NOT NULL;

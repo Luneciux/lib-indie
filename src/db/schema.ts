@@ -106,6 +106,8 @@ export const house = pgTable(
       .references(() => user.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     address: text("address").notNull().default(""),
+    /** Os livros de quem mora aqui são da casa: qualquer morador é dono deles, menos dos escondidos. */
+    jointBooks: boolean("joint_books").notNull().default(false),
     createdAt: now("created_at"),
   },
   (t) => [index("house_family_idx").on(t.familyId)],

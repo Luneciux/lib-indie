@@ -4,7 +4,7 @@ import { cache } from "react";
 import type { Db } from "@/db";
 import { book, bookQueue, loan, loanRule, user } from "@/db/schema";
 import { isLate, RETURN_DAYS } from "./dates";
-import { getBook, getBorrowed, getFriends, householdIds, isUuid, UserError, visibleTo } from "./library";
+import { getBook, getBorrowed, getFriends, householdIds, isUuid, UserError, visibleTo, ownedBy } from "./library";
 
 // Fila de quem quer ler, pedido de volta e prazo. Tudo aparece dentro do app, quando a pessoa abre.
 
@@ -82,7 +82,7 @@ export async function joinQueue(db: Db, userId: string, bookId: string) {
     return;
   }
   if (found.loan?.borrowerId === userId) throw new UserError("O livro já está com você.");
-  if (found.isMine && !found.loan) throw new UserError("O livro é seu e está em casa.");
+  if (found.isMine && !found.loan) throw new UserError("O livro já é seu e está em casa.");
   await db.insert(bookQueue).values({ bookId, userId }).onConflictDoNothing();
 }
 
@@ -118,7 +118,7 @@ export const getLoanNotices = cache(async (db: Db, userId: string) => {
       .select({ id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl })
       .from(book)
       .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
-      .where(and(eq(book.ownerId, userId), isNull(book.removedAt), isNull(loan.id), inArray(book.id, db.select({ id: bookQueue.bookId }).from(bookQueue)))),
+      .where(and(ownedBy(userId), isNull(book.removedAt), isNull(loan.id), inArray(book.id, db.select({ id: bookQueue.bookId }).from(bookQueue)))),
   ]);
   const ids = [...borrowed, ...waiting, ...mine].map((b) => b.id);
   const lines = ids.length
