@@ -22,7 +22,7 @@ export function Nav() {
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d={tab.icon} />
           </svg>
-          {tab.label}
+          <span>{tab.label}</span>
         </Link>
       ))}
     </nav>

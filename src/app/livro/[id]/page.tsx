@@ -8,7 +8,7 @@ import { ListToggles } from "@/components/list-toggles";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { formatDate, formatDay, isLate } from "@/lib/dates";
-import { getBook, getBorrowers, getFamily } from "@/lib/library";
+import { getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 
@@ -17,10 +17,10 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, family] = await Promise.all([
+  const [borrowers, lists, { houses }] = await Promise.all([
     getBorrowers(getDb(), user.id, book.ownerId),
     getLists(getDb(), user.id),
-    getFamily(getDb(), user.id),
+    getHousehold(getDb(), user.id),
   ]);
   const { loan } = book;
 
@@ -87,7 +87,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       ) : (
         <section className="card">
           <h2>Emprestar</h2>
-          <LendForm bookId={book.id} groups={borrowers} houses={family?.houses ?? []} />
+          <LendForm bookId={book.id} groups={borrowers} houses={houses} />
         </section>
       )}
 

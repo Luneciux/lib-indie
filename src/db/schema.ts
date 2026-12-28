@@ -87,14 +87,19 @@ export const family = pgTable("family", {
   createdAt: now("created_at"),
 });
 
-/** Uma família pode ter várias casas. Todas dividem a mesma estante. */
+/**
+ * Uma família pode ter várias casas, e todas dividem a mesma estante.
+ * Quem ainda não tem família é dono da própria casa e a leva junto quando entra em uma.
+ */
 export const house = pgTable(
   "house",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    familyId: uuid("family_id")
-      .notNull()
-      .references(() => family.id, { onDelete: "cascade" }),
+    familyId: uuid("family_id").references(() => family.id, { onDelete: "cascade" }),
+    /** Só enquanto a casa não é de uma família. */
+    ownerId: text("owner_id")
+      .unique()
+      .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     address: text("address").notNull().default(""),
     createdAt: now("created_at"),
@@ -147,6 +152,28 @@ export const invite = pgTable("invite", {
   expiresAt: when("expires_at").notNull(),
   createdAt: now("created_at"),
 });
+
+/** Convite de família para quem já tem conta. Aparece nos avisos da pessoa até ela responder. */
+export const familyInvite = pgTable(
+  "family_invite",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => family.id, { onDelete: "cascade" }),
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [
+    uniqueIndex("family_invite_once").on(t.familyId, t.toUserId),
+    index("family_invite_to_idx").on(t.toUserId),
+  ],
+);
 
 /** Alguém que pega livros mas não tem conta no app. */
 export const person = pgTable(

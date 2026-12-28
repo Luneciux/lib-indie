@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Bell } from "./bell";
 import { Nav } from "./nav";
 
 type Props = {
@@ -7,10 +8,12 @@ type Props = {
   title?: string;
   tagline?: string;
   back?: string;
+  /** Fica acima do título. */
+  hero?: ReactNode;
   children: ReactNode;
 };
 
-export function Screen({ title, tagline, back, children }: Props) {
+export function Screen({ title, tagline, back, hero, children }: Props) {
   return (
     <>
       <main className="screen">
@@ -25,7 +28,9 @@ export function Screen({ title, tagline, back, children }: Props) {
           <Link href="/" className="mark">
             estante
           </Link>
+          <Bell />
         </header>
+        {hero}
         {title && (
           <div className="headline">
             <h1>{title}</h1>

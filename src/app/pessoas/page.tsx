@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   addHouse,
   addPerson,
+  cancelFamilyInvite,
   createFamily,
   deleteHouse,
   deletePerson,
+  inviteByEmail,
   leaveFamily,
   removeFriend,
   setMemberHouse,
@@ -17,7 +20,7 @@ import { HouseSelect, PersonFields, type House } from "@/components/person-field
 import { Screen } from "@/components/screen";
 import { SignOut } from "@/components/sign-out";
 import { getDb } from "@/db";
-import { getFamily, getFriends, getPeople } from "@/lib/library";
+import { getFamily, getFriends, getHousehold, getMyHouse, getPeople, getSentInvites } from "@/lib/library";
 import { requireUser } from "@/lib/session";
 
 type Family = NonNullable<Awaited<ReturnType<typeof getFamily>>>;
@@ -27,10 +30,17 @@ const HistoryLink = ({ who }: { who: string }) => (
   <Link href={`/emprestados/historico?quem=${encodeURIComponent(who)}`}>Histórico</Link>
 );
 
+const Avatar = ({ name }: { name: string }) => (
+  <span className="avatar" aria-hidden>
+    {name.slice(0, 1).toUpperCase()}
+  </span>
+);
+
 function SavedPerson({ person, houses }: { person: Saved; houses: House[] }) {
   return (
     <li>
-      <span>
+      <Avatar name={person.name} />
+      <span className="who">
         {person.name}
         {person.contact && <small>{person.contact}</small>}
       </span>
@@ -68,12 +78,13 @@ function Residents({ members, people, houses, me }: { members: Family["members"]
     <ul className="people">
       {members.map((m) => (
         <li key={m.id}>
-          <span>
+          <Avatar name={m.name} />
+          <span className="who">
             {m.name}
             <small>{m.id === me ? "você" : "tem conta"}</small>
           </span>
           {m.id !== me && <HistoryLink who={`user:${m.id}`} />}
-          {houses.length > 0 && (
+          {houses.length > 1 && (
             <details key={m.houseId}>
               <summary>{m.houseId ? "Mudar" : "Pôr em uma casa"}</summary>
               <ActionForm action={setMemberHouse} submit="Salvar" hidden={{ memberId: m.id }}>
@@ -92,15 +103,17 @@ function Residents({ members, people, houses, me }: { members: Family["members"]
 
 export default async function Pessoas() {
   const user = await requireUser("/pessoas");
-  const [family, friends, people] = await Promise.all([
+  if (!(await getMyHouse(getDb(), user.id))) redirect("/casa?next=/pessoas");
+  const [family, { members, houses }, friends, people] = await Promise.all([
     getFamily(getDb(), user.id),
+    getHousehold(getDb(), user.id),
     getFriends(getDb(), user.id),
     getPeople(getDb(), user.id),
   ]);
   const relatives = people.filter((p) => p.inFamily);
-  const houses = family?.houses ?? [];
+  const sent = family ? await getSentInvites(getDb(), family.id) : [];
   const residents = (houseId: string | null) => ({
-    members: family?.members.filter((m) => m.houseId === houseId) ?? [],
+    members: members.filter((m) => m.houseId === houseId),
     people: relatives.filter((p) => p.houseId === houseId),
     houses,
     me: user.id,
@@ -114,7 +127,7 @@ export default async function Pessoas() {
         <h2>{family ? `Família ${family.name}` : "Família"}</h2>
         {!family && (
           <>
-            <p>Dê um nome para a sua família. Depois você cadastra as casas e quem mora em cada uma.</p>
+            <p>Dê um nome para a sua família. A sua casa entra nela, e depois você cadastra as outras e convida quem já tem conta.</p>
             <ActionForm action={createFamily} submit="Criar família">
               <label>
                 Nome da família
@@ -161,11 +174,35 @@ export default async function Pessoas() {
         </details>
         {family && (
           <>
-            <InviteButton kind="familia" label="Convidar para a família" />
+            <h2>Convidar para a família</h2>
+            <div key={sent.length}>
+              <ActionForm action={inviteByEmail} submit="Enviar convite" pendingLabel="Enviando…">
+                <label>
+                  E-mail da conta no app
+                  <input name="email" type="email" required maxLength={254} autoComplete="off" />
+                </label>
+              </ActionForm>
+            </div>
+            <ul className="people">
+              {sent.map((i) => (
+                <li key={i.id}>
+                  <Avatar name={i.email} />
+                  <span className="who">
+                    {i.email}
+                    <small>esperando resposta</small>
+                  </span>
+                  <details>
+                    <summary>Cancelar</summary>
+                    <ActionForm action={cancelFamilyInvite} submit="Cancelar convite" tone="danger" hidden={{ inviteId: i.id }} />
+                  </details>
+                </li>
+              ))}
+            </ul>
+            <InviteButton kind="familia" label="Ainda não tem conta? Criar link" />
             <p className="hint">Quem entra com a própria conta vê a mesma estante, empresta e dá baixa, em qualquer casa.</p>
             <details>
               <summary>Sair da família</summary>
-              <p>Seus livros saem da estante da família e continuam só com você.</p>
+              <p>Seus livros, a sua casa e as pessoas que você cadastrou saem da família e continuam com você.</p>
               <ActionForm action={leaveFamily} submit="Sair da família" tone="danger" />
             </details>
           </>
@@ -178,7 +215,8 @@ export default async function Pessoas() {
         <ul className="people">
           {friends.map((f) => (
             <li key={f.id}>
-              <Link href={`/amigo/${f.id}`} className="name">
+              <Avatar name={f.name} />
+              <Link href={`/amigo/${f.id}`} className="who">
                 {f.name}
               </Link>
               <HistoryLink who={`user:${f.id}`} />

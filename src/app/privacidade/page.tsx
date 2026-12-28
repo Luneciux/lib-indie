@@ -15,7 +15,7 @@ export default function Privacidade() {
         <li>Se você cria uma senha, só uma versão embaralhada dela, que não dá para ler.</li>
         <li>O endereço IP e o navegador de cada acesso à conta, para manter a sessão segura.</li>
         <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
-        <li>As casas da família, com o endereço, se você preencher.</li>
+        <li>A sua casa e as da família, com o endereço, se você preencher.</li>
         <li>As pessoas que você cadastra para emprestar: nome, se é da família, em qual casa mora e, se você preencher, contato e endereço. Avise a pessoa antes de anotar os dados dela.</li>
       </ul>
 
@@ -28,7 +28,7 @@ export default function Privacidade() {
         <li>Suas listas, só você vê.</li>
         <li>Seus amigos no app veem seus livros e se estão livres, mas não com quem estão.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
-        <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela.</li>
+        <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. Se o convite for pelo e-mail, a pessoa também vê o seu e-mail, e a sua família vê o dela até ela responder.</li>
         <li>Quem administra o app tem acesso ao banco de dados para fazer manutenção.</li>
       </ul>
       <p>Seus dados não são vendidos nem usados para publicidade.</p>

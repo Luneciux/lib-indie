@@ -22,6 +22,13 @@
       "when": 1798467072435,
       "tag": "0002_casas",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798467348772,
+      "tag": "0003_casa_propria_convite_email",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { appUrl } from "@/lib/auth";
 import { findCover } from "@/lib/book-search";
 import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
+import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 
 export type Result = { error?: string; url?: string };
@@ -165,6 +166,12 @@ export async function addHouse(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.addHouse(getDb(), userId, houseFrom(form)));
 }
 
+export async function setMyHouse(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => lib.setMyHouse(getDb(), userId, field(form, "houseId"), houseFrom(form)));
+  if (result.error) return result;
+  redirect(safePath(field(form, "next")));
+}
+
 export async function updateHouse(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.updateHouse(getDb(), userId, field(form, "houseId"), houseFrom(form)));
 }
@@ -175,6 +182,24 @@ export async function deleteHouse(_: Result, form: FormData): Promise<Result> {
 
 export async function setMemberHouse(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.setMemberHouse(getDb(), userId, field(form, "memberId"), field(form, "houseId")));
+}
+
+export async function inviteByEmail(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.inviteByEmail(getDb(), userId, field(form, "email")));
+}
+
+export async function cancelFamilyInvite(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.cancelFamilyInvite(getDb(), userId, field(form, "inviteId")));
+}
+
+export async function acceptFamilyInvite(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), true));
+  if (result.error) return result;
+  redirect("/pessoas");
+}
+
+export async function declineFamilyInvite(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => lib.answerFamilyInvite(getDb(), userId, field(form, "inviteId"), false));
 }
 
 export async function leaveFamily(_: Result, _form: FormData): Promise<Result> {
