@@ -45,7 +45,7 @@ export function Sheet({ title, trigger, triggerClass = "round", triggerLabel, it
 
   return (
     <>
-      <button type="button" className={triggerClass} aria-label={triggerLabel} aria-haspopup="dialog" data-quiet={quiet || undefined} onClick={show} onBlur={() => !open && setQuiet(false)}>
+      <button type="button" className={triggerClass} aria-label={triggerLabel} aria-haspopup="dialog" data-quiet={quiet || undefined} onClick={show} onBlur={() => !dialog.current?.open && setQuiet(false)}>
         {trigger}
       </button>
       <dialog
