@@ -1,6 +1,6 @@
 export type News = { /** Dia em que foi ao ar. */ day: string; title: string; text: string; href?: string; /** Só para quem usa a leitura bíblica. */ bible?: boolean };
 
-/** As novidades do app, mostradas na tela inicial e em /novidades. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
+/** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
   { day: "2026-12-29", title: "Retrospectiva em vídeo", text: "As imagens com as animações em um vídeo só, pronto para os stories. Ele é criado no seu aparelho.", href: "/retrospectiva" },
   { day: "2026-12-29", title: "Limpe só o que quiser", text: "Marque item por item o que sai do seu histórico e veja antes o que você perde. Os livros continuam na estante.", href: "/perfil/limpar" },
@@ -45,9 +45,6 @@ export const NEWS: News[] = [
   { day: "2026-12-28", title: "Código de barras", text: "No Chrome do Android, a câmera acha a edição certa.", href: "/adicionar" },
   { day: "2026-12-28", title: "Responsável pela casa", text: "Uma pessoa cuida da casa, aceita quem entra e pode esconder livros da família.", href: "/familia" },
 ];
-
-/** Quantas aparecem na tela inicial. */
-export const SHOWN = 10;
 
 export const idOf = (n: News) => `${n.day} ${n.title}`;
 
