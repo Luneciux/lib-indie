@@ -5,10 +5,11 @@ import { book, bookQuiz, challenge, challengeMember, checkin, essay, quizResult,
 import { badgesOf, bestBadges, levelOf, newBadges, POINTS, pointsOf, streaks, wonByKey, type ReadingStats, type Won } from "./badges";
 import { addDays, dayOf, hourOf, today } from "./dates";
 import { clean, getBook, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
-import { goalToday } from "./goals";
+import { getGoal, goalToday } from "./goals";
 import { answeredBy, chapterOf, platinums, quizKey } from "./quiz";
 import { perfect, rightOf } from "./quiz-score";
 import { rank } from "./ranking";
+import { openOnCheckin } from "./reading";
 import { cleanRules, ESSAY_MIN, rulesOf, scoreBy } from "./rules";
 import { groupWorks, titleKey } from "./title";
 
@@ -46,7 +47,9 @@ export async function saveCheckin(db: Db, userId: string, input: CheckinInput) {
   const pages = amount(input.pages, MAX_PAGES, "As páginas vão de 0 a 2000.");
   const chapters = amount(input.chapters, MAX_CHAPTERS, "Os capítulos vão de 0 a 200.");
   const blocks = amount(input.blocks, Math.max(1, Math.ceil(minutes / 15)), "Blocos inválidos.");
-  if (input.bookId && !(await getBook(db, userId, input.bookId))) throw new UserError("Livro não encontrado.");
+  const read = input.bookId ? await getBook(db, userId, input.bookId) : null;
+  if (input.bookId && !read) throw new UserError("Livro não encontrado.");
+  if (read && chapters) await checkChapters(db, userId, read.id, input.id, chapters);
   const day = addDays(today(), input.yesterday ? -1 : 0);
   const [sameDay] = await db.select({ n: count() }).from(checkin).where(and(eq(checkin.userId, userId), eq(checkin.day, day), ne(checkin.id, input.id)));
   if (sameDay!.n >= MAX_A_DAY) throw new UserError("Esse dia já tem check-ins demais.");
@@ -58,6 +61,7 @@ export async function saveCheckin(db: Db, userId: string, input: CheckinInput) {
     .values({ id: input.id, userId, bookId: input.bookId || null, day, minutes, pages, chapters, blocks, note: clean(input.note, 200) })
     .onConflictDoNothing()
     .returning({ id: checkin.id });
+  if (added.length && read) await openOnCheckin(db, userId, read);
   const goal = input.bookId ? await goalToday(db, userId, input.bookId, day) : null;
   const met = goal !== null && goal.today >= goal.perDay;
   if (added.length && met) await db.update(checkin).set({ goalMet: true }).where(eq(checkin.id, input.id));
@@ -65,6 +69,16 @@ export async function saveCheckin(db: Db, userId: string, input: CheckinInput) {
   const badges = newBadges(badgesOf(before), badgesOf(stats));
   if (added.length && badges.length) await db.update(checkin).set({ won: badges.map((b) => b.key) }).where(eq(checkin.id, input.id));
   return { streak: stats.streak, badges, points: stats.points - before.points, goalMet: met && goalBefore!.today < goal.perDay };
+}
+
+/** Não dá para marcar mais capítulos do que o livro ainda tem. */
+async function checkChapters(db: Db, userId: string, bookId: string, id: string, chapters: number) {
+  const goal = await getGoal(db, userId, bookId);
+  if (!goal?.chapters || chapters <= goal.chapters - goal.done) return;
+  // O mesmo check-in mandado de novo já está na conta.
+  if ((await db.select({ id: checkin.id }).from(checkin).where(eq(checkin.id, id))).length) return;
+  const left = goal.chapters - goal.done;
+  throw new UserError(left > 0 ? `Neste livro ${left === 1 ? "falta só 1 capítulo" : `faltam só ${left} capítulos`}.` : "Você já marcou todos os capítulos deste livro.");
 }
 
 /** O id do check-in que outra parte do app faz: sempre o mesmo para a pessoa, o dia e a origem. */
@@ -180,9 +194,10 @@ export async function statsOf(db: Db, ids: string[]): Promise<Map<string, Readin
 /** A sequência e os últimos sete dias, para o cartão da tela inicial. */
 export async function getWeek(db: Db, userId: string) {
   const rows = await db.selectDistinct({ day: checkin.day }).from(checkin).where(eq(checkin.userId, userId));
+  const [last] = await db.select({ bookId: checkin.bookId }).from(checkin).where(and(eq(checkin.userId, userId), isNotNull(checkin.bookId))).orderBy(desc(checkin.day), desc(checkin.createdAt)).limit(1);
   const days = rows.map((r) => r.day);
   const now = today();
-  return { ...streaks(days, now), today: days.includes(now), days: Array.from({ length: 7 }, (_, i) => addDays(now, i - 6)).map((day) => ({ day, read: days.includes(day) })) };
+  return { /** O último livro com check-in. */ lastBook: last?.bookId ?? null, ...streaks(days, now), today: days.includes(now), days: Array.from({ length: 7 }, (_, i) => addDays(now, i - 6)).map((day) => ({ day, read: days.includes(day) })) };
 }
 
 export type ReadDay = { day: string; minutes: number; pages: number; chapters: number; goalMet: boolean };

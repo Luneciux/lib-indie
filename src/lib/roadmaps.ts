@@ -9,7 +9,8 @@ import { cleanCoverUrl, isPhotoCover } from "./covers";
 import { today as now } from "./dates";
 import { clean, getShelf, UserError } from "./library";
 import { daysBetween, isDay } from "./plan-days";
-import { setRead, startReading } from "./reading";
+import { bornFinished, finishBook, forgetFinish } from "./finish";
+import { startReading } from "./reading";
 import { balance, booksToday, PACES, usualPages } from "./roadmap";
 import { sameWork } from "./title";
 
@@ -210,10 +211,12 @@ async function tellPages(db: Db, userId: string, item: typeof roadmapBook.$infer
 export async function finishPlanBook(db: Db, userId: string, itemId: string) {
   const { item } = await requireItem(db, userId, itemId);
   const copies = await copiesOf(db, userId, item);
-  if (copies.length) await setRead(db, userId, [copies[0]!], []);
-  await db.update(roadmapBook).set({ doneOn: now() }).where(eq(roadmapBook.id, item.id));
   // Sem página anotada não dá para saber quanto foi lido hoje.
   if (item.page > 0 && item.pages) await tellPages(db, userId, item, copies, item.pages - (item.pageOn === now() ? item.pageFrom : item.page));
+  const bookId = item.bookId && copies.includes(item.bookId) ? item.bookId : copies[0];
+  if (bookId) await finishBook(db, userId, bookId);
+  await db.update(roadmapBook).set({ doneOn: now() }).where(eq(roadmapBook.id, item.id));
+  return bookId ?? null;
 }
 
 /** Terminou por engano. A leitura que acabou hoje volta a ficar aberta, e a que nasceu pronta some. */
@@ -222,8 +225,9 @@ export async function reopenPlanBook(db: Db, userId: string, itemId: string) {
   const copies = await copiesOf(db, userId, item);
   if (copies.length) {
     const ended = (await db.select().from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, copies), isNotNull(reading.finishedAt)))).filter((r) => r.finishedAt! >= plan.createdAt);
+    await forgetFinish(db, userId, ended);
     for (const r of ended) {
-      if (r.startedAt.getTime() === r.finishedAt!.getTime()) await db.delete(reading).where(eq(reading.id, r.id));
+      if (bornFinished(r)) await db.delete(reading).where(eq(reading.id, r.id));
       else await db.update(reading).set({ finishedAt: null }).where(eq(reading.id, r.id));
     }
   }

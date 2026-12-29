@@ -142,7 +142,7 @@ function Chapters({ book, read, when: first }: { book: BibleBook; read: number[]
           Já tinha lido
         </button>
       </div>
-      <p className="hint">{when === "hoje" ? "O capítulo conta como leitura de hoje." : "O capítulo fica como lido, sem contar no dia de hoje."}</p>
+      <p className="hint">{when === "hoje" ? "O capítulo conta como leitura de hoje, e a sua família e os seus amigos veem." : "O capítulo fica como lido, sem contar no dia de hoje. Os outros não recebem nada."}</p>
       <div className="chapter-grid" role="group" aria-label={`Capítulos de ${book.name}`}>
         {all.map((c) => (
           <button key={c} type="button" aria-pressed={shown.includes(c)} aria-label={`Capítulo ${c}`} onClick={() => mark([c], !shown.includes(c))}>

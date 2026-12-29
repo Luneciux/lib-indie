@@ -116,7 +116,7 @@ export function Landing() {
           <p>Faça check-in quando ler, siga uma meta por livro e crie disputas com as suas regras. A sequência cresce, e as badges vão chegando.</p>
         </div>
         <div className="art art-days" aria-hidden>
-          <span className="days">
+          <span className="landing-days">
             {[...DAYS].map((level, i) => (
               <i key={i} className="square" data-level={level} style={{ "--i": i } as CSSProperties} />
             ))}

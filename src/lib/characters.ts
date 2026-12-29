@@ -5,6 +5,84 @@
 /** O nome do grupo não aparece na tela: só separa e serve ao leitor de tela. */
 export const CHARACTER_GROUPS = [
   {
+    name: "Formas",
+    items: [
+      { id: "forma-gota", name: "Gota" },
+      { id: "forma-escada", name: "Escada" },
+      { id: "forma-onda", name: "Onda" },
+      { id: "forma-triangulo", name: "Triângulo bravo" },
+      { id: "forma-trevo", name: "Trevo" },
+      { id: "forma-arco", name: "Arco" },
+      { id: "forma-raio", name: "Raio" },
+      { id: "forma-meias", name: "Duas metades" },
+    ],
+  },
+  {
+    name: "Cabeças",
+    items: [
+      { id: "cabeca-astronauta", name: "Astronauta" },
+      { id: "cabeca-aviador", name: "Aviador" },
+      { id: "cabeca-escafandro", name: "Escafandro" },
+      { id: "cabeca-ciclista", name: "Ciclista" },
+      { id: "cabeca-black", name: "Cabelo black" },
+      { id: "cabeca-coque", name: "Coque" },
+      { id: "cabeca-franja", name: "Ruiva de franja" },
+      { id: "cabeca-aquario", name: "Cabeça de computador" },
+    ],
+  },
+  {
+    name: "Estilosos",
+    items: [
+      { id: "estilo-lenhador", name: "Lenhador" },
+      { id: "estilo-surfista", name: "Surfista" },
+      { id: "estilo-roqueiro", name: "Roqueiro" },
+      { id: "estilo-capitao", name: "Capitão" },
+      { id: "estilo-cartola", name: "Bigode e cartola" },
+      { id: "estilo-viking", name: "Viking" },
+      { id: "estilo-vovo", name: "Vovó" },
+      { id: "estilo-dj", name: "DJ" },
+    ],
+  },
+  {
+    name: "Bichos em degradê",
+    items: [
+      { id: "neon-raposa", name: "Raposa" },
+      { id: "neon-polvo", name: "Polvo" },
+      { id: "neon-morcego", name: "Morcego" },
+      { id: "neon-corvo", name: "Corvo" },
+      { id: "neon-axolote", name: "Axolote" },
+      { id: "neon-sapo", name: "Sapo" },
+      { id: "neon-tubarao", name: "Tubarão" },
+      { id: "neon-capivara", name: "Capivara" },
+    ],
+  },
+  {
+    name: "Pixel",
+    items: [
+      { id: "pixel-gato", name: "Gato de pixel" },
+      { id: "pixel-caveira", name: "Caveira de pixel" },
+      { id: "pixel-gosma", name: "Gosma de pixel" },
+      { id: "pixel-robo", name: "Robô de pixel" },
+      { id: "pixel-alien", name: "Alien de pixel" },
+      { id: "pixel-mago", name: "Mago de pixel" },
+      { id: "pixel-dragao", name: "Dragão de pixel" },
+      { id: "pixel-livro", name: "Livro de pixel" },
+    ],
+  },
+  {
+    name: "Bobos",
+    items: [
+      { id: "bobo-linguarudo", name: "Linguarudo" },
+      { id: "bobo-macaco", name: "Macaco de óculos" },
+      { id: "bobo-pombo", name: "Pombo confuso" },
+      { id: "bobo-pinguim", name: "Pinguim" },
+      { id: "bobo-sapo", name: "Sapo de boca aberta" },
+      { id: "bobo-foca", name: "Foca" },
+      { id: "bobo-girafa", name: "Girafa" },
+      { id: "bobo-gato-teto", name: "Gato de cabeça para baixo" },
+    ],
+  },
+  {
     name: "Engraçados",
     items: [
       { id: "engracado-galinha", name: "Galinha assustada" },
@@ -116,7 +194,7 @@ export const CHARACTER_GROUPS = [
 export const CHARACTERS = CHARACTER_GROUPS.flatMap((g) => g.items);
 
 const FOLDER = "/personagens/";
-/** O mesmo desenho em preto, branco e cinza, com um detalhe laranja, fica no arquivo com este começo. */
+/** O mesmo desenho em preto, branco e cinza, às vezes com um detalhe laranja, fica no arquivo com este começo. */
 export const PLAIN = "pb-";
 /** No lugar de um personagem, volta para a foto da conta Google. */
 export const ACCOUNT_PHOTO = "google";

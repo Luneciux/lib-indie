@@ -117,12 +117,12 @@ export const getLoanNotices = cache(async (db: Db, userId: string) => {
       .innerJoin(user, eq(user.id, book.ownerId))
       .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
       .where(and(eq(bookQueue.userId, userId), isNull(loan.id), or(visibleTo(userId, household), fromFriend([...homes.values()].flat())))),
-    // Os meus livros que estão em casa e alguém quer ler.
+    // Os meus livros que alguém quer ler.
     db
-      .select({ id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl })
+      .select({ id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl, holderId: loan.borrowerId, holder: loan.borrowerName })
       .from(book)
       .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
-      .where(and(ownedBy(userId), isNull(book.removedAt), isNull(loan.id), inArray(book.id, db.select({ id: bookQueue.bookId }).from(bookQueue)))),
+      .where(and(ownedBy(userId), isNull(book.removedAt), inArray(book.id, db.select({ id: bookQueue.bookId }).from(bookQueue)))),
   ]);
   const ids = [...borrowed, ...waiting, ...mine].map((b) => b.id);
   const lines = ids.length
@@ -154,7 +154,8 @@ export const getLoanNotices = cache(async (db: Db, userId: string) => {
     return { ...b, ownerId: via.id, ownerName: via.name, friend: true };
   });
   const wanted = mine.flatMap((b) => {
-    const others = line(b.id).filter((q) => household.includes(q.id) || askers.includes(q.id));
+    // Com o livro emprestado, a família vê a fila na página dele. O amigo só tem este aviso.
+    const others = line(b.id).filter((q) => q.id !== userId && (askers.includes(q.id) || (!b.holder && household.includes(q.id))));
     return others.length ? [{ ...b, first: others[0]!.name, more: others.length - 1 }] : [];
   });
   return { returns, turns, wanted, count: returns.length + turns.length + wanted.length };

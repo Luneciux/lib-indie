@@ -1,6 +1,6 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { wish } from "@/db/schema";
+import { reading, review, wish } from "@/db/schema";
 import { cleanCoverUrl, isPhotoCover } from "./covers";
 import { clean, getShelf, UserError } from "./library";
 import { sameWork, titleKey } from "./title";
@@ -11,13 +11,20 @@ export async function getWishes(db: Db, userIds: string[]) {
   return db.select().from(wish).where(inArray(wish.userId, userIds)).orderBy(desc(wish.createdAt), wish.title);
 }
 
-/** A minha lista, com a página do livro quando ele está na nossa estante. */
+/** A minha lista, com a página do livro quando ele está na nossa estante. O que já li não aparece mais. */
 export async function getWishList(db: Db, userId: string) {
-  const [wishes, shelf] = await Promise.all([getWishes(db, [userId]), getShelf(db, userId)]);
-  return wishes.map(({ key, title, author, coverUrl }) => {
+  const [wishes, shelf, finished, reviews] = await Promise.all([
+    getWishes(db, [userId]),
+    getShelf(db, userId),
+    db.select({ bookId: reading.bookId }).from(reading).where(and(eq(reading.userId, userId), isNotNull(reading.finishedAt))),
+    db.select({ bookId: review.bookId }).from(review).where(eq(review.userId, userId)),
+  ]);
+  const read = new Set([...finished, ...reviews].map((r) => r.bookId));
+  return wishes.flatMap(({ key, title, author, coverUrl }) => {
     const here = shelf.filter((b) => sameWork(b, { title, author }));
+    if (here.some((b) => read.has(b.id))) return [];
     const best = here.find((b) => !b.loan) ?? here[0];
-    return { key, title, author, coverUrl: coverUrl ?? here.find((b) => b.coverUrl)?.coverUrl ?? null, ...(best && { href: `/livro/${best.id}` }) };
+    return [{ key, title, author, coverUrl: coverUrl ?? here.find((b) => b.coverUrl)?.coverUrl ?? null, ...(best && { bookId: best.id, href: `/livro/${best.id}` }) }];
   });
 }
 

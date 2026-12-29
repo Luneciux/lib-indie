@@ -27,7 +27,7 @@ const Due = ({ book, link = true, children }: { book: Book; link?: boolean; chil
 const days = (n: number) => (n < 1 ? "desde hoje" : n === 1 ? "há 1 dia" : `há ${n} dias`);
 
 /** Livros para devolver, a minha vez na fila e quem quer ler os meus. Ficam na tela até alguém resolver. */
-export function LoanNotices({ notices }: { notices: Notices }) {
+export function LoanNotices({ notices, me }: { notices: Notices; me: string }) {
   return (
     <>
       {notices.returns.map((b) => (
@@ -62,7 +62,7 @@ export function LoanNotices({ notices }: { notices: Notices }) {
             <h2>
               {b.first} quer ler {b.title}
             </h2>
-            <small>{b.more > 0 ? `E mais ${b.more} na fila. ` : ""}O livro é seu e está em casa. Toque para emprestar.</small>
+            <small>{b.more > 0 ? `E mais ${b.more} na fila. ` : ""}{b.holder ? `Agora está ${b.holderId === me ? "com você" : `com ${b.holder}`}.` : "O livro é seu e está em casa. Toque para emprestar."}</small>
           </Due>
         </section>
       ))}

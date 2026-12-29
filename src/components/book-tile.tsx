@@ -13,16 +13,17 @@ const PRIVACY = {
 export function BookTile({ book }: { book: ShelfItem & { copies?: number } }) {
   const privacy = book.privacy === "aberto" ? null : PRIVACY[book.privacy];
   const copies = book.copies ?? 1;
+  const who = book.withMe ? "você" : book.withWhom;
   const label = [
     book.title,
-    book.withWhom && `com ${book.withWhom}${book.outside ? ", de fora da família" : ""}`,
+    book.withWhom && `com ${who}${book.outside ? ", de fora da família" : ""}`,
     book.late && "atrasado",
     privacy?.label,
     copies > 1 && `${copies} exemplares`,
     book.score !== null && `nota ${formatScore(book.score)}`,
   ];
   return (
-    <Link href={`/livro/${book.id}`} className={book.withWhom ? "tile away" : "tile"} aria-label={label.filter(Boolean).join(", ")}>
+    <Link href={`/livro/${book.id}`} className={book.withWhom && !book.withMe ? "tile away" : "tile"} aria-label={label.filter(Boolean).join(", ")}>
       <Cover title={book.title} author={book.author} url={book.coverUrl} />
       {privacy && (
         <span className="lock" aria-hidden>
@@ -34,7 +35,7 @@ export function BookTile({ book }: { book: ShelfItem & { copies?: number } }) {
       {book.score !== null && <span className="score">{formatScore(book.score)}</span>}
       {copies > 1 && <span className="copies">{copies} exemplares</span>}
       {book.withWhom && (
-        <span className={`tag${book.late ? " late" : ""}${book.outside ? " outside" : ""}`}>com {book.withWhom}</span>
+        <span className={`tag${book.late ? " late" : ""}${book.outside ? " outside" : ""}`}>com {who}</span>
       )}
       <span className="caption">{book.title}</span>
     </Link>

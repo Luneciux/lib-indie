@@ -81,7 +81,8 @@ test("a meta do dia vale uma vez, e apagar o check-in desfaz o progresso", async
   // Corrigir o que já li não perde os check-ins.
   await saveGoal(db, "ana", bookId, { ...goal, done: 7 });
   expect((await getGoal(db, "ana", bookId))!.done).toBe(7);
-  await check("ana", { bookId, chapters: 9 });
+  await expect(check("ana", { bookId, chapters: 9 })).rejects.toThrow("faltam só 3 capítulos");
+  await check("ana", { bookId, chapters: 3 });
   expect((await getGoal(db, "ana", bookId))!.done).toBe(10);
   await reads.finishReading(db, "ana", bookId);
   expect(await getGoals(db, "ana")).toEqual([]);

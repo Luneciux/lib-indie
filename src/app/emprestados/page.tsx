@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { returnBook, setReturnDays } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Cover } from "@/components/cover";
@@ -10,6 +11,16 @@ import { formatDate, formatDay, isLate } from "@/lib/dates";
 import { getReturnDays } from "@/lib/lending";
 import { getBorrowed, getShelf } from "@/lib/library";
 import { requireUser } from "@/lib/session";
+
+/** O livro só abre para quem vê a estante do dono. */
+const Mine = ({ href, children }: { href: string | null; children: ReactNode }) =>
+  href ? (
+    <Link href={href} className="row">
+      {children}
+    </Link>
+  ) : (
+    <div className="row">{children}</div>
+  );
 
 export default async function Emprestados() {
   const user = await requireUser("/emprestados");
@@ -59,7 +70,7 @@ export default async function Emprestados() {
       <ul className="rows">
         {borrowed.map((b) => (
           <li key={b.id} className="card">
-            <div className="row">
+            <Mine href={books.some((s) => s.id === b.id) ? `/livro/${b.id}` : null}>
               <Cover title={b.title} author={b.author} url={b.coverUrl} />
               <span>
                 <b>{b.title}</b>
@@ -69,7 +80,7 @@ export default async function Emprestados() {
                   {b.dueOn ? `Devolver até ${formatDay(b.dueOn)}` : `Desde ${formatDate(b.lentAt)}`}
                 </small>
               </span>
-            </div>
+            </Mine>
             <ActionForm action={returnBook} submit="Já devolvi" tone="quiet" hidden={{ bookId: b.id }} />
           </li>
         ))}

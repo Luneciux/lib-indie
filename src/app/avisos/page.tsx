@@ -17,7 +17,7 @@ export default async function Avisos() {
   ]);
   return (
     <Screen block title="Avisos">
-      <LoanNotices notices={loans} />
+      <LoanNotices notices={loans} me={user.id} />
       <Notices notices={notices} />
       <ChallengeInvites invites={challenges} />
       <BookChanges changes={changes} />

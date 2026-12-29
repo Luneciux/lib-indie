@@ -32,7 +32,8 @@ function createAuth() {
       (o): o is string => Boolean(o),
     ),
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
-    emailAndPassword: { enabled: true, minPasswordLength: 8 },
+    // Não há envio de e-mail: o link de senha nova sai do painel (reset-link.ts). Trocar a senha derruba as sessões abertas.
+    emailAndPassword: { enabled: true, minPasswordLength: 8, revokeSessionsOnPasswordReset: true },
     socialProviders: googleEnabled()
       ? {
           google: {

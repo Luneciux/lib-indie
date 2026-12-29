@@ -3,6 +3,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
   { day: "2026-12-29", title: "Estante da casa no perfil", text: "Em casa com livros de todos, cada morador aparece com a mesma estante e o mesmo número de livros.", href: "/perfil" },
+  { day: "2026-12-29", title: "Sua leitura na frente de tudo", text: "O livro que você está lendo abre a tela inicial, com Li hoje e Ler com timer. Os avisos agora cabem em uma linha.", href: "/" },
+  { day: "2026-12-29", title: "Terminou? Tem festa", text: "Ao terminar um livro, você vê os dias lidos, os pontos, as badges e uma ideia do próximo. O dia também conta na sequência." },
   { day: "2026-12-29", title: "Avalie em um toque", text: "Dê a nota, escreva o que achou e salve, tudo na mesma tela. A nota é opcional, e áudio, perguntas e IA também.", href: "/listas/ja-li?ver=avaliar" },
   { day: "2026-12-29", title: "Retrospectiva em vídeo", text: "As imagens com as animações em um vídeo só, pronto para os stories. Ele é criado no seu aparelho.", href: "/retrospectiva" },
   { day: "2026-12-29", title: "Limpe só o que quiser", text: "Marque item por item o que sai do seu histórico e veja antes o que você perde. Os livros continuam na estante.", href: "/perfil/limpar" },
@@ -16,7 +18,7 @@ export const NEWS: News[] = [
   { day: "2026-12-29", title: "Disputas com as suas regras", text: "Crie um grupo, chame as pessoas e escolha o que vale ponto: páginas, livros, metas, capítulos ou quiz.", href: "/leitura#disputas" },
   { day: "2026-12-29", title: "Quiz do livro", text: "Terminou um livro? Responda cinco perguntas sobre ele. Na disputa, cada acerto pode valer pontos.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Pomodoro", text: "Só o cronômetro, sem escolher livro nem anotar nada.", href: "/pomodoro" },
-  { day: "2026-12-29", title: "Personagens", text: "Uma caveira, uma torrada, um cérebro no vidro: são 68, coloridos ou em preto e branco, para usar no lugar da foto, em Editar perfil. A foto do Google volta em um toque.", href: "/perfil" },
+  { day: "2026-12-29", title: "Personagens", text: "Uma caveira, uma torrada, um cérebro no vidro: são 116, de pixel art a bichos em degradê, coloridos ou em preto e branco, para usar no lugar da foto, em Editar perfil. A foto do Google volta em um toque.", href: "/perfil" },
   { day: "2026-12-29", title: "Sua leitura no perfil", text: "Nível, sequência, badges, resenhas e os quadradinhos do ano, com a leitura bíblica à parte.", href: "/perfil" },
   { day: "2026-12-29", title: "Seu perfil de leitor", text: "Conte os gêneros, os autores e o jeito que você lê. As sugestões do início passam a seguir o seu gosto.", href: "/leitor" },
   { day: "2026-12-29", title: "Só o seu catálogo", text: "Dá para usar o app sem casa nem família: as listas entram no lugar da aba Família. Quem já tem casa liga no fim da tela Família." },
