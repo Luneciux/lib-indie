@@ -5,12 +5,12 @@ import { currentUser } from "@/lib/session";
 
 const MAX_IMAGE = 5_000_000;
 
-/** A imagem da capa de agora, para ajustar. O navegador não deixa mexer em imagem que vem direto de outro site. */
+/** A imagem da capa de agora, para ajustar ou desenhar na retrospectiva. Quem vê o livro já vê a capa. O navegador não deixa mexer em imagem que vem direto de outro site. */
 export async function GET(request: Request) {
   const user = await currentUser();
   if (!user) return new Response(null, { status: 401 });
   const book = await getBook(getDb(), user.id, new URL(request.url).searchParams.get("book") ?? "");
-  const source = book?.canEdit ? cleanCoverUrl(book.coverUrl) : null;
+  const source = cleanCoverUrl(book?.coverUrl);
   if (!source) return new Response(null, { status: 404 });
   try {
     const image = await fetch(source, { signal: AbortSignal.timeout(20_000), headers: { "user-agent": "estante-app/1.0" } });

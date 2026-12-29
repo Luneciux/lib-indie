@@ -22,6 +22,11 @@ export default async function JaLi({ searchParams }: { searchParams: Promise<{ v
         </Link>
       ) : (
         <>
+          {read > 0 && (
+            <Link href="/retrospectiva" className="button quiet">
+              Ver minha retrospectiva
+            </Link>
+          )}
           <p className="hint">Para marcar mais livros, toque em Não li, escolha e salve no fim. Seus amigos também veem o que você leu.</p>
           <ReadMarker key={ver} books={books.map(({ id, title, author, coverUrl, read, reviewed, reading }) => ({ id, title, author, coverUrl, read, reviewed, reading }))} start={start} />
         </>

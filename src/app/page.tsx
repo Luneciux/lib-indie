@@ -13,6 +13,7 @@ import { LoanNotices } from "@/components/loan-notices";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
+import { NewsPanel } from "@/components/news-panel";
 import { NextReads } from "@/components/next-reads";
 import { ReviewReel } from "@/components/review-reel";
 import { ReadingNow } from "@/components/reading-now";
@@ -67,6 +68,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
         <LoanNotices notices={loans} />
         <Notices notices={notices} />
         <BookChanges changes={changes} brief />
+        <NewsPanel />
         <InstallCard />
         <Link href="/foto" className="button main">
           Importar por foto
@@ -98,6 +100,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <LoanNotices notices={loans} />
       <Notices notices={notices} />
       <BookChanges changes={changes} brief />
+      <NewsPanel />
       <InstallCard />
       <Link href="/buscar" className="button main">
         Ver todos os livros
