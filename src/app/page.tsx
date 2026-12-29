@@ -14,7 +14,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
 import { LovedInvite } from "@/components/loved-invite";
-import { NewsPanel } from "@/components/news-panel";
+import { NewsButton } from "@/components/news-button";
 import { PlansToday } from "@/components/plan-today";
 import { NextReads } from "@/components/next-reads";
 import { ReviewReel } from "@/components/review-reel";
@@ -89,7 +89,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
         <BookChanges changes={changes} brief />
         <PlansToday plans={plans} />
         {taste.loved === null && <LovedInvite />}
-        <NewsPanel bible={bible} />
+        <NewsButton bible={bible} />
         <InstallCard />
         <Link href="/foto" className="button main">
           Importar por foto
@@ -130,7 +130,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <BookChanges changes={changes} brief />
       <PlansToday plans={plans} />
       {taste.loved === null && <LovedInvite />}
-      <NewsPanel bible={bible} />
+      <NewsButton bible={bible} />
       <InstallCard />
       <Link href="/buscar" className="button main">
         Ver todos os livros

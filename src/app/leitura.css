@@ -161,8 +161,6 @@ body:has(.focus) { background: #0f0f11; }
 .year-foot > span .square:first-of-type { margin-left: .3rem; }
 .year-foot > span .square:last-of-type { margin-right: .3rem; }
 @media (min-width: 56rem) { .year { justify-content: center; } }
-/* Fechado, a grade do cartão ainda reservava o espaço da lista. */
-.news:not([open]) { display: block; }
 
 /* Disputas, quiz e pomodoro */
 .rule-list > div { display: grid; grid-template-columns: minmax(0, 1fr) 5.2rem; align-items: center; gap: .8rem; padding: .3rem 0; }
