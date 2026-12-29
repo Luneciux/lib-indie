@@ -1,3 +1,4 @@
+import { Mark } from "@/components/mark";
 import { ReaderQuiz } from "@/components/reader-quiz";
 import { getDb } from "@/db";
 import { getHousehold, getMyHouse } from "@/lib/library";
@@ -27,7 +28,9 @@ export default async function Leitor({ searchParams }: { searchParams: Promise<{
 
   return (
     <main className="welcome start">
-      <span className="mark">estante</span>
+      <span className="mark">
+        <Mark />
+      </span>
       <h1>{taste ? "Seu perfil de leitor" : `${user.name.split(" ")[0]}, que tipo de leitor você é?`}</h1>
       {!taste && places.length > 0 && (
         <section className="card">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Mark } from "@/components/mark";
 import { Orbit } from "@/components/orbit";
 import { SignIn } from "@/components/sign-in";
 import { isConfigured } from "@/db";
@@ -17,7 +18,7 @@ export default async function Entrar({ searchParams }: Props) {
   return (
     <main className="welcome">
       <Link href="/" className="mark">
-        estante
+        <Mark />
       </Link>
       <Orbit />
       <h1>Cada livro seu, e com quem ele está</h1>

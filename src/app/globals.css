@@ -95,7 +95,9 @@ svg { width: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.6; strok
 .top { position: relative; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 2.75rem; }
 .top > :last-child, .top > button { justify-self: end; }
 .round { width: 2.75rem; height: 2.75rem; padding: 0; display: grid; place-items: center; border: 1px solid var(--glass-line); border-radius: 50%; background: var(--glass); color: var(--ink); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); cursor: pointer; }
-.mark { font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; text-decoration: none; }
+.mark { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.15rem; font-weight: 800; letter-spacing: -.04em; text-decoration: none; }
+.mark svg { width: 1.25rem; flex: none; fill: currentColor; stroke: none; }
+.mark .out { fill: #ff6a3d; }
 .bell { position: relative; }
 .bell b { position: absolute; top: -.1rem; right: -.15rem; min-width: 1.15rem; padding: 0 .3rem; border-radius: 1rem; background: #b8351f; color: #fff; font-size: .72rem; line-height: 1.15rem; text-align: center; }
 .headline { display: grid; gap: .5rem; padding: 1.25rem 0 .75rem; text-align: center; justify-items: center; }

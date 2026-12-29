@@ -6,6 +6,7 @@ import { idOf, NEWS } from "@/lib/news";
 import { Cover } from "./cover";
 import { FeatureGroups } from "./feature-groups";
 import { InstallCard } from "./install-app";
+import { Mark } from "./mark";
 import { Medal } from "./medal";
 import { Orbit, RING } from "./orbit";
 
@@ -23,7 +24,9 @@ export function Landing() {
   return (
     <main className="landing">
       <header className="landing-top">
-        <span className="mark">estante</span>
+        <span className="mark">
+          <Mark />
+        </span>
         <Link href="/entrar" className="button quiet small">
           Entrar
         </Link>
