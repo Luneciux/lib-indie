@@ -386,7 +386,7 @@ export default async function Familia({ searchParams }: Props) {
                 </>
               ) : (
                 <>
-                  <p>Vale para os livros que já estão na estante e para os próximos. Quem mora em {h.name} edita, empresta e escolhe quem pode ver, sem avisos.</p>
+                  <p>Vale para os livros que já estão na estante e para os próximos. Quem mora em {h.name} edita, empresta e escolhe quem pode ver, sem avisos. No perfil, todos aparecem com a mesma estante, também para os amigos de cada um.</p>
                   <p className="hint">
                     Livro escondido continua só de quem escondeu. Se alguém tirar um livro da estante, quem adicionou ainda confirma. Quem se mudar leva os livros que adicionou.
                   </p>

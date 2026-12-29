@@ -116,5 +116,10 @@ export const CHARACTER_GROUPS = [
 export const CHARACTERS = CHARACTER_GROUPS.flatMap((g) => g.items);
 
 const FOLDER = "/personagens/";
+/** O mesmo desenho em preto, branco e cinza, com um detalhe laranja, fica no arquivo com este começo. */
+export const PLAIN = "pb-";
+/** No lugar de um personagem, volta para a foto da conta Google. */
+export const ACCOUNT_PHOTO = "google";
 export const characterUrl = (id: string) => `${FOLDER}${id}.svg`;
+export const isPlain = (image: string | null) => Boolean(image?.startsWith(FOLDER + PLAIN));
 export const isCharacter = (image: string | null | undefined) => Boolean(image?.startsWith(FOLDER));

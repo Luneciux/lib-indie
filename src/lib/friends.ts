@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, loan, reading, review, user } from "@/db/schema";
-import { getFamilies, getFriends, getShelf, type ShelfBook } from "./library";
+import { getCoOwners, getFamilies, getFriends, getShelf, type ShelfBook } from "./library";
 import { essaysOf } from "./essays";
 import { reviewsOf } from "./reading";
 import { average } from "./review-score";
@@ -10,6 +10,7 @@ import { getWishes } from "./wishes";
 
 // Amigo é alguém de fora da família. Vejo o que ele leu, quer ler e tem, e posso pedir um livro dele.
 // O que ele leu pode ser de outra pessoa: aparece o livro, e nunca de quem é nem com quem está.
+// Quem mora em uma casa com livros de todos tem os livros da casa inteira, e todos ali aparecem com os mesmos.
 // Livro escondido, ou que só a casa vê, não aparece.
 
 /** Os meus amigos, cada um com os livros que tem ou leu. */
@@ -17,7 +18,8 @@ export async function friendsOfMine(db: Db, userId: string) {
   const friends = await getFriends(db, userId);
   if (!friends.length) return [];
   const ids = friends.map((f) => f.id);
-  const [readings, reviews] = await Promise.all([
+  const [owners, readings, reviews] = await Promise.all([
+    getCoOwners(db, ids),
     db.select({ userId: reading.userId, bookId: reading.bookId, finishedAt: reading.finishedAt }).from(reading).where(inArray(reading.userId, ids)),
     db.select({ userId: review.userId, bookId: review.bookId }).from(review).where(inArray(review.userId, ids)),
   ]);
@@ -27,7 +29,7 @@ export async function friendsOfMine(db: Db, userId: string) {
     .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
     .where(
       and(
-        or(inArray(book.ownerId, ids), inArray(book.id, [...readings, ...reviews].map((r) => r.bookId))),
+        or(inArray(book.ownerId, [...owners.values()].flat()), inArray(book.id, [...readings, ...reviews].map((r) => r.bookId))),
         isNull(book.removedAt),
         ne(book.privacy, "escondido"),
         eq(book.houseOnly, false),
@@ -36,6 +38,7 @@ export async function friendsOfMine(db: Db, userId: string) {
     .orderBy(asc(book.title), asc(book.id));
   return friends.map(({ id, name, image }) => {
     const mine = (r: { userId: string }) => r.userId === id;
+    const owns = (ownerId: string) => owners.get(id)!.includes(ownerId);
     const done = new Set([...reviews.filter(mine), ...readings.filter(mine)].map((r) => r.bookId));
     const open = new Set(readings.filter((r) => mine(r) && !r.finishedAt).map((r) => r.bookId));
     return {
@@ -43,8 +46,8 @@ export async function friendsOfMine(db: Db, userId: string) {
       name,
       image,
       books: books
-        .filter((b) => b.ownerId === id || done.has(b.id))
-        .map(({ ownerId, loanId, ...b }) => ({ ...b, own: ownerId === id, lent: ownerId === id && loanId !== null, read: done.has(b.id), reading: open.has(b.id) })),
+        .filter((b) => owns(b.ownerId) || done.has(b.id))
+        .map(({ ownerId, loanId, ...b }) => ({ ...b, own: owns(ownerId), lent: owns(ownerId) && loanId !== null, read: done.has(b.id), reading: open.has(b.id) })),
     };
   });
 }
@@ -153,7 +156,8 @@ export async function getFriendBooks(db: Db, userId: string, most = MOST, only?:
 export async function getFamilyBooks(db: Db, userId: string, ids: string[], books?: ShelfBook[], most = MOST): Promise<PersonBooks[]> {
   const shelf = await getShelf(db, userId);
   books ??= shelf;
-  const [accounts, reviews, readings, wishes] = await Promise.all([
+  const [owners, accounts, reviews, readings, wishes] = await Promise.all([
+    getCoOwners(db, ids),
     db.select({ id: user.id, name: user.name, image: user.image }).from(user).where(inArray(user.id, ids)).orderBy(user.name),
     db.select({ userId: review.userId, bookId: review.bookId, score: review.score }).from(review).where(inArray(review.userId, ids)).orderBy(sql`${review.score} desc nulls last`),
     db
@@ -179,6 +183,11 @@ export async function getFamilyBooks(db: Db, userId: string, ids: string[], book
   });
   // A mesma obra em dois exemplares aparece uma vez.
   const once = (all: PersonBook[]) => groupWorks(all).map((same) => same[0]!).slice(0, most);
+  // Nos livros de todos da casa, cada morador tem os mesmos. O escondido fica fora até para quem escondeu: a diferença no número o entregaria.
+  const has = (id: string) => {
+    const all = owners.get(id)!;
+    return books!.filter((b) => all.includes(b.ownerId) && (all.length === 1 || b.privacy !== "escondido"));
+  };
   return accounts.map((a): PersonBooks => {
     const read = once(
       [
@@ -197,7 +206,7 @@ export async function getFamilyBooks(db: Db, userId: string, ids: string[], book
         const here = books.find((b) => titleKey(b.title) === key);
         return here ? `/livro/${here.id}` : null;
       }, most),
-      has: once(books.filter((b) => b.ownerId === a.id).map((b) => show(b))),
+      has: once(has(a.id).map((b) => show(b))),
     };
   });
 }

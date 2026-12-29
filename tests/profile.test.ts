@@ -7,9 +7,12 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
 import { existsSync } from "node:fs";
-import { CHARACTERS, characterUrl } from "@/lib/characters";
+import { ACCOUNT_PHOTO, CHARACTERS, characterUrl, PLAIN } from "@/lib/characters";
 import { setDayCheckin } from "@/lib/checkins";
 import { addDays, today } from "@/lib/dates";
+import { setJointBooks } from "@/lib/house-owner";
+import { getLoanNotices, getMyRequests, getQueue, joinQueue } from "@/lib/lending";
+import { getFriendBooks } from "@/lib/friends";
 import { saveEssay } from "@/lib/essays";
 import { getProfile, getProfileEssays, getProfilePhoto, saveProfile } from "@/lib/profile";
 import { getActivity, isBible } from "@/lib/profile-activity";
@@ -96,7 +99,16 @@ test("personagem vira a foto, e tirar devolve a da conta", async () => {
   await save({ character: "doido-pato" });
   await save({ photo: jpeg(2) });
   expect((await save({ photo: null })).image).toBe("https://lh3.googleusercontent.com/a");
-  for (const c of CHARACTERS) expect(existsSync(`public${characterUrl(c.id)}`), c.id).toBe(true);
+  for (const c of CHARACTERS) for (const id of [c.id, PLAIN + c.id]) expect(existsSync(`public${characterUrl(id)}`), id).toBe(true);
+  // A foto do Google volta em um toque, mesmo depois de ficar sem foto nenhuma.
+  const google = "https://lh3.googleusercontent.com/a";
+  expect((await save({ character: PLAIN + "doido-gato" })).image).toBe("/personagens/pb-doido-gato.svg");
+  expect([(await getProfile(db, "ana", "ana"))!.accountPhoto, (await getProfile(db, "bia", "ana"))!.accountPhoto]).toEqual([google, null]);
+  expect((await save({ character: ACCOUNT_PHOTO })).image).toBe(google);
+  expect((await save({ photo: null })).image).toBeNull();
+  expect((await getProfile(db, "ana", "ana"))!.accountPhoto).toBe(google);
+  expect((await save({ character: ACCOUNT_PHOTO })).image).toBe(google);
+  await expect(saveProfile(db, "bia", { name: "Bia", about: "", character: ACCOUNT_PHOTO })).rejects.toThrow("Google");
 });
 
 test("a leitura bíblica fica separada das outras", async () => {
@@ -135,4 +147,37 @@ test("as resenhas aparecem no perfil só para quem já podia ver o livro", async
   expect(await titles("bia")).toEqual([["Areia", `/livro/${open}/resenhas/ana`]]);
   expect(await titles("caio", true)).toEqual([["Areia", `/amigos/ana#${open}`]]);
   expect(await titles("duda", true)).toEqual([]);
+});
+
+test("em casa com livros de todos, cada morador aparece com a mesma estante", async () => {
+  await lib.setMyHouse(db, "ana", "", { name: "Casa Azul", address: "" });
+  await lib.acceptHouseLink(db, "bia", await lib.createInvite(db, "ana", "casa"));
+  await add("ana", "Duna");
+  await add("ana", "Emma");
+  const hers = await add("bia", "Iracema");
+  await add("bia", "Duna");
+  const secret = await add("ana", "Diário");
+  await lib.setPrivacy(db, "ana", secret, "escondido");
+  const has = async (viewer: string, id: string) => (await getProfile(db, viewer, id))!.books.has.map((b) => b.title).sort();
+  expect([await has("ana", "ana"), await has("ana", "bia"), await has("caio", "ana")]).toEqual([["Diário", "Duna", "Emma"], ["Duna", "Iracema"], ["Duna", "Emma"]]);
+  await expect(joinQueue(db, "caio", hers)).rejects.toThrow("não encontrado");
+
+  await setJointBooks(db, "ana", true);
+  const all = ["Duna", "Emma", "Iracema"];
+  // O escondido não aparece nem para quem escondeu, senão os números não bateriam.
+  for (const [viewer, id] of [["ana", "ana"], ["ana", "bia"], ["bia", "ana"], ["bia", "bia"], ["caio", "ana"]] as const) expect(await has(viewer, id)).toEqual(all);
+  expect((await getProfile(db, "ana", "bia"))!.books.read).toEqual([]);
+
+  // O amigo da ana pede o livro da bia, as duas sabem, e ele só fica sabendo da ana.
+  await joinQueue(db, "caio", hers);
+  expect(await getMyRequests(db, "caio")).toEqual([hers]);
+  for (const id of ["ana", "bia"]) expect((await getLoanNotices(db, id)).wanted).toMatchObject([{ id: hers, first: "caio" }]);
+  expect((await getQueue(db, { id: hers, ownerId: "bia" })).map((q) => q.id)).toEqual(["caio"]);
+  const { turns } = await getLoanNotices(db, "caio");
+  expect(turns).toMatchObject([{ id: hers, ownerName: "ana", friend: true }]);
+  expect(JSON.stringify([turns, await getFriendBooks(db, "caio"), await getProfile(db, "caio", "ana")])).not.toMatch(/bia|Casa Azul|Diário/);
+
+  await db.update(schema.book).set({ houseOnly: true }).where(eq(schema.book.id, hers));
+  expect(await has("caio", "ana")).toEqual(["Duna", "Emma"]);
+  expect(await has("bia", "ana")).toEqual(all);
 });

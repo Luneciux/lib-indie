@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { profile, user } from "@/db/schema";
-import { CHARACTERS, characterUrl, isCharacter } from "./characters";
+import { ACCOUNT_PHOTO, CHARACTERS, characterUrl, isCharacter, PLAIN } from "./characters";
 import { essaysOf } from "./essays";
 import { friendsOfMine, getFamilyBooks, getFriendBooks } from "./friends";
 import { clean, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
@@ -10,14 +10,15 @@ import { average } from "./review-score";
 export const MAX_PHOTO = 400_000;
 export const MAX_ABOUT = 200;
 
-/** Troca o nome, a frase e a foto, que pode ser um personagem. Foto null volta para a da conta Google, ou para a inicial do nome. */
+/** Troca o nome, a frase e a foto, que pode ser um personagem ou, com ACCOUNT_PHOTO, a da conta Google. Foto null volta para a da conta Google, ou para a inicial do nome. */
 export async function saveProfile(db: Db, userId: string, input: { name: string; about: string; photo?: Uint8Array | null; character?: string }) {
   const name = clean(input.name, 80);
   if (!name) throw new UserError("Escreva o seu nome.");
   const about = input.about.trim().replace(/\n{3,}/g, "\n\n").slice(0, MAX_ABOUT);
-  const { character } = input;
-  if (character && !CHARACTERS.some((c) => c.id === character)) throw new UserError("Esse personagem não existe mais. Escolha outro.");
-  const photo = character ? null : input.photo;
+  const back = input.character === ACCOUNT_PHOTO;
+  const character = back ? undefined : input.character;
+  if (character && !CHARACTERS.some((c) => c.id === character || PLAIN + c.id === character)) throw new UserError("Esse personagem não existe mais. Escolha outro.");
+  const photo = input.character ? null : input.photo;
   if (photo && (photo.byteLength > MAX_PHOTO || photo[0] !== 0xff || photo[1] !== 0xd8 || photo[2] !== 0xff))
     throw new UserError("Essa foto não funciona aqui. Tente outra.");
   return db.transaction(async (tx) => {
@@ -27,11 +28,13 @@ export async function saveProfile(db: Db, userId: string, input: { name: string;
     const values: Partial<typeof profile.$inferInsert> = { about, updatedAt: new Date() };
     if (photo !== undefined) {
       const own = Boolean(before?.photoId) || isCharacter(image);
-      const google = own ? (before!.accountImage ?? null) : image;
+      const google = own ? (before?.accountImage ?? null) : image;
+      const account = google ?? before?.accountImage ?? null;
+      if (back && !account) throw new UserError("Não achei a foto da sua conta Google.");
       const photoId = photo ? crypto.randomUUID() : null;
       // Sem foto própria, tirar é tirar a da conta também.
-      image = character ? characterUrl(character) : photoId ? `/avatar/${photoId}` : own ? google : null;
-      Object.assign(values, { photoId, photo, accountImage: google ?? before?.accountImage ?? null });
+      image = character ? characterUrl(character) : photoId ? `/avatar/${photoId}` : back ? account : own ? google : null;
+      Object.assign(values, { photoId, photo, accountImage: account });
     }
     await tx.insert(profile).values({ userId, ...values }).onConflictDoUpdate({ target: profile.userId, set: values });
     await tx.update(user).set({ name, image, updatedAt: new Date() }).where(eq(user.id, userId));
@@ -53,14 +56,15 @@ export async function getProfile(db: Db, viewerId: string, id: string) {
   const all = Infinity;
   const [[account], [books]] = await Promise.all([
     db
-      .select({ name: user.name, image: user.image, email: user.email, since: user.createdAt, about: profile.about, photoId: profile.photoId })
+      .select({ name: user.name, image: user.image, email: user.email, since: user.createdAt, about: profile.about, photoId: profile.photoId, accountImage: profile.accountImage })
       .from(user)
       .leftJoin(profile, eq(profile.userId, user.id))
       .where(eq(user.id, id)),
     member ? getFamilyBooks(db, viewerId, [id], undefined, all) : getFriendBooks(db, viewerId, all, id),
   ]);
   if (!account || !books) return null;
-  const { email, about, photoId, ...rest } = account;
+  const { email, about, photoId, accountImage, ...rest } = account;
+  const ownPhoto = photoId !== null || isCharacter(account.image);
   const scores = books.read.flatMap((b) => b.score ?? []);
   const genres = new Map<string, number>();
   const done = books.read.filter((b) => !b.reading);
@@ -70,7 +74,9 @@ export async function getProfile(db: Db, viewerId: string, id: string) {
     id,
     about: about ?? "",
     isMe: id === viewerId,
-    ownPhoto: photoId !== null || isCharacter(account.image),
+    ownPhoto,
+    /** A foto da conta Google, para voltar a ela. Só a própria pessoa recebe. */
+    accountPhoto: id === viewerId ? (ownPhoto || !account.image ? accountImage : account.image) : null,
     /** Só a própria pessoa vê o e-mail inteiro aqui. */
     email: id === viewerId ? email : null,
     isFriend: !member,

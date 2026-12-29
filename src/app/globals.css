@@ -1182,13 +1182,16 @@ progress.thick { height: .55rem; margin: 0; }
 .crop { position: relative; width: min(16rem, 100%); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; background: var(--wash); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .crop img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
 .characters { display: grid; gap: 1.1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
-.characters > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.7rem, 1fr)); gap: .6rem; }
-.characters > div + div { padding-top: 1.1rem; border-top: 1px solid var(--line); }
+.characters > .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.7rem, 1fr)); gap: .6rem; }
+.characters > .faces + .faces { padding-top: 1.1rem; border-top: 1px solid var(--line); }
 .characters legend { padding: 0 0 .5rem; color: var(--soft); font-size: .9rem; }
-.characters button { padding: .2rem; border: 3px solid transparent; border-radius: 50%; background: none; cursor: pointer; transition: scale .15s; }
-.characters button:active { scale: .92; }
-.characters [aria-pressed=true] { border-color: var(--main); }
+.characters :is(.faces, .account-photo) button { padding: .2rem; border: 3px solid transparent; border-radius: 50%; background: none; cursor: pointer; transition: scale .15s; }
+.characters :is(.faces, .account-photo) button:active { scale: .92; }
+.characters :is(.faces, .account-photo) [aria-pressed=true] { border-color: var(--main); }
 .characters img { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.account-photo { display: flex; align-items: center; gap: .7rem; }
+.account-photo button { flex: none; width: 4.2rem; }
+.account-photo img { object-fit: cover; }
 .numbers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: 0; padding: 0; list-style: none; }
 .numbers b { font-size: 1.15rem; }
 .level > .pair { grid-column: 1 / -1; }
@@ -1297,4 +1300,4 @@ progress.thick { height: .55rem; margin: 0; }
 .retro-video video { width: min(100%, 14rem); aspect-ratio: 9 / 16; border-radius: 1rem; background: #0f0f11; }
 /* No celular, três por linha: a lista do perfil é longa. */
 @media (max-width: 40rem) { .shelf.tight { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem .7rem; } }
-@media (min-width: 40rem) { .characters > div { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (min-width: 40rem) { .characters > .faces { grid-template-columns: repeat(8, minmax(0, 1fr)); } }

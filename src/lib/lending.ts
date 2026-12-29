@@ -4,7 +4,7 @@ import { cache } from "react";
 import type { Db } from "@/db";
 import { book, bookQueue, loan, loanRule, user } from "@/db/schema";
 import { isLate, RETURN_DAYS } from "./dates";
-import { getBook, getBorrowed, getFriends, householdIds, isUuid, UserError, visibleTo, ownedBy } from "./library";
+import { getBook, getBorrowed, getCoOwners, getFriends, householdIds, isUuid, UserError, visibleTo, ownedBy } from "./library";
 
 // Fila de quem quer ler, pedido de volta e prazo. Tudo aparece dentro do app, quando a pessoa abre.
 
@@ -45,11 +45,14 @@ export async function cancelRecall(db: Db, userId: string, bookId: string) {
 
 // ---- Fila ----
 
-/** Livro de um amigo que ele deixa ver, para eu pedir emprestado. */
+/** Livro de um amigo, ou da casa de livros de todos em que ele mora, que ele deixa ver, para eu pedir emprestado. */
 const fromFriend = (friends: string[]) => and(inArray(book.ownerId, friends), isNull(book.removedAt), ne(book.privacy, "escondido"), eq(book.houseOnly, false));
 const friendIds = async (db: Db, userId: string) => (await getFriends(db, userId)).map((f) => f.id);
-/** Quem pode pedir um livro desta pessoa: a família e os amigos dela. */
-const mayAsk = async (db: Db, ownerId: string) => (await Promise.all([householdIds(db, ownerId), friendIds(db, ownerId)])).flat();
+const coOwners = async (db: Db, userId: string) => (await getCoOwners(db, [userId])).get(userId)!;
+/** Os amigos de quem divide os livros com esta pessoa, e os dela. */
+const houseFriendIds = async (db: Db, userId: string) => (await Promise.all((await coOwners(db, userId)).map((id) => friendIds(db, id)))).flat();
+/** Quem pode pedir um livro desta pessoa: a família e os amigos dela e, se os livros da casa são de todos, os amigos de quem mora ali. */
+const mayAsk = async (db: Db, ownerId: string) => (await Promise.all([householdIds(db, ownerId), houseFriendIds(db, ownerId)])).flat();
 
 /** Os livros que pedi e ainda não peguei. */
 export async function getMyRequests(db: Db, userId: string) {
@@ -74,7 +77,7 @@ export async function joinQueue(db: Db, userId: string, bookId: string) {
           .select({ borrowerId: loan.borrowerId })
           .from(book)
           .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
-          .where(and(eq(book.id, bookId), fromFriend(await friendIds(db, userId))))
+          .where(and(eq(book.id, bookId), fromFriend([...(await getCoOwners(db, await friendIds(db, userId))).values()].flat())))
       : [];
     if (!theirs) throw new UserError("Livro não encontrado.");
     if (theirs.borrowerId === userId) throw new UserError("O livro já está com você.");
@@ -95,7 +98,8 @@ export async function leaveQueue(db: Db, userId: string, bookId: string, targetI
 // ---- Avisos ----
 
 export const getLoanNotices = cache(async (db: Db, userId: string) => {
-  const [household, friends] = await Promise.all([householdIds(db, userId), friendIds(db, userId)]);
+  const [household, friends, askers] = await Promise.all([householdIds(db, userId), getFriends(db, userId), houseFriendIds(db, userId)]);
+  const homes = await getCoOwners(db, friends.map((f) => f.id));
   const recaller = alias(user, "recaller");
   const queued = { bookId: bookQueue.bookId, id: user.id, name: user.name };
   const [borrowed, recalls, waiting, mine] = await Promise.all([
@@ -112,7 +116,7 @@ export const getLoanNotices = cache(async (db: Db, userId: string) => {
       .innerJoin(book, eq(book.id, bookQueue.bookId))
       .innerJoin(user, eq(user.id, book.ownerId))
       .leftJoin(loan, and(eq(loan.bookId, book.id), isNull(loan.returnedAt)))
-      .where(and(eq(bookQueue.userId, userId), isNull(loan.id), or(visibleTo(userId, household), fromFriend(friends)))),
+      .where(and(eq(bookQueue.userId, userId), isNull(loan.id), or(visibleTo(userId, household), fromFriend([...homes.values()].flat())))),
     // Os meus livros que estão em casa e alguém quer ler.
     db
       .select({ id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl })
@@ -143,9 +147,14 @@ export const getLoanNotices = cache(async (db: Db, userId: string) => {
       };
     })
     .filter((b) => b.late || b.recalledBy);
-  const turns = waiting.filter((b) => line(b.id)[0]?.id === userId).map((b) => ({ ...b, friend: !household.includes(b.ownerId) }));
+  const turns = waiting.filter((b) => line(b.id)[0]?.id === userId).map((b) => {
+    if (household.includes(b.ownerId)) return { ...b, friend: false };
+    // O livro pode ser de quem mora com o amigo: eu só fico sabendo do amigo.
+    const via = friends.find((f) => f.id === b.ownerId) ?? friends.find((f) => homes.get(f.id)!.includes(b.ownerId))!;
+    return { ...b, ownerId: via.id, ownerName: via.name, friend: true };
+  });
   const wanted = mine.flatMap((b) => {
-    const others = line(b.id).filter((q) => household.includes(q.id) || friends.includes(q.id));
+    const others = line(b.id).filter((q) => household.includes(q.id) || askers.includes(q.id));
     return others.length ? [{ ...b, first: others[0]!.name, more: others.length - 1 }] : [];
   });
   return { returns, turns, wanted, count: returns.length + turns.length + wanted.length };

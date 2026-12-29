@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent } from "react";
 import { saveProfile } from "@/app/actions";
-import { CHARACTER_GROUPS, characterUrl, isCharacter } from "@/lib/characters";
+import { ACCOUNT_PHOTO, CHARACTER_GROUPS, characterUrl, isCharacter, isPlain, PLAIN } from "@/lib/characters";
 import { openPhoto } from "@/lib/photo";
 import { Avatar } from "./avatar";
 import { useCloseSheet } from "./sheet";
@@ -70,15 +70,17 @@ function cut(from: HTMLCanvasElement, place: Place): Promise<Blob | null> {
   return new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.86));
 }
 
-type Props = { name: string; about: string; image: string | null; ownPhoto: boolean };
+type Props = { name: string; about: string; image: string | null; ownPhoto: boolean; accountPhoto: string | null };
 
 /** Nome, foto e frase. Nada muda até tocar em Salvar. */
-export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
+export function ProfileEditor({ name, about, image, ownPhoto, accountPhoto }: Props) {
   const close = useCloseSheet();
   const [photo, setPhoto] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const [place, setPlace] = useState<Place>({ x: 0.5, y: 0.5, zoom: 1 });
   const [removed, setRemoved] = useState(false);
+  /** Personagem escolhido agora, ou ACCOUNT_PHOTO. */
   const [character, setCharacter] = useState("");
+  const [plain, setPlain] = useState(isPlain(image));
   const [error, setError] = useState("");
   const [saving, start] = useTransition();
   const alive = useRef(true);
@@ -127,6 +129,27 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
       }
     });
 
+  const urlOf = (id: string) => (id === ACCOUNT_PHOTO ? accountPhoto! : characterUrl(id));
+  const option = (id: string, label: string) => {
+    const url = urlOf(id);
+    const on = !photo && (character ? character === id : !removed && image === url);
+    return (
+      <button
+        key={id}
+        type="button"
+        aria-label={label}
+        aria-pressed={on}
+        onClick={() => {
+          setPhoto(null);
+          setRemoved(false);
+          setCharacter(image === url ? "" : id);
+        }}
+      >
+        <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" />
+      </button>
+    );
+  };
+
   return (
     <form
       className="form"
@@ -140,7 +163,7 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
         <Crop photo={photo} place={place} onPlace={setPlace} />
       ) : (
         <div className="crop-now">
-          <Avatar name={name} image={character ? characterUrl(character) : removed ? null : image} />
+          <Avatar name={name} image={character ? urlOf(character) : removed ? (ownPhoto ? accountPhoto : null) : image} />
         </div>
       )}
       <label className="button quiet file">
@@ -157,10 +180,10 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
       </label>
       {(photo || character || (image && !removed)) && (
         <button type="button" className="link" onClick={() => (photo ? setPhoto(null) : character ? setCharacter("") : setRemoved(true))}>
-          {photo ? "Desistir desta foto" : character ? "Desistir do personagem" : isCharacter(image) ? "Tirar o personagem" : "Tirar a foto"}
+          {photo ? "Desistir desta foto" : character ? "Desistir da troca" : isCharacter(image) ? "Tirar o personagem" : "Tirar a foto"}
         </button>
       )}
-      {removed && !character && !photo && <p className="hint">{ownPhoto ? "Ao salvar, volta a foto da conta Google, se houver, ou a inicial do nome." : "Ao salvar, aparece a inicial do nome."}</p>}
+      {removed && !character && !photo && <p className="hint">{ownPhoto && accountPhoto ? "Ao salvar, volta a foto da conta Google." : "Ao salvar, aparece a inicial do nome."}</p>}
       <label>
         Nome
         <input name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
@@ -171,27 +194,22 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
       </label>
       <fieldset className="characters">
         <legend>Ou um personagem no lugar da foto</legend>
+        {accountPhoto && (
+          <div className="account-photo">
+            {option(ACCOUNT_PHOTO, "Foto da conta Google")}
+            <span aria-hidden>Foto do Google</span>
+          </div>
+        )}
+        <div className="chips wrap" role="group" aria-label="Cores dos personagens">
+          {[false, true].map((p) => (
+            <button key={String(p)} type="button" aria-pressed={plain === p} onClick={() => setPlain(p)}>
+              {p ? "Preto e branco" : "Coloridos"}
+            </button>
+          ))}
+        </div>
         {CHARACTER_GROUPS.map((g) => (
-          <div key={g.name} role="group" aria-label={g.name}>
-            {g.items.map((c) => {
-              const url = characterUrl(c.id);
-              const on = !photo && (character ? character === c.id : !removed && image === url);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-label={c.name}
-                  aria-pressed={on}
-                  onClick={() => {
-                    setPhoto(null);
-                    setRemoved(false);
-                    setCharacter(image === url ? "" : c.id);
-                  }}
-                >
-                  <img src={url} alt="" loading="lazy" />
-                </button>
-              );
-            })}
+          <div key={g.name} className="faces" role="group" aria-label={g.name}>
+            {g.items.map((c) => option(plain ? PLAIN + c.id : c.id, c.name))}
           </div>
         ))}
       </fieldset>

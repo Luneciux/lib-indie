@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import {
@@ -76,6 +77,20 @@ export const ownedBy = (userId: string) =>
       sql`exists (select 1 from ${resident} mine join ${resident} theirs on theirs.house_id = mine.house_id join ${house} home on home.id = mine.house_id where mine.user_id = ${userId} and theirs.user_id = ${book.ownerId} and home.joint_books)`,
     ),
   );
+
+/** Com quem cada pessoa divide os livros, ela inclusive: quem mora com ela em uma casa com livros de todos. Sem isso, só ela. */
+export async function getCoOwners(db: Db, ids: string[]): Promise<Map<string, string[]>> {
+  const theirs = alias(resident, "theirs");
+  const rows = ids.length
+    ? await db
+        .select({ id: resident.userId, other: theirs.userId })
+        .from(resident)
+        .innerJoin(house, and(eq(house.id, resident.houseId), house.jointBooks))
+        .innerJoin(theirs, eq(theirs.houseId, resident.houseId))
+        .where(inArray(resident.userId, ids))
+    : [];
+  return new Map(ids.map((id) => [id, [...new Set([id, ...rows.filter((r) => r.id === id).map((r) => r.other)])]]));
+}
 
 /** De quem é o livro: a casa, quando os livros dela são de todos, ou quem adicionou. Só em consultas que juntam user. */
 const ownerLabel = sql<string>`coalesce((select home.name from ${resident} lives join ${house} home on home.id = lives.house_id where lives.user_id = ${book.ownerId} and home.joint_books and ${book.privacy} <> 'escondido'), ${user.name})`;

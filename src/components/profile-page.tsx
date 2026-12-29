@@ -65,7 +65,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
           <p className="hint">No app desde {monthYear.format(p.since)}</p>
           {p.isMe ? (
             <Sheet title="Editar perfil" trigger="Editar perfil" triggerClass="button main small">
-              <ProfileEditor name={p.name} about={p.about} image={p.image} ownPhoto={p.ownPhoto} />
+              <ProfileEditor name={p.name} about={p.about} image={p.image} ownPhoto={p.ownPhoto} accountPhoto={p.accountPhoto} />
             </Sheet>
           ) : (
             p.isFriend && (
