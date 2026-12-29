@@ -14,6 +14,7 @@ export type ReadingStats = {
   late: number;
   books: number;
   reviews: number;
+  essays: number;
   genres: number;
   challenges: number;
   /** Dias em que alguma meta foi batida. */
@@ -22,6 +23,12 @@ export type ReadingStats = {
   /** Disputas encerradas em que ficou em primeiro. */
   wins: number;
   points: number;
+  /** Acertos em todos os quizzes. */
+  right: number;
+  /** Quizzes sem nenhum erro. */
+  perfect: number;
+  /** Livros platinados. */
+  platinum: number;
 };
 
 /** O que vale ponto. As metas pesam mais que o tamanho da leitura, para o ranking servir para todo mundo. */
@@ -70,6 +77,24 @@ export const BADGES: Kind[] = [
     tiers: [[1, "Estreia"], [5, "Bom de leitura"], [10, "Devorador"], [25, "Traça de livro"], [50, "Biblioteca viva"], [100, "Lenda"]],
   },
   {
+    id: "platina", label: "Platina", about: "Leia todos os capítulos da trilha de um livro, passe no quiz de cada um e responda ao do livro", tone: "sky", one: "livro", many: "livros",
+    icon: "M8 4h8l4 5-8 11L4 9zM4 9h16M9.5 9L12 20l2.5-11M8 4l1.5 5L12 4l2.5 5L16 4",
+    value: (s) => s.platinum,
+    tiers: [[1, "Platinado"], [3, "Coleção de platina"], [10, "Mestre da platina"], [25, "Platina eterna"]],
+  },
+  {
+    id: "quiz", label: "Quiz", about: "Acerte perguntas nos quizzes dos livros e dos capítulos", tone: "pink", one: "acerto", many: "acertos",
+    icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5h.01",
+    value: (s) => s.right,
+    tiers: [[5, "Prestou atenção"], [25, "Boa memória"], [100, "Sabe de cor"], [500, "Enciclopédia"]],
+  },
+  {
+    id: "gabarito", label: "Gabarito", about: "Acerte tudo em um quiz", tone: "yellow", one: "quiz", many: "quizzes",
+    icon: "M6 4h12v17H6zM9 3h6v3H9zM9 13l2.2 2.2L15 11",
+    value: (s) => s.perfect,
+    tiers: [[1, "Gabaritou"], [10, "Leitura afiada"], [50, "Não passa nada"]],
+  },
+  {
     id: "tempo", label: "Tempo de leitura", about: "Some horas lendo", tone: "yellow", one: "hora", many: "horas",
     icon: "M12 21a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17M12 8v4.5l3 2",
     value: (s) => Math.floor(s.minutes / 60),
@@ -104,6 +129,12 @@ export const BADGES: Kind[] = [
     icon: "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z",
     value: (s) => s.reviews,
     tiers: [[1, "Primeira opinião"], [5, "Palpiteiro"], [10, "Crítico"], [25, "Colunista"], [50, "Jurado"]],
+  },
+  {
+    id: "resenhas", label: "Resenhas", about: "Escreva a resenha do que você leu, com 200 letras ou mais", tone: "sky", one: "resenha", many: "resenhas",
+    icon: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3M12 20h7",
+    value: (s) => s.essays,
+    tiers: [[1, "Primeiras linhas"], [3, "Pena afiada"], [10, "Resenhista"], [25, "Cronista"], [50, "Voz da estante"]],
   },
   {
     id: "cedo", label: "Madrugador", about: "Faça check-in entre 4h e 8h", tone: "yellow", one: "vez", many: "vezes",

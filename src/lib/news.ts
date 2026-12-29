@@ -2,6 +2,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas na tela inicial e em /novidades. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-29", title: "Platine o livro", text: "Na trilha de capítulos, leia tudo e passe nos quizzes para ganhar a platina.", href: "/leitura" },
+  { day: "2026-12-29", title: "Quiz por capítulo", text: "Até cinco perguntas a cada capítulo da trilha, ou tudo no final. Se a IA não conhece o livro, quem já leu escreve as perguntas.", href: "/leitura" },
   { day: "2026-12-29", title: "Seu histórico com cada livro", text: "Dias lidos, cronômetro, badges e notas, na aba Histórico do livro. Dá para limpar o de um livro ou, no Perfil, o da conta.", href: "/buscar" },
   { day: "2026-12-29", title: "Novidades e funções", text: "Uma página com o que mudou em cada dia e tudo o que o app faz.", href: "/novidades" },
   { day: "2026-12-29", title: "O que você leu em 2026", text: "Toque nas capas dos livros que leu este ano, e a retrospectiva sai certa.", href: "/retrospectiva/livros" },
@@ -21,7 +23,7 @@ export const NEWS: News[] = [
   { day: "2026-12-29", title: "Metas por livro", text: "Um capítulo por dia, vinte minutos ou dez páginas: o livro vira uma trilha para você seguir.", href: "/leitura" },
   { day: "2026-12-29", title: "Seu ano em quadradinhos", text: "Um por dia, mais forte quanto mais você lê. Toque em um para ver o que leu.", href: "/leitura" },
   { day: "2026-12-29", title: "Modo concentração", text: "Um pomodoro para ler. A capa ganha cor enquanto você lê.", href: "/leitura/foco" },
-  { day: "2026-12-29", title: "Badges", text: "São treze tipos, com níveis. Algumas você já pode ter ganhado.", href: "/leitura#badges" },
+  { day: "2026-12-29", title: "Badges", text: "São vários tipos, com níveis. Algumas você já pode ter ganhado.", href: "/leitura#badges" },
   { day: "2026-12-29", title: "Retrospectiva", text: "Os livros que você leu no mês ou no ano, em imagens prontas para os stories.", href: "/retrospectiva" },
   { day: "2026-12-29", title: "Sobre o livro", text: "Páginas, sinopse, a história do livro e quem escreveu, na página de cada um.", href: "/buscar" },
   { day: "2026-12-29", title: "Sugestões pelo gosto da família", text: "Para ler agora e Para comprar usam as notas e os livros de todos." },

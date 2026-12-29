@@ -1,7 +1,8 @@
 import { parseLoose } from "./ai-json";
 import { audioExt } from "./audio";
 import { essayRules, MAX_BODY, MAX_TITLE } from "./essay-import";
-import { questionsIn, quizPrompt } from "./quiz-score";
+import type { QuizQuestion } from "@/db/schema";
+import { checkPrompt, confirmed, enough, questionsIn, quizPrompt, type Chapter } from "./quiz-score";
 import { EXTRA_RULES, extrasIn } from "./review-import";
 import { ANSWERS, cleanAnswers, QUESTIONS, type Answers, type Extra } from "./review-score";
 
@@ -166,10 +167,31 @@ export async function essayFrom(book: { title: string; author: string }, speech:
   return { title: typeof titulo === "string" ? titulo.trim().slice(0, MAX_TITLE) : "", body: texto.trim().slice(0, MAX_BODY) };
 }
 
-/** Cria as perguntas do quiz. Lista vazia: a IA não conhece o livro. */
-export async function quizFor(book: { title: string; author: string }, synopsis: string) {
-  const text = await chat([{ type: "text", text: quizPrompt(book, synopsis) }], 2500);
+/** O limite por minuto volta logo, e o que já foi criado não se perde por ele. */
+async function chatSoon(prompt: string, maxTokens: number) {
+  const content: Part[] = [{ type: "text", text: prompt }];
+  try {
+    return await chat(content, maxTokens);
+  } catch (error) {
+    const wait = error instanceof AiLimitError ? error.until.getTime() - Date.now() : Infinity;
+    if (wait > 20_000) throw error;
+    await new Promise((done) => setTimeout(done, Math.max(0, wait) + 500));
+    return chat(content, maxTokens);
+  }
+}
+
+/** Cria as perguntas do livro ou de cada capítulo e confere uma por uma. Lista vazia: a IA não conhece o bastante. */
+export async function quizFor(book: { title: string; author: string }, synopsis: string, chapters?: { list: Chapter[]; total: number }): Promise<QuizQuestion[][]> {
+  const text = await chat([{ type: "text", text: quizPrompt(book, synopsis, chapters) }], chapters ? 4000 : 2500);
   // Resposta cortada não quer dizer que a IA não conhece o livro.
-  if (parseLoose(text) === undefined) throw new AiError("A IA respondeu pela metade. Tente de novo.");
-  return questionsIn(text);
+  const half = new AiError("A IA respondeu pela metade. Tente de novo.");
+  if (parseLoose(text) === undefined) throw half;
+  const sets = questionsIn(text, chapters?.list);
+  const all = sets.flat();
+  if (!all.length) return sets;
+  const where = sets.flatMap((set, i) => set.map(() => (chapters ? `capítulo ${chapters.list[i]!.number}${chapters.list[i]!.name && `, ${chapters.list[i]!.name}`}` : "")));
+  const sure = confirmed(await chatSoon(checkPrompt(book, all, where), 1500), all);
+  if (!sure) throw half;
+  const good = new Set(all.filter((_, i) => sure[i]));
+  return sets.map((set) => enough(set.filter((q) => good.has(q))));
 }

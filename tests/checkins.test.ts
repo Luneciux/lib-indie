@@ -13,8 +13,8 @@ import { getGoal, getGoals, saveGoal } from "@/lib/goals";
 import * as lib from "@/lib/library";
 import { rank } from "@/lib/ranking";
 import { strength, yearWeeks } from "@/lib/squares";
-import { getQuiz, answerQuiz, keepQuiz, quizKey, voidQuestion } from "@/lib/quiz";
-import { questionsIn } from "@/lib/quiz-score";
+import { answerQuiz, getQuiz, keepQuiz, missingQuizzes, quizKey, quizProgress, quizSpot, removeQuiz, voidQuestion, writeQuiz } from "@/lib/quiz";
+import { confirmed, questionsIn } from "@/lib/quiz-score";
 import { cleanRules, detailOf, rulesOf, scoreBy, unitOf } from "@/lib/rules";
 import * as reads from "@/lib/reading";
 
@@ -184,24 +184,25 @@ test("as regras da disputa dizem o que conta e quanto vale", async () => {
 
 test("quiz: só quem leu responde, uma vez, e vale na disputa", async () => {
   const work = { title: "Dom Casmurro", author: "Machado de Assis" };
+  const key = quizKey(work);
   const [{ id: bookId }] = (await lib.addBooks(db, "ana", [work])) as [{ id: string }];
   const questions = [0, 1, 2].map((n) => ({ text: `P${n}`, options: ["a", "b", "c", "d"], answer: n }));
   await expect(answerQuiz(db, "ana", bookId, [0, 1, 2])).rejects.toThrow("marcar o livro como lido");
   await reads.startReading(db, "ana", bookId);
   await reads.finishReading(db, "ana", bookId);
-  expect(await getQuiz(db, "ana", work)).toEqual({ state: "new" });
-  await keepQuiz(db, work, []);
-  expect(await getQuiz(db, "ana", work)).toEqual({ state: "unknown" });
-  await keepQuiz(db, work, questions);
-  await keepQuiz(db, work, []);
-  const open = await getQuiz(db, "ana", work);
+  expect(await getQuiz(db, "ana", { key })).toEqual({ state: "new" });
+  await keepQuiz(db, key, []);
+  expect(await getQuiz(db, "ana", { key })).toEqual({ state: "unknown" });
+  await keepQuiz(db, key, questions);
+  await keepQuiz(db, key, []);
+  const open = await getQuiz(db, "ana", { key });
   expect(open).toMatchObject({ state: "open" });
   expect(JSON.stringify(open)).not.toContain("answer");
   await expect(answerQuiz(db, "ana", bookId, [0, 1])).rejects.toThrow("Responda todas");
   await expect(voidQuestion(db, "ana", bookId, 0)).rejects.toThrow("Responda ao quiz");
   await answerQuiz(db, "ana", bookId, [0, 1, 3]);
   await answerQuiz(db, "ana", bookId, [0, 1, 2]);
-  expect(await getQuiz(db, "ana", work)).toMatchObject({ state: "done", right: 2, total: 3 });
+  expect(await getQuiz(db, "ana", { key })).toMatchObject({ state: "done", right: 2, total: 3 });
   const id = await c.createChallenge(db, "ana", { ...plan, rules: { quiz: 10 }, people: [] });
   const points = async () => (await c.getChallenge(db, "ana", id))!.scores[0]!.pontos;
   expect(await points()).toBe(20);
@@ -215,8 +216,65 @@ test("quiz: só quem leu responde, uma vez, e vale na disputa", async () => {
 
 test("lê as perguntas da IA e recusa as incompletas", () => {
   const good = (n: number) => ({ pergunta: `P${n}`, certa: "sim", erradas: ["a", "b", "c"] });
-  const read = questionsIn(JSON.stringify({ perguntas: [good(1), good(2), { ...good(3), erradas: ["a", "a", "b"] }, good(4)] }));
-  expect(read.map((q) => q.text)).toEqual(["P1", "P2", "P4"]);
-  expect(read.every((q) => q.options[q.answer] === "sim")).toBe(true);
-  expect([questionsIn(JSON.stringify({ perguntas: [good(1)] })), questionsIn("não sei")]).toEqual([[], []]);
+  const [read] = questionsIn(JSON.stringify({ perguntas: [good(1), good(2), { ...good(3), erradas: ["a", "a", "b"] }, good(4)] }));
+  expect(read!.map((q) => q.text)).toEqual(["P1", "P2", "P4"]);
+  expect(read!.every((q) => q.options[q.answer] === "sim")).toBe(true);
+  expect([questionsIn(JSON.stringify({ perguntas: [good(1)] })), questionsIn("não sei")]).toEqual([[[]], [[]]]);
+  const chapters = [4, 5].map((number) => ({ number, name: "" }));
+  const sets = questionsIn(JSON.stringify({ capitulos: [{ numero: 5, perguntas: [good(1), good(2), good(3)] }] }), chapters);
+  expect(sets.map((s) => s.length)).toEqual([0, 3]);
+  // Só fica a pergunta que a IA acerta sem ver o gabarito.
+  const answers = read!.map((q, i) => (i === 1 ? -1 : q.answer));
+  expect(confirmed(JSON.stringify({ respostas: answers }), read!)).toEqual([true, false, true]);
+  expect(confirmed(JSON.stringify({ respostas: [0] }), read!)).toBeNull();
+});
+
+test("quiz por capítulo, perguntas de quem leu e platina", async () => {
+  const work = { title: "Vento Sul", author: "Lia Prado" };
+  const [{ id: bookId }] = (await lib.addBooks(db, "ana", [work])) as [{ id: string }];
+  const questions = [0, 1, 2, 3, 0].map((answer, n) => ({ text: `P${n}`, options: ["a", "b", "c", "d"], answer }));
+  await saveGoal(db, "ana", bookId, { ...goal, chapters: 3, done: 1 });
+  await expect(quizSpot(db, "ana", bookId, 2)).rejects.toThrow("marcar o capítulo");
+  await expect(quizSpot(db, "ana", bookId, 4)).rejects.toThrow("não está na sua trilha");
+  await check("ana", { bookId, chapters: 2 });
+  const spots = await Promise.all([1, 2, 3].map((n) => quizSpot(db, "ana", bookId, n)));
+  expect(spots[1]!.next.map((n) => n.chapter.number)).toEqual([2, 3]);
+  await keepQuiz(db, spots[0]!.key, questions);
+  await keepQuiz(db, spots[1]!.key, []);
+  await keepQuiz(db, spots[2]!.key, []);
+  expect(await missingQuizzes(db, spots.map((s) => s.key))).toEqual([]);
+
+  // Sem passar, a certa continua escondida e dá para tentar de novo.
+  await answerQuiz(db, "ana", bookId, [0, 0, 0, 0, 1], 1);
+  const failed = await getQuiz(db, "ana", spots[0]!);
+  expect(failed).toMatchObject({ state: "done", passed: false, right: 1 });
+  expect(failed.state === "done" && failed.questions.map((q) => q.answer)).toEqual([0, null, null, null, null]);
+  await answerQuiz(db, "ana", bookId, [0, 1, 2, 0, 1], 1);
+  expect(await getQuiz(db, "ana", spots[0]!)).toMatchObject({ passed: true, right: 3 });
+  await answerQuiz(db, "ana", bookId, [0, 1, 2, 3, 0], 1);
+  expect(await getQuiz(db, "ana", spots[0]!)).toMatchObject({ right: 3 });
+
+  // Quem leu escreve o que a IA não sabe, e não responde às próprias.
+  const written = [1, 2, 3].map((n) => ({ pergunta: `E${n}`, certa: "sim", erradas: ["a", "b", "c"] }));
+  await expect(writeQuiz(db, "ana", bookId, written.slice(1), 3)).rejects.toThrow("de 3 a 5");
+  await expect(writeQuiz(db, "ana", bookId, written, 1)).rejects.toThrow("já tem perguntas");
+  await writeQuiz(db, "ana", bookId, written, 3);
+  expect(await getQuiz(db, "ana", spots[2]!)).toMatchObject({ state: "mine", answered: 0 });
+  await expect(answerQuiz(db, "ana", bookId, [0, 0, 0], 3)).rejects.toThrow("Você escreveu");
+  await removeQuiz(db, "ana", bookId, 3);
+  expect(await getQuiz(db, "ana", spots[2]!)).toEqual({ state: "unknown" });
+  await writeQuiz(db, "ana", bookId, written, 3);
+
+  // Platina: falta terminar o livro e o quiz dele. Capítulo sem quiz, ou com quiz meu, não segura.
+  const trail = async () => quizProgress(db, "ana", (await getGoal(db, "ana", bookId))!, true);
+  expect(await trail()).toEqual({ chapters: ["passed", "unknown", "mine"], final: "open", platinum: false });
+  await reads.finishReading(db, "ana", bookId);
+  await keepQuiz(db, quizKey(work), questions);
+  await answerQuiz(db, "ana", bookId, [3, 3, 3, 3, 3]);
+  expect((await trail()).platinum).toBe(true);
+  expect(await c.getStats(db, "ana")).toMatchObject({ platinum: 1, right: 4, perfect: 0 });
+  expect(await c.getStats(db, "bia")).toMatchObject({ platinum: 0, right: 0 });
+  // O capítulo não conta na disputa.
+  const id = await c.createChallenge(db, "ana", { ...plan, rules: { quiz: 10 }, people: [] });
+  expect((await c.getChallenge(db, "ana", id))!.scores[0]!.pontos).toBe(10);
 });

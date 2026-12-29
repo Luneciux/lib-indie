@@ -18,7 +18,7 @@ import * as lists from "@/lib/lists";
 import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
 import { importBooks, setCopies as copies, type BookFix, type ImportBook } from "@/lib/copies";
 import * as profiles from "@/lib/profile";
-import type { Won } from "@/lib/badges";
+import { badgesOf, newBadges, type Won } from "@/lib/badges";
 import * as checkins from "@/lib/checkins";
 import * as goals from "@/lib/goals";
 import * as quizzes from "@/lib/quiz";
@@ -842,10 +842,25 @@ export async function removeGoal(_: Result, form: FormData): Promise<Result> {
   return run((userId) => goals.removeGoal(getDb(), userId, field(form, "bookId")));
 }
 
-export async function answerQuiz(bookId: string, answers: number[]): Promise<Result> {
-  return run((userId) => quizzes.answerQuiz(getDb(), userId, String(bookId), Array.isArray(answers) ? answers.map(Number) : []));
+/** Responde ao quiz e conta quais badges vieram com ele. */
+export async function answerQuiz(bookId: string, answers: number[], chapter: number): Promise<Result & { badges?: Won[] }> {
+  let badges: Won[] = [];
+  const result = await run(async (userId) => {
+    const before = badgesOf(await checkins.getStats(getDb(), userId));
+    await quizzes.answerQuiz(getDb(), userId, String(bookId), Array.isArray(answers) ? answers.map(Number) : [], Number(chapter));
+    badges = newBadges(before, badgesOf(await checkins.getStats(getDb(), userId)));
+  });
+  return { ...result, badges };
 }
 
 export async function voidQuestion(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => quizzes.voidQuestion(getDb(), userId, field(form, "bookId"), Number(field(form, "question"))));
+  return run((userId) => quizzes.voidQuestion(getDb(), userId, field(form, "bookId"), Number(field(form, "question")), Number(field(form, "chapter"))));
+}
+
+export async function writeQuiz(bookId: string, questions: unknown, chapter: number): Promise<Result> {
+  return run((userId) => quizzes.writeQuiz(getDb(), userId, String(bookId), questions, Number(chapter)));
+}
+
+export async function removeQuiz(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => quizzes.removeQuiz(getDb(), userId, field(form, "bookId"), Number(field(form, "chapter"))));
 }

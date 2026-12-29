@@ -68,6 +68,8 @@ export const FEATURES: FeatureGroup[] = [
       { title: "Ranking do mês", text: "Você, a família e os amigos.", href: "/leitura" },
       { title: "Disputas", text: "Crie um grupo e escolha as regras: páginas, livros, metas, capítulos ou quiz.", href: "/leitura#disputas" },
       { title: "Quiz do livro", text: "Cinco perguntas sobre o livro que você terminou.", href: "/listas/ja-li" },
+      { title: "Quiz por capítulo", text: "Perguntas a cada capítulo da trilha, ou tudo no final. Se a IA não conhece o livro, quem já leu escreve.", href: "/leitura" },
+      { title: "Platina", text: "Leia todos os capítulos da trilha e passe nos quizzes para platinar o livro.", href: "/leitura#badges" },
       { title: "Badges e níveis", text: "Você ganha por sequência, livros, horas, gêneros e mais.", href: "/leitura#badges" },
       { title: "Seu ano em quadradinhos", text: "Um por dia, mais forte quanto mais você lê.", href: "/leitura" },
       { title: "Modo concentração", text: "Um pomodoro para ler, que continua contando com o app fechado.", href: "/leitura/foco" },

@@ -45,7 +45,7 @@
 .tiers li > span:nth-child(2) { flex: 1; display: grid; line-height: 1.3; }
 .celebration { display: grid; justify-items: center; gap: .6rem; padding: 1rem 0; text-align: center; }
 .celebration .big-score { font-size: 6rem; color: var(--main); }
-.won { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem; }
+.won { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem; }
 .won li { width: 7rem; display: grid; justify-items: center; gap: .4rem; line-height: 1.25; }
 
 /* Modo concentração: sempre escuro, para não iluminar o quarto. */
@@ -187,3 +187,11 @@ body:has(.focus) { background: #0f0f11; }
 /* Os ícones do livro descem juntos quando não cabem ao lado dos botões. */
 .actions .tools { display: flex; gap: .6rem; margin-inline: auto; }
 @media (min-width: 56rem) { .actions .tools { margin-inline: 0; } }
+.chapter small { display: block; font-size: .82rem; font-weight: 400; color: var(--soft); }
+.quiz-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 1.1rem; }
+.quiz-card > div { display: grid; gap: .5rem; justify-items: start; }
+.quiz-card progress { height: .6rem; margin: 0; }
+.quiz-card progress::-webkit-progress-value { background: var(--main); border-radius: 1rem; }
+.quiz-card progress::-moz-progress-bar { background: var(--main); }
+.platinum { justify-items: center; text-align: center; background: linear-gradient(120deg, #cfd8e3, #f4f7fb 45%, #b9c7d8); color: #17191f; border-color: transparent; }
+.quiz-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; width: 100%; max-width: 28rem; margin-inline: auto; }

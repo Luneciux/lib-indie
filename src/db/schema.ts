@@ -593,6 +593,7 @@ export const review = pgTable(
     /** Nota de 0 a 100, mostrada como 0 a 10. */
     score: integer("score").notNull(),
     comment: text("comment").notNull().default(""),
+    createdAt: now("created_at"),
     updatedAt: now("updated_at"),
   },
   (t) => [
@@ -878,10 +879,12 @@ export const readingGoal = pgTable(
 
 // ---- Quiz do livro ----
 
-/** As perguntas de uma obra, feitas uma vez pela IA e iguais para todo mundo. Sem perguntas: a IA não conhece o livro. */
+/** As perguntas de uma obra ou de um capítulo, feitas uma vez pela IA ou por quem já leu, e iguais para todo mundo. Sem perguntas: a IA não conhece o livro. */
 export const bookQuiz = pgTable("book_quiz", {
   key: text("key").primaryKey(),
   questions: jsonb("questions").$type<QuizQuestion[]>().notNull(),
+  /** Quem escreveu, quando não foi a IA. Não responde às próprias perguntas. */
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: now("created_at"),
 });
 export type QuizQuestion = { text: string; options: string[]; answer: number; /** Alguém avisou que está errada: não conta para ninguém. */ voided?: boolean };

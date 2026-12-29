@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { aiPause, aiQuota } from "@/db/schema";
 import { AiLimitError, lastQuota, type AiKind } from "./ai";
@@ -27,3 +27,9 @@ export async function rememberQuota(db: Db) {
 }
 
 export const limitResponse = (until: Date) => Response.json({ until: until.toISOString() }, { status: 429 });
+
+/** Perto do fim do limite do dia, os quizzes de capítulo esperam, para sobrar para as avaliações e resenhas. */
+export async function nearLimit(db: Db) {
+  const [left] = await db.select().from(aiQuota).where(eq(aiQuota.kind, "texto"));
+  return left !== undefined && left.remaining < left.limit * 0.25 && left.at.getTime() > Date.now() - 3_600_000;
+}

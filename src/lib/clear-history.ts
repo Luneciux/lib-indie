@@ -5,7 +5,7 @@ import { badgesOf } from "./badges";
 import { dayCheckinId, getStats } from "./checkins";
 import { today } from "./dates";
 import { getBook, UserError } from "./library";
-import { quizKey } from "./quiz";
+import { ofWork } from "./quiz";
 import { getCopies } from "./reading";
 import { sameWork } from "./title";
 
@@ -38,7 +38,7 @@ export async function clearBookHistory(db: Db, userId: string, bookId: string, p
     await tx.delete(readingGoal).where(and(eq(readingGoal.userId, userId), inArray(readingGoal.bookId, ids)));
     await tx.delete(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, ids)));
     await tx.delete(readYear).where(and(eq(readYear.userId, userId), inArray(readYear.bookId, ids)));
-    await tx.delete(quizResult).where(and(eq(quizResult.userId, userId), eq(quizResult.key, quizKey(target))));
+    await tx.delete(quizResult).where(and(eq(quizResult.userId, userId), ofWork(target)));
     if (parts.review) await dropReviews(tx, userId, inArray(review.bookId, ids), inArray(reviewAudio.bookId, ids));
     if (parts.essay) await tx.delete(essay).where(and(eq(essay.userId, userId), inArray(essay.bookId, ids)));
     // No plano o livro continua, do começo.

@@ -1,6 +1,8 @@
 // O que vale ponto em uma disputa. Quem cria escolhe o que conta e quanto vale cada coisa.
 
-type Counts = { dias: number; metas: number; capitulos: number; paginas: number; minutos: number; livros: number; acertos: number };
+type Counts = { dias: number; metas: number; capitulos: number; paginas: number; minutos: number; livros: number; acertos: number; avaliacoes: number; resenhas: number };
+/** Resenha mais curta do que isso não vale ponto nem badge. */
+export const ESSAY_MIN = 200;
 type Rule = { id: string; label: string; about?: string; points: number; one: string; many: string; of: keyof Counts };
 
 export const RULES = [
@@ -11,6 +13,8 @@ export const RULES = [
   { id: "meta", label: "Meta do dia batida", about: "A meta de um livro, uma vez por dia", points: 20, one: "meta", many: "metas", of: "metas" },
   { id: "capitulo", label: "Capítulo lido", about: "", points: 5, one: "capítulo", many: "capítulos", of: "capitulos" },
   { id: "quiz", label: "Acerto no quiz", about: "De livros terminados no período", points: 10, one: "acerto", many: "acertos", of: "acertos" },
+  { id: "avaliacao", label: "Livro avaliado", about: "Uma vez por livro, feita no período", points: 10, one: "avaliação", many: "avaliações", of: "avaliacoes" },
+  { id: "resenha", label: "Resenha escrita", about: `Uma por livro, com ${ESSAY_MIN} letras ou mais`, points: 30, one: "resenha", many: "resenhas", of: "resenhas" },
 ] as const satisfies readonly Rule[];
 export type RuleId = (typeof RULES)[number]["id"];
 export type Rules = Partial<Record<RuleId, number>>;

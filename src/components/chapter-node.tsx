@@ -14,16 +14,19 @@ type Props = {
   state: "done" | "next" | "today" | "later";
   /** Quantos capítulos entram se a pessoa marcar até este. */
   count: number;
+  quiz: "passed" | "again" | "unknown" | "mine" | "open";
 };
+
+const QUIZ = { passed: "Ver o quiz, você passou", again: "Tentar o quiz de novo", unknown: "Escrever o quiz deste capítulo", mine: "Ver o quiz que você escreveu", open: "Responder ao quiz do capítulo" };
 
 /** Um capítulo na trilha. Tocar em um mais à frente marca todos até ele. */
 export function ChapterNode(props: Props) {
-  const { number, name, state } = props;
+  const { number, name, state, quiz } = props;
   return (
     <Sheet
       title={name}
       triggerClass={`chapter ${state}`}
-      triggerLabel={`${name}${state === "done" ? ", lido" : ""}`}
+      triggerLabel={`${name}${state === "done" ? `, lido${quiz === "passed" ? ", quiz passado" : ""}` : ""}`}
       trigger={
         <>
           <i>
@@ -35,7 +38,12 @@ export function ChapterNode(props: Props) {
               number
             )}
           </i>
-          <span>{name}</span>
+          <span>
+            {name}
+            {state === "done" && quiz === "passed" && <small>Quiz passado</small>}
+            {state === "done" && quiz === "open" && <small>Falta o quiz</small>}
+            {state === "done" && quiz === "again" && <small>Tente o quiz de novo</small>}
+          </span>
         </>
       }
     >
@@ -44,7 +52,7 @@ export function ChapterNode(props: Props) {
   );
 }
 
-function Mark({ bookId, state, count }: Props) {
+function Mark({ bookId, number, state, count, quiz }: Props) {
   const close = useCloseSheet();
   const [id] = useState(newId);
   const [result, setResult] = useState<CheckinResult>({});
@@ -54,12 +62,23 @@ function Mark({ bookId, state, count }: Props) {
     return (
       <>
         <Celebration result={result} />
-        <button type="button" className="button main" onClick={() => close?.()}>
-          Continuar
+        <Link href={`/leitura/quiz/${bookId}?capitulo=${number}`} className="button main">
+          Entendeu mesmo? Fazer o quiz
+        </Link>
+        <button type="button" className="button quiet" onClick={() => close?.()}>
+          Deixar para depois
         </button>
       </>
     );
-  if (state === "done") return <p>Você já leu este capítulo. Marcou sem querer? Apague o check-in em Leitura em grupo, nos últimos check-ins.</p>;
+  if (state === "done")
+    return (
+      <>
+        <Link href={`/leitura/quiz/${bookId}?capitulo=${number}`} className="button main">
+          {QUIZ[quiz]}
+        </Link>
+        <p className="hint">Você já leu este capítulo. Marcou sem querer? Apague o check-in em Leitura em grupo, nos últimos check-ins.</p>
+      </>
+    );
   const read = () =>
     start(async () => {
       try {

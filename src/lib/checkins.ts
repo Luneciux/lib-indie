@@ -1,14 +1,15 @@
 import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, bookQuiz, challenge, challengeMember, checkin, quizResult, reading, readingGoal, review, user } from "@/db/schema";
+import { book, bookQuiz, challenge, challengeMember, checkin, essay, quizResult, reading, readingGoal, review, user } from "@/db/schema";
 import { badgesOf, bestBadges, levelOf, newBadges, POINTS, pointsOf, streaks, wonByKey, type ReadingStats, type Won } from "./badges";
 import { addDays, dayOf, hourOf, today } from "./dates";
 import { clean, getBook, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
 import { goalToday } from "./goals";
-import { rightOf } from "./quiz-score";
+import { answeredBy, chapterOf, platinums, quizKey } from "./quiz";
+import { perfect, rightOf } from "./quiz-score";
 import { rank } from "./ranking";
-import { cleanRules, rulesOf, scoreBy } from "./rules";
+import { cleanRules, ESSAY_MIN, rulesOf, scoreBy } from "./rules";
 import { groupWorks, titleKey } from "./title";
 
 // Check-ins, ranking e disputas de leitura.
@@ -104,11 +105,14 @@ export const getStats = async (db: Db, userId: string, without?: string[]) => (a
 /** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. */
 const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
 
-const outside = (column: typeof checkin.bookId | typeof reading.bookId | typeof review.bookId, books?: string[]) => (books?.length ? or(isNull(column), notInArray(column, books)) : undefined);
+/** Uma linha só não é resenha: vale a partir de ESSAY_MIN letras. */
+const fullEssay = sql`char_length(${essay.body}) >= ${ESSAY_MIN}`;
+
+const outside = (column: typeof checkin.bookId | typeof reading.bookId | typeof review.bookId | typeof essay.bookId, books?: string[]) => (books?.length ? or(isNull(column), notInArray(column, books)) : undefined);
 
 /** Os números de cada pessoa desde sempre, de onde saem as badges e o nível. Com `without`, como seriam sem esses livros. */
 export async function statsOf(db: Db, ids: string[], without?: string[]): Promise<Map<string, ReadingStats>> {
-  const [logs, finished, reviews, joined] = await Promise.all([
+  const [logs, finished, reviews, all, essays, joined] = await Promise.all([
     db
       .select({ userId: checkin.userId, day: checkin.day, minutes: checkin.minutes, pages: checkin.pages, chapters: checkin.chapters, blocks: checkin.blocks, goalMet: checkin.goalMet, createdAt: checkin.createdAt })
       .from(checkin)
@@ -119,6 +123,8 @@ export async function statsOf(db: Db, ids: string[], without?: string[]): Promis
       .innerJoin(book, eq(book.id, reading.bookId))
       .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt), outside(reading.bookId, without))),
     db.select({ userId: review.userId, title: book.title, genre: book.genre }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids), outside(review.bookId, without))),
+    answeredBy(db, ids),
+    db.select({ userId: essay.userId, title: book.title }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay, outside(essay.bookId, without))),
     db
       .select({ userId: challengeMember.userId, challenge })
       .from(challengeMember)
@@ -131,6 +137,9 @@ export async function statsOf(db: Db, ids: string[], without?: string[]): Promis
     const placed = rank(c.scores, "pontos").filter((s) => s.points > 0);
     return placed.length > 1 ? placed.filter((s) => s.place === 1).map((s) => s.id) : [];
   });
+  const gone = without?.length ? (await db.select({ title: book.title, author: book.author }).from(book).where(inArray(book.id, without))).map(quizKey) : [];
+  const answered = all.filter((a) => !gone.some((work) => a.key === work || a.key.startsWith(`${work}:`)));
+  const platinum = await platinums(db, answered, (id) => new Set([...finished, ...reviews].filter((r) => r.userId === id).map((r) => titleKey(r.title))));
   return new Map(
     ids.map((id) => {
       const mine = <T extends { userId: string }>(rows: T[]) => rows.filter((r) => r.userId === id);
@@ -156,10 +165,15 @@ export async function statsOf(db: Db, ids: string[], without?: string[]): Promis
           early: hours.filter((h) => h >= 4 && h < 8).length,
           late: hours.filter((h) => h >= 22 || h < 4).length,
           books: works(books),
-          reviews: mine(reviews).length,
+          // Uma por livro: dois exemplares não contam duas vezes.
+          reviews: works(mine(reviews)),
+          essays: works(mine(essays)),
           genres: new Set(books.map((b) => b.genre).filter(Boolean)).size,
           challenges: mine(joined).length,
           wins: winners.filter((w) => w === id).length,
+          right: mine(answered).reduce((n, a) => n + rightOf(a.questions, a.answers), 0),
+          perfect: mine(answered).filter((a) => perfect(a.questions, a.answers)).length,
+          platinum: platinum.filter((p) => p === id).length,
           points: pointsOf({ days: days.length, goals, chapters: sum("chapters"), books: works(mine(finished).filter((f) => f.real)) }),
         },
       ];
@@ -193,13 +207,15 @@ export const getReadDays = (db: Db, userId: string, from: string): Promise<ReadD
 
 // ---- Ranking ----
 
-export type Score = { id: string; name: string; image: string | null } & Record<Metric | "metas" | "capitulos" | "acertos", number>;
+export type Score = { id: string; name: string; image: string | null } & Record<Metric | "metas" | "capitulos" | "acertos" | "avaliacoes" | "resenhas", number>;
+
+const within = (column: typeof review.createdAt | typeof essay.createdAt, from: string, to: string) => sql`(${column} at time zone 'America/Sao_Paulo')::date between ${from} and ${to}`;
 
 /** Quanto cada pessoa leu no período. Quem chama confere quem pode ver quem. */
 export async function scoresOf(db: Db, ids: string[], from: string, to: string): Promise<Score[]> {
   if (!ids.length) return [];
   const finishedOn = sql`(${reading.finishedAt} at time zone 'America/Sao_Paulo')::date`;
-  const [people, logs, finished, quizzes] = await Promise.all([
+  const [people, logs, finished, quizzes, reviews, essays] = await Promise.all([
     db.select({ id: user.id, name: user.name, image: user.image }).from(user).where(inArray(user.id, ids)).orderBy(asc(user.name)),
     db
       .select({
@@ -223,11 +239,14 @@ export async function scoresOf(db: Db, ids: string[], from: string, to: string):
       .from(quizResult)
       .innerJoin(bookQuiz, eq(bookQuiz.key, quizResult.key))
       .where(and(inArray(quizResult.userId, ids), gte(quizResult.day, from), lte(quizResult.day, to))),
+    db.select({ userId: review.userId, title: book.title }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids), within(review.createdAt, from, to))),
+    db.select({ userId: essay.userId, title: book.title }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay, within(essay.createdAt, from, to))),
   ]);
   return people.map((p) => {
     const log = logs.find((l) => l.id === p.id);
     const read = new Set(finished.filter((f) => f.userId === p.id).map((f) => titleKey(f.title)));
     const livros = read.size;
+    const works = (rows: { userId: string; title: string }[]) => new Set(rows.filter((r) => r.userId === p.id).map((r) => titleKey(r.title))).size;
     return {
       ...p,
       pontos: pointsOf({ days: log?.dias ?? 0, goals: log?.goals ?? 0, chapters: log?.chapters ?? 0, books: livros }),
@@ -237,8 +256,11 @@ export async function scoresOf(db: Db, ids: string[], from: string, to: string):
       livros,
       metas: log?.goals ?? 0,
       capitulos: log?.chapters ?? 0,
-      // Só vale o quiz de livro terminado no período, para ninguém somar com o que leu há anos.
-      acertos: quizzes.filter((q) => q.userId === p.id && read.has(q.key.split(":")[0]!)).reduce((n, q) => n + rightOf(q.questions, q.answers), 0),
+      // Uma por livro, criada no período. Apagar tira os pontos.
+      avaliacoes: works(reviews),
+      resenhas: works(essays),
+      // Só vale o quiz do livro inteiro, terminado no período. O de capítulo pode ser refeito e só existe para quem tem trilha.
+      acertos: quizzes.filter((q) => q.userId === p.id && !chapterOf(q.key) && read.has(q.key.split(":")[0]!)).reduce((n, q) => n + rightOf(q.questions, q.answers), 0),
     };
   });
 }
