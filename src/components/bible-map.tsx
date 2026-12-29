@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition, type CSSProperties } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { markChapters, setBibleBooks } from "@/app/actions";
 import { BIBLE, PARTS, type BibleBook } from "@/lib/bible";
 import { Sheet } from "./sheet";
@@ -9,7 +9,7 @@ import { Sheet } from "./sheet";
 type Reads = Record<string, number[]>;
 type When = "hoje" | "antes";
 
-/** Todos os livros da Bíblia. Tocar em um abre os capítulos. Também dá para marcar vários livros inteiros de uma vez. */
+/** Todos os livros da Bíblia, com um quadradinho para cada capítulo. Tocar em um livro abre os capítulos. Também dá para marcar vários livros inteiros de uma vez. */
 export function BibleMap({ reads, when }: { reads: Reads; when: When }) {
   const [picking, setPicking] = useState(false);
   /** Só os livros que a pessoa mudou. */
@@ -39,25 +39,34 @@ export function BibleMap({ reads, when }: { reads: Reads; when: When }) {
       else stop();
     });
 
-  const body = (b: BibleBook) => (
-    <>
-      <b>{b.name}</b>
-      <small>{isFull(b) ? "Lido" : `${count(b)} de ${b.chapters}`}</small>
-    </>
-  );
-  const fill = (n: number) => ({ "--read": `${n * 100}%` }) as CSSProperties;
+  const row = (b: BibleBook) => {
+    const read = new Set(reads[b.id]);
+    const on = picking && isOn(b);
+    return (
+      <>
+        <span>
+          <b>{b.name}</b>
+          <small>{picking ? (on ? "Lido" : "Não li") : isFull(b) ? "Lido" : `${read.size} de ${b.chapters}`}</small>
+        </span>
+        <span className="squares" aria-hidden>
+          {Array.from({ length: b.chapters }, (_, i) => (
+            <i key={i} className="square" data-level={(picking && changed.has(b.id) ? on : read.has(i + 1)) ? 4 : 0} />
+          ))}
+        </span>
+      </>
+    );
+  };
 
   const grid = (part: string) => (
-    <ul className="bible-books">
+    <ul className="bible-rows">
       {BIBLE.filter((b) => b.part === part).map((b) => (
-        <li key={b.id} style={fill(picking ? Number(isOn(b)) : count(b) / b.chapters)} className={(picking ? isOn(b) : isFull(b)) ? "full" : undefined}>
+        <li key={b.id}>
           {picking ? (
-            <button type="button" className="bible-book" aria-pressed={isOn(b)} disabled={pending} onClick={() => flip(b.id)}>
-              <b>{b.name}</b>
-              <small>{isOn(b) ? "Lido" : "Não li"}</small>
+            <button type="button" className="bible-row" aria-pressed={isOn(b)} disabled={pending} onClick={() => flip(b.id)}>
+              {row(b)}
             </button>
           ) : (
-            <Sheet title={b.name} triggerClass="bible-book" trigger={body(b)}>
+            <Sheet title={b.name} triggerClass="bible-row" trigger={row(b)}>
               <Chapters book={b} read={reads[b.id] ?? []} when={when} />
             </Sheet>
           )}

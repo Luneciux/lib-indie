@@ -4,6 +4,7 @@ import {
   book,
   bookQueue,
   demoAccount,
+  essay,
   family,
   familyHouse,
   familyInvite,
@@ -94,6 +95,23 @@ const REVIEWS: [who: Who, owner: Who, title: string, answers: Record<string, num
   ["helena", "helena", "Laços de Família", { geral: 4, escrita: 5, recomenda: 4 }, "Um conto por noite."],
   ["caio", "caio", "O Nome do Vento", { geral: 5, historia: 5, final: 4, recomenda: 5 }, "Quero o terceiro livro."],
   ["rafa", "rafa", "Sapiens", { geral: 4, historia: 4, recomenda: 5 }, "Bom para conversar depois."],
+];
+
+const ESSAYS: [who: Who, owner: Who, title: string, name: string, body: string][] = [
+  [
+    "lucia",
+    "lucia",
+    "Capitães da Areia",
+    "Os meninos que não me largam",
+    "Li este livro na escola, obrigada, e não entendi metade. Reli agora e foi outro livro.\n\nO que mais me pegou foi a liberdade daqueles meninos misturada com o abandono. A gente ri com eles e, na página seguinte, lembra que são crianças sozinhas.\n\nNão é uma leitura leve, mas anda rápido. Eu indicaria para quem acha que livro de escola é chato.",
+  ],
+  [
+    "igor",
+    "igor",
+    "1984",
+    "Fiquei olhando torto para a televisão",
+    "Demorei para começar porque achava que já sabia a história de tanto ouvir falar. Não sabia.\n\nO livro é seco, e é isso que assusta. Passei semanas pensando nele, e ainda penso.",
+  ],
 ];
 
 /** O que cada um quer ler. */
@@ -254,6 +272,9 @@ export async function createDemo(db: Db, userId: string) {
         comment,
         updatedAt: ago(10 + i),
       })),
+    );
+    await tx.insert(essay).values(
+      ESSAYS.map(([who, owner, book, title, body], i) => ({ userId: ids[who], bookId: of(book, owner), title, body, createdAt: ago(9 + i), updatedAt: ago(9 + i) })),
     );
   });
 }

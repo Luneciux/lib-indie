@@ -214,11 +214,14 @@ export async function reopenPlanBook(db: Db, userId: string, itemId: string) {
 }
 
 const PER_RUN = 4;
+const DAY = 86_400_000;
+/** O livro que nenhum catálogo achou é procurado de novo depois de um dia: algum pode ter estado fora do ar. */
+const unsearched = (b: typeof roadmapBook.$inferSelect) => !b.pagesCheckedAt || (b.pages === null && Date.now() - b.pagesCheckedAt.getTime() > DAY);
 
 /** Procura as páginas que faltam, alguns livros por vez, e no fim põe os livros em ordem. */
 export async function findPlanPages(db: Db, userId: string, id: string, info: typeof bookInfo = bookInfo): Promise<{ left: number }> {
   const plan = await requirePlan(db, userId, id);
-  const waiting = await db.select().from(roadmapBook).where(and(eq(roadmapBook.roadmapId, id), isNull(roadmapBook.pagesCheckedAt)));
+  const waiting = (await db.select().from(roadmapBook).where(eq(roadmapBook.roadmapId, id))).filter(unsearched);
   if (!waiting.length) return { left: 0 };
   const isbns = new Map((await getShelf(db, userId)).map((b) => [b.id, b.isbn]));
   await Promise.all(
@@ -285,8 +288,8 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
       bibleAgain: plan.bibleAgain,
       today,
       items,
-      /** Livros de que os catálogos ainda não foram consultados. */
-      unchecked: own.filter((b) => !b.pagesCheckedAt).length,
+      /** Livros que ainda vão ser procurados nos catálogos. */
+      unchecked: own.filter(unsearched).length,
       books: plan.pace !== null && items.length ? booksToday({ startsOn: plan.startsOn, pace: plan.pace, weekdays: plan.weekdays }, items, today) : null,
       bible: plan.bible.length
         ? bibleToday({ books: plan.bible, mixed: plan.bibleMixed, again: plan.bibleAgain, startsOn: plan.startsOn, endsOn: plan.bibleEndsOn!, weekdays: plan.weekdays }, bible, today)

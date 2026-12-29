@@ -7,7 +7,7 @@ export default function Privacidade() {
   return (
     <main className="legal">
       <h1>Política de Privacidade</h1>
-      <p>Minha estante é um app pequeno, gratuito e sem anúncios, para organizar livros de casa. Vale desde 28 de dezembro de 2026.</p>
+      <p>Minha estante é um app pequeno, gratuito e sem anúncios, para organizar livros de casa. Vale desde 29 de dezembro de 2026.</p>
 
       <h2>O que o app guarda</h2>
       <ul>
@@ -16,7 +16,8 @@ export default function Privacidade() {
         <li>O endereço IP e o navegador de cada acesso à conta, para manter a sessão segura.</li>
         <li>Os dias em que você abriu o app e a hora do último acesso de cada dia, sem as telas que você viu.</li>
         <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
-        <li>O que você quer ler, está lendo ou já leu, suas avaliações e o áudio que você grava nelas. Você pode trocar ou apagar tudo isso quando quiser.</li>
+        <li>O que você quer ler, está lendo ou já leu, suas avaliações, com as perguntas que a IA fez para você, o áudio que você guarda nelas e as resenhas que você publica. Você pode trocar ou apagar tudo isso quando quiser.</li>
+        <li>Seus planos de leitura, a página em que você parou e os capítulos da Bíblia que você marcou, com o dia.</li>
         <li>A sua casa e as da família, com o endereço, se você preencher.</li>
         <li>As pessoas que você cadastra para emprestar: nome, se é da família, em qual casa mora e, se você preencher, contato e endereço. Avise a pessoa antes de anotar os dados dela.</li>
       </ul>
@@ -26,15 +27,15 @@ export default function Privacidade() {
 
       <h2>Quem vê o quê</h2>
       <ul>
-        <li>Sua família no app vê seus livros, o que você está lendo, suas avaliações e áudios, as anotações, os empréstimos, as casas e as pessoas que você cadastrou. Se você participa de mais de uma, seus livros e a sua casa aparecem em todas, mas uma não vê as casas, os livros nem os contatos da outra.</li>
+        <li>Sua família no app vê seus livros, o que você está lendo, suas avaliações e áudios, suas resenhas, as anotações, os empréstimos, as casas e as pessoas que você cadastrou. Se você participa de mais de uma, seus livros e a sua casa aparecem em todas, mas uma não vê as casas, os livros nem os contatos da outra.</li>
         <li>Quem tem conta no app pode achar você pelo nome, pela foto e por parte do e-mail, ou pelo e-mail completo, para convidar ou emprestar um livro.</li>
-        <li>As listas que você cria, só você vê. A lista Quero ler aparece para a sua família e os seus amigos.</li>
+        <li>Seus planos de leitura e as listas que você cria, só você vê. A lista Quero ler aparece para a sua família e os seus amigos.</li>
         <li>Um livro que você marca como escondido, só você vê.</li>
         <li>Cada casa tem uma pessoa responsável. Ela edita a casa, decide quem mora nela, pode tirar você da casa e das famílias em comum, e pode esconder da família um livro de quem mora na casa. Livro escondido assim só aparece para a casa, e o dono dele é avisado na página do livro.</li>
         <li>Cada família tem um dono, que muda o nome, apaga a família e escolhe os admins. O dono e os admins convidam e tiram pessoas. Você pode entrar em uma família sem mostrar os seus livros, e mudar isso quando quiser.</li>
         <li>Sua família vê se você entrou na fila para ler um livro e se pediu um livro de volta. Quem está com o livro vê quem pediu.</li>
         <li>Se você criar um link para recomendar um livro, qualquer pessoa com o link vê o livro com a capa, o seu primeiro nome, a sua foto e a sua avaliação, e o áudio só se você marcar. Ela não vê de quem é o livro, a sua família nem as casas. Você pode desligar o link na página do livro.</li>
-        <li>Seus amigos no app veem o seu nome e a sua foto, os livros que você tem e se estão livres, o que você leu, está lendo e quer ler, e as suas avaliações com os áudios. O que você leu aparece mesmo quando o livro é de outra pessoa, sem dizer de quem é. Eles não veem com quem os livros estão, casas, endereços nem livros escondidos. Um amigo pode pedir um livro seu, e a sua família vê o nome dele na fila do livro.</li>
+        <li>Seus amigos no app veem o seu nome e a sua foto, os livros que você tem e se estão livres, o que você leu, está lendo e quer ler, as suas resenhas e as suas avaliações com os áudios. O que você leu aparece mesmo quando o livro é de outra pessoa, sem dizer de quem é. Eles não veem com quem os livros estão, casas, endereços nem livros escondidos. Um amigo pode pedir um livro seu, e a sua família vê o nome dele na fila do livro.</li>
         <li>Quem recebe um convite para a sua família e quer juntar as duas vê, antes de aceitar, os nomes das pessoas, as casas com endereço, quantos livros vocês têm e quais aparecem nos dois lados.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. No convite para morar na sua casa, vê também o nome da casa e, depois de entrar na conta, o de quem você cadastrou nela sem conta. Se você convidar uma conta pela busca, ela também vê o seu e-mail.</li>
@@ -49,7 +50,8 @@ export default function Privacidade() {
         <li>Open Library, Google Livros e BrasilAPI recebem o título, autor ou ISBN buscado, também quando o app procura sozinho a capa de um livro. Para sugerir livros, o Open Library recebe o nome de autores e gêneros da sua estante, sem dizer de quem ela é. As capas do Open Library e da BrasilAPI chegam pelo próprio app, e as do Google são carregadas direto do Google.</li>
         <li>Quando você abre um livro, o app procura a sinopse e o número de páginas no Google Livros, no Open Library e na BrasilAPI, que recebem o título, o autor ou o ISBN sem saber quem perguntou. O ISBN pode ser achado pela capa: a comparação das imagens é feita no próprio app, e a sua foto não é enviada a ninguém. A história do livro e de quem escreveu vem da Wikipédia, pedida direto pelo seu navegador, como quando você abre o site dela.</li>
         <li>Na importação por foto, você pode enviar a foto por conta própria para a IA que escolher, e aí o app não a recebe. Se o botão de ler a foto pelo app estiver ligado, ela passa pelo app e vai para o Groq, que lê os títulos. O app não guarda a foto. Em “Várias capas de uma vez”, as fotos também passam pelo Groq, que diz que livro é cada uma, e ficam guardadas como capa dos livros.</li>
-        <li>Quando você toca em “Gerar a nota pelo áudio”, o áudio e o título do livro vão para o Groq, que devolve o texto e uma sugestão de respostas. Sem esse toque, o áudio fica só no app. O Groq informa que não guarda, por padrão, o que recebe.</li>
+        <li>Quando você toca em “Gerar perguntas pelo áudio” ou “pelo texto”, o que você gravou ou escreveu e o título do livro vão para o Groq, que devolve o texto, uma sugestão de respostas e perguntas sobre o que você contou. Sem esse toque, o áudio da avaliação fica só no app.</li>
+        <li>Quando você toca em “Escrever com a IA” na resenha, o áudio, as suas anotações, o título e o autor do livro vão para o Groq, que devolve um rascunho. O app não guarda esse áudio, e a resenha só aparece para os outros depois que você publica. O Groq informa que não guarda, por padrão, o que recebe.</li>
       </ul>
 
       <h2>PDFs</h2>
@@ -59,7 +61,7 @@ export default function Privacidade() {
       <p>O app usa apenas os cookies necessários para o login.</p>
 
       <h2>Apagar seus dados</h2>
-      <p>Você pode apagar cada livro, com o histórico dele, cada lista e cada pessoa cadastrada dentro do app. O nome de quem pegou um livro continua no histórico até o livro ser apagado. Para ver, corrigir ou apagar sua conta inteira, escreva para o e-mail de suporte que aparece na tela de login do Google, ao tocar no nome do app, ou fale com quem convidou você. Os dados ficam guardados até você apagar ou pedir.</p>
+      <p>Você pode apagar cada livro, com o histórico, as avaliações e as resenhas dele, cada lista e cada pessoa cadastrada dentro do app. O nome de quem pegou um livro continua no histórico até o livro ser apagado. Para ver, corrigir ou apagar sua conta inteira, escreva para o e-mail de suporte que aparece na tela de login do Google, ao tocar no nome do app, ou fale com quem convidou você. Os dados ficam guardados até você apagar ou pedir.</p>
 
       <p>
         <Link href="/termos">Termos de Serviço</Link> · <Link href="/entrar">Voltar para o app</Link>

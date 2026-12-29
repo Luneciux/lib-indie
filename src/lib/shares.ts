@@ -45,7 +45,7 @@ export async function getShared(db: Db, code: string) {
     from: share.name.split(" ")[0]!,
     image: share.image,
     book: { title: book.title, author: book.author, coverUrl: book.coverUrl, genre: book.genre, themes: book.themes },
-    review: review ? { score: review.score, comment: review.comment, answers: review.answers, hasAudio: share.withAudio && review.hasAudio } : null,
+    review: review ? { score: review.score, comment: review.comment, answers: review.answers, questions: review.questions, hasAudio: share.withAudio && review.hasAudio } : null,
     audioOf: { userId: share.userId, bookId: review?.bookId ?? book.id },
   };
 }

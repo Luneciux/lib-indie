@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { createPlan, updatePlan } from "@/app/actions";
 import { BIBLE, bibleToday, PARTS, type ChapterRead } from "@/lib/bible";
-import { formatDay } from "@/lib/dates";
+import { formatDay, formatShortDay } from "@/lib/dates";
 import { defaultEnd, EVERY_DAY, isDay } from "@/lib/plan-days";
 import { booksEnd, booksFit, PACES } from "@/lib/roadmap";
 import type { PlanSettings } from "@/lib/roadmaps";
@@ -243,7 +243,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], editin
               <b>
                 {daily.perDay} {daily.perDay === 1 ? "capítulo" : "capítulos"} por dia
               </b>
-              , {daily.total.toLocaleString("pt-BR")} até {formatDay(daily.endsOn)}
+              , {daily.total.toLocaleString("pt-BR")} até {formatShortDay(daily.endsOn)}
             </span>
           )}
           {hasBooks && dates && (
@@ -251,7 +251,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], editin
               <b>
                 {count} {count === 1 ? "livro" : "livros"}
               </b>
-              {count > 0 && `, até ${formatDay(booksEnd(startsOn, count, pace))}`}
+              {count > 0 && `, até ${formatShortDay(booksEnd(startsOn, count, pace))}`}
             </span>
           )}
         </p>

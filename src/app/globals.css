@@ -603,6 +603,26 @@ audio { width: 100%; height: 3rem; }
 .mic.on { background: #b8351f; color: #fff; font-variant-numeric: tabular-nums; }
 .mic i { width: .9rem; height: .9rem; border-radius: .2rem; background: currentColor; }
 
+/* Resenhas: a lista do livro e o texto inteiro, como em um blog */
+.essay-top { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 1.1rem; width: 100%; max-width: 44rem; margin: 0 auto; }
+.essay-top h1 { font-size: 1.6rem; }
+.essay-top > div { display: grid; gap: .35rem; }
+.opinion, .screen > .segments + .essay-top + .pair { width: 100%; max-width: 44rem; margin-inline: auto; }
+.post { display: grid; gap: .5rem; text-decoration: none; }
+.post h2 { font-size: 1.45rem; font-weight: 700; }
+.post p { color: var(--soft); }
+.post small { color: var(--ink); font-weight: 550; text-decoration: underline; text-underline-offset: .2em; }
+.essay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; width: 100%; max-width: 40rem; margin: 0 auto; padding-top: 1.5rem; }
+.byline { display: flex; align-items: center; gap: .8rem; }
+.byline > span:not(.avatar) { flex: 1; display: grid; line-height: 1.3; }
+.byline .avatar { width: 2.8rem; height: 2.8rem; font-size: 1rem; }
+.essay-text { display: grid; gap: 1.1em; font-size: 1.12rem; line-height: 1.7; }
+.essay-text p { white-space: pre-line; overflow-wrap: anywhere; }
+.about-book { grid-template-columns: 3.4rem minmax(0, 1fr); align-items: center; gap: 1rem; text-decoration: none; }
+.about-book > span:last-child { display: grid; }
+.essay-body { line-height: 1.6; }
+.friend-essay .essay-text { margin-top: .8rem; font-size: 1rem; }
+
 /* Juntar famílias, lado a lado como em uma comparação de textos */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .merge { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
@@ -1018,10 +1038,17 @@ progress.thick { height: .55rem; margin: 0; }
 .bible { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .bible-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: .55rem; }
 .bible-book { display: grid; align-content: center; width: 100%; min-height: 3.9rem; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: 1.1rem; background: linear-gradient(90deg, color-mix(in srgb, var(--leaf) 38%, var(--card)) var(--read), var(--card) var(--read)); color: var(--ink); line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
-button.bible-book { cursor: pointer; }
 .full > .bible-book { border-color: transparent; background: var(--leaf); color: var(--on-block); }
 .full > .bible-book small { color: inherit; }
 .bible-books.small .bible-book { min-height: 3.2rem; padding: .35rem .8rem; font-size: .92rem; }
+/* Um quadradinho por capítulo, que acende quando ele é lido. */
+.bible-rows { display: grid; gap: .3rem; }
+.bible-row { display: grid; grid-template-columns: 8.4rem minmax(0, 1fr); gap: .7rem; align-items: center; width: 100%; min-height: 2.9rem; padding: .45rem .5rem; border: 0; border-radius: 1rem; background: none; color: var(--ink); line-height: 1.25; text-align: left; cursor: pointer; }
+.bible-row > span:first-child { display: grid; overflow-wrap: anywhere; }
+.bible-row[aria-pressed=true] { background: color-mix(in srgb, var(--leaf) 22%, var(--card)); }
+.squares { --tone: var(--leaf); display: flex; flex-wrap: wrap; gap: 3px; }
+.squares .square { width: .8rem; height: .8rem; border-radius: .2rem; background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.squares .square[data-level="4"] { background: var(--tone); }
 .chapters { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
 .chapter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: .45rem; }
 .chapter-grid button { min-height: 2.75rem; padding: 0; border: 0; border-radius: .9rem; background: color-mix(in srgb, var(--ink) 7%, transparent); font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -1067,14 +1094,27 @@ button.bible-book { cursor: pointer; }
 .stop.done .stop-card .cover { opacity: .55; }
 @media (min-width: 56rem) {
   .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bible > .button { max-width: 24rem; justify-self: center; }
+  .bible-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 2.5rem; }
   .maker { width: 100%; max-width: 48rem; justify-self: center; }
   .maker .days { max-width: 28rem; }
   .screen:has(> .path) > :not(.head), .plans, .screen:has(> .plans) > .button { width: 100%; max-width: 48rem; justify-self: center; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .chapters-today button, .chapter-grid button, .bible-book { transition: scale .15s, background .25s; }
-  :is(.chapters-today button, .chapter-grid button, .stop-card, .modes button, button.bible-book):active { scale: .96; }
+  .chapters-today button, .chapter-grid button, .square { transition: scale .15s, background .25s; }
+  :is(.chapters-today button, .chapter-grid button, .stop-card, .modes button):active { scale: .96; }
   .chapters-today button[aria-pressed=true] svg { animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
   .stop.now::before { animation: beat 2s ease-in-out infinite; }
 }
 @keyframes beat { 50% { box-shadow: 0 0 0 .55rem color-mix(in srgb, var(--main) 12%, transparent); } }
+/* Novidades */
+.news { padding-block: .6rem; }
+.news > summary:not(.button) { min-height: 3rem; gap: .7rem; list-style: none; text-decoration: none; }
+.news > summary svg { width: 1.3rem; margin-left: auto; transition: rotate .2s; }
+.news[open] > summary svg { rotate: 180deg; }
+.news .pill { background: var(--main); color: var(--on-main); }
+.news ul { display: grid; gap: 1rem; padding-bottom: .7rem; }
+.news li { display: grid; gap: .1rem; line-height: 1.4; }
+.news li.fresh { padding-left: .8rem; border-left: 3px solid var(--main); }
+.news small { display: flex; align-items: center; gap: 1rem; }
+.news small a { padding: .5rem 0; color: var(--ink); }
