@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, reading, review, reviewAudio, user } from "@/db/schema";
+import { book, reading, readYear, review, reviewAudio, user } from "@/db/schema";
 import { audioProblem, audioType, MAX_AUDIO } from "./audio";
 import { friendsOfMine } from "./friends";
 import { getBook, getShelf, householdIds, UserError, visibleTo } from "./library";
@@ -126,7 +126,10 @@ export async function setRead(db: Db, userId: string, read: string[], unread: st
   const [done, undone] = [copiesOf(read), copiesOf(unread)];
   const mine = (ids: string[]) => and(eq(reading.userId, userId), inArray(reading.bookId, ids));
   await db.transaction(async (tx) => {
-    if (undone.length) await tx.delete(reading).where(and(mine(undone.flat()), isNotNull(reading.finishedAt)));
+    if (undone.length) {
+      await tx.delete(reading).where(and(mine(undone.flat()), isNotNull(reading.finishedAt)));
+      await tx.delete(readYear).where(and(eq(readYear.userId, userId), inArray(readYear.bookId, undone.flat())));
+    }
     if (!done.length) return;
     const now = new Date();
     // O que estava lendo termina aqui, em vez de virar outra leitura.

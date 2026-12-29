@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { booksIn, firstPeriod, periodName, periodsOf, summarize, type Period, type RetroBook } from "@/lib/retro";
 import { backgroundOf, drawSlide, DURATION, loadArt, LOOKS, slideFile, slidesOf, type Arts, type Look } from "@/lib/retro-draw";
@@ -76,9 +77,9 @@ function save(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export function Retro({ books, name, month }: { books: RetroBook[]; name: string; month: string }) {
+export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name: string; month: string; /** Quantos estão como lidos sem ninguém dizer quando. */ unsure: number }) {
   const periods = useMemo(() => periodsOf(books, month), [books, month]);
-  const [period, setPeriod] = useState<Period>(() => firstPeriod(periods, month)!);
+  const [period, setPeriod] = useState<Period>(() => firstPeriod(periods, month) ?? "tudo");
   const [look, setLook] = useStored<Look>("retro-visual", "noite");
   /** Só o que a pessoa mudou: livro escondido começa fora, e os outros dentro. */
   const [choices, setChoices] = useStored<Record<string, boolean>>("retro-livros", {});
@@ -178,6 +179,17 @@ export function Retro({ books, name, month }: { books: RetroBook[]; name: string
 
   return (
     <section className="retro">
+      {unsure > 0 && (
+        <div className="card year-ask">
+          <h2>Quais você leu em {month.slice(0, 4)}?</h2>
+          <p className="hint">
+            {unsure === 1 ? "1 livro está como lido, mas sem a data da leitura." : `${unsure} livros estão como lidos, mas sem a data da leitura.`} Toque nos que são deste ano, e a retrospectiva sai certa.
+          </p>
+          <Link href="/retrospectiva/livros" className="button main">
+            Escolher os de {month.slice(0, 4)}
+          </Link>
+        </div>
+      )}
       <div className="chips wrap" role="group" aria-label="Período">
         {periods.map((p) => (
           <button
@@ -222,7 +234,7 @@ export function Retro({ books, name, month }: { books: RetroBook[]; name: string
         ))}
       </div>
       <Sheet title="Livros da retrospectiva" triggerClass="link" trigger={`Escolher os livros (${chosen.length} de ${candidates.length})`}>
-        <p className="hint">Desmarque o que você não leu neste período, ou não quer mostrar. Livros escondidos começam de fora.</p>
+        <p className="hint">Desmarque o que você não quer mostrar. Livros escondidos começam de fora.</p>
         <ul className="rows">
           {candidates.map((b) => (
             <li key={b.id}>
@@ -239,6 +251,9 @@ export function Retro({ books, name, month }: { books: RetroBook[]; name: string
           ))}
         </ul>
       </Sheet>
+      <Link href="/retrospectiva/livros" className="link">
+        Dizer o que li em cada ano
+      </Link>
 
       {slide && (
         <div className="retro-send">

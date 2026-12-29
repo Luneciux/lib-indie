@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, isNotNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db";
-import { bibleRead, checkin, essay, quizResult, reading, readingGoal, review, reviewAudio, roadmap, roadmapBook } from "@/db/schema";
+import { bibleRead, checkin, essay, quizResult, reading, readingGoal, readYear, review, reviewAudio, roadmap, roadmapBook } from "@/db/schema";
 import { badgesOf } from "./badges";
 import { dayCheckinId, getStats } from "./checkins";
 import { today } from "./dates";
@@ -37,6 +37,7 @@ export async function clearBookHistory(db: Db, userId: string, bookId: string, p
     await tx.delete(checkin).where(and(eq(checkin.userId, userId), inArray(checkin.bookId, ids)));
     await tx.delete(readingGoal).where(and(eq(readingGoal.userId, userId), inArray(readingGoal.bookId, ids)));
     await tx.delete(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, ids)));
+    await tx.delete(readYear).where(and(eq(readYear.userId, userId), inArray(readYear.bookId, ids)));
     await tx.delete(quizResult).where(and(eq(quizResult.userId, userId), eq(quizResult.key, quizKey(target))));
     if (parts.review) await dropReviews(tx, userId, inArray(review.bookId, ids), inArray(reviewAudio.bookId, ids));
     if (parts.essay) await tx.delete(essay).where(and(eq(essay.userId, userId), inArray(essay.bookId, ids)));
@@ -67,7 +68,7 @@ export const CLEAR_PARTS = [
   { id: "ritmo", label: "Check-ins, cronômetro, metas e quiz", about: "Saem também os pontos, a sequência e as badges que vieram deles" },
   { id: "biblia", label: "Capítulos da Bíblia lidos aqui", about: "O que você marcou como já lido antes continua" },
   { id: "leituras", label: "Livros que comecei ou terminei", about: "Saem de Estou lendo, e o que terminou deixa de valer ponto" },
-  { id: "lidos", label: "Livros que só marquei como lidos", about: "Saem de Já li" },
+  { id: "lidos", label: "Livros que só marquei como lidos", about: "Saem de Já li. Com Tudo, sai também o ano em que você disse que leu" },
   { id: "avaliacoes", label: "Avaliações e áudios", about: "Quem avaliou leu: com a avaliação, o livro continua em Já li" },
   { id: "resenhas", label: "Resenhas", about: "O texto some para todos" },
 ] as const;
@@ -111,7 +112,11 @@ export async function countClearable(db: Db, userId: string): Promise<Record<"tu
       db.$count(quizResult, s.quizzes),
       db.$count(bibleRead, s.bible),
       db.$count(reading, s.readings),
-      db.$count(reading, s.marked),
+      // O mesmo livro pode estar marcado como lido e ter o ano: conta uma vez.
+      Promise.all([
+        db.select({ id: reading.bookId }).from(reading).where(s.marked),
+        day ? [] : db.select({ id: readYear.bookId }).from(readYear).where(eq(readYear.userId, userId)),
+      ]).then((rows) => new Set(rows.flat().map((r) => r.id)).size),
       db.$count(review, s.reviews),
       db.$count(essay, s.essays),
     ]);
@@ -151,7 +156,11 @@ export async function clearMyHistory(db: Db, userId: string, input: { parts: str
       if (s.from) await tx.update(reading).set({ finishedAt: null }).where(s.readings);
       if (plans.length) await tx.update(roadmapBook).set({ doneOn: null }).where(and(inArray(roadmapBook.id, plans), day ? eq(roadmapBook.doneOn, day) : isNotNull(roadmapBook.doneOn)));
     }
-    if (parts.has("lidos")) await tx.delete(reading).where(s.marked);
+    if (parts.has("lidos")) {
+      await tx.delete(reading).where(s.marked);
+      // O ano em que a pessoa disse que leu não guarda quando ela respondeu.
+      if (!day) await tx.delete(readYear).where(eq(readYear.userId, userId));
+    }
     if (parts.has("avaliacoes")) {
       const gone = await tx.select({ id: review.bookId }).from(review).where(s.reviews);
       if (gone.length) {

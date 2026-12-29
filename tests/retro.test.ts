@@ -7,8 +7,8 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
 import * as reads from "@/lib/reading";
-import { booksIn, firstPeriod, periodName, periodsOf, summarize, type RetroBook } from "@/lib/retro";
-import { getRetroBooks, getRetroCard } from "@/lib/retro-books";
+import { booksIn, firstPeriod, monthsOf, periodName, periodsOf, summarize, type RetroBook } from "@/lib/retro";
+import { getRetroBooks, getRetroCard, getYearShelf, saveYear } from "@/lib/retro-books";
 
 const book = (title: string, months: string[], more: Partial<RetroBook> = {}): RetroBook => ({
   id: title, title, author: "", coverUrl: null, genre: "", score: null, months, hidden: false, ...more,
@@ -69,4 +69,48 @@ test("livros lidos: uma vez por obra, no mês de São Paulo, sem o que ainda lei
   expect(books.find((b) => b.title === "Duna")!.months.sort()).toEqual(["2025-12", "2026-05"]);
   expect(books.find((b) => b.title === "Diário")!.hidden).toBe(true);
   expect(books.find((b) => b.title === "Vidas Secas")).toMatchObject({ score: 100, hidden: false });
+});
+
+test("o que a pessoa disse do ano vale mais que a data da marcação", () => {
+  const marked = [{ month: "2026-12", marked: true }];
+  expect(monthsOf(marked, [])).toEqual(["2026-12"]);
+  // Marcado de uma vez e dito que é do ano: conta no ano, sem inventar o mês.
+  expect(monthsOf(marked, [{ year: 2026, wasRead: true }])).toEqual(["2026"]);
+  expect(monthsOf(marked, [{ year: 2025, wasRead: true }])).toEqual(["2025"]);
+  expect(monthsOf(marked, [{ year: 2026, wasRead: false }])).toEqual([""]);
+  expect(monthsOf([{ month: "2026-05", marked: false }], [{ year: 2026, wasRead: true }])).toEqual(["2026-05"]);
+  const old = [book("Antigo", [""])];
+  expect(periodsOf(old, "2026-12")).toEqual(["tudo"]);
+  expect(booksIn(old, "tudo")).toHaveLength(1);
+  expect(booksIn(old, "2026")).toHaveLength(0);
+});
+
+test("escolher os do ano: marca os novos, tira os outros, e quem está lendo continua lendo", async () => {
+  const pglite = drizzle(new PGlite(), { schema });
+  await migrate(pglite, { migrationsFolder: "./drizzle" });
+  const db = pglite as unknown as Db;
+  await db.insert(schema.user).values(["ana", "bia"].map((id) => ({ id, name: id, email: `${id}@example.com` })));
+  const [old, fresh, open, untouched] = await lib.addBooks(db, "ana", ["Antigo", "Novo", "Lendo", "Intocado"].map((title) => ({ title })));
+  const [hers] = await lib.addBooks(db, "bia", [{ title: "Da Bia" }]);
+  await reads.setRead(db, "ana", [old!.id], []);
+  await reads.startReading(db, "ana", open!.id);
+  const year = new Date().getFullYear();
+  const shelf = await getYearShelf(db, "ana", year);
+  expect(shelf.map((b) => b.title).sort()).toEqual(["Antigo", "Intocado", "Novo"]);
+  expect(shelf.find((b) => b.title === "Antigo")).toMatchObject({ unsure: true, inYear: false });
+
+  await saveYear(db, "ana", year, [fresh!.id, open!.id, hers!.id]);
+  const after = await getRetroBooks(db, "ana");
+  expect(after.map((b) => [b.title, b.months]).sort()).toEqual([["Antigo", [""]], ["Novo", [String(year)]]]);
+  expect((await getYearShelf(db, "ana", year)).filter((b) => b.unsure)).toEqual([]);
+  expect((await reads.getReadingNow(db, "ana")).map((r) => r.bookId)).toEqual([open!.id]);
+  expect(await getRetroBooks(db, "bia")).toEqual([]);
+
+  // Trocar de ideia troca a resposta, e desmarcar a leitura apaga tudo.
+  await saveYear(db, "ana", year, [old!.id]);
+  expect(booksIn(await getRetroBooks(db, "ana"), String(year)).map((b) => b.title)).toEqual(["Antigo"]);
+  await reads.setRead(db, "ana", [], [old!.id]);
+  expect((await db.select().from(schema.readYear)).map((r) => r.bookId)).toEqual([fresh!.id]);
+  await expect(saveYear(db, "ana", 1999, [])).rejects.toThrow("Ano inválido.");
+  expect(untouched).toBeDefined();
 });

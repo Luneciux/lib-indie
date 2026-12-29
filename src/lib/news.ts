@@ -1,8 +1,10 @@
 export type News = { /** Dia em que foi ao ar. */ day: string; title: string; text: string; href?: string };
 
-/** As novidades do app, mostradas na tela inicial. Para contar uma nova, acrescente no começo da lista. */
+/** As novidades do app, mostradas na tela inicial e em /novidades. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
   { day: "2026-12-29", title: "Seu histórico com cada livro", text: "Dias lidos, cronômetro, badges e notas, na aba Histórico do livro. Dá para limpar o de um livro ou, no Perfil, o da conta.", href: "/buscar" },
+  { day: "2026-12-29", title: "Novidades e funções", text: "Uma página com o que mudou em cada dia e tudo o que o app faz.", href: "/novidades" },
+  { day: "2026-12-29", title: "O que você leu em 2026", text: "Toque nas capas dos livros que leu este ano, e a retrospectiva sai certa.", href: "/retrospectiva/livros" },
   { day: "2026-12-29", title: "Disputas com as suas regras", text: "Crie um grupo, chame as pessoas e escolha o que vale ponto: páginas, livros, metas, capítulos ou quiz.", href: "/leitura#disputas" },
   { day: "2026-12-29", title: "Quiz do livro", text: "Terminou um livro? Responda cinco perguntas sobre ele. Na disputa, cada acerto pode valer pontos.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Pomodoro", text: "Só o cronômetro, sem escolher livro nem anotar nada.", href: "/pomodoro" },
@@ -24,7 +26,28 @@ export const NEWS: News[] = [
   { day: "2026-12-29", title: "Sobre o livro", text: "Páginas, sinopse, a história do livro e quem escreveu, na página de cada um.", href: "/buscar" },
   { day: "2026-12-29", title: "Sugestões pelo gosto da família", text: "Para ler agora e Para comprar usam as notas e os livros de todos." },
   { day: "2026-12-28", title: "Box, coleção e continuações", text: "Junte livros que andam juntos no menu da página do livro." },
+  { day: "2026-12-28", title: "Busca por casa, autor e série", text: "Os livros de cada casa ficam separados, com os da sua primeiro.", href: "/buscar" },
+  { day: "2026-12-28", title: "Convidar uma casa", text: "Procure uma casa que já está no app e chame para a família.", href: "/familia" },
+  { day: "2026-12-28", title: "Capa pelos quatro cantos", text: "Marque os cantos do livro na foto, e o app recorta e endireita.", href: "/capas" },
+  { day: "2026-12-28", title: "Livros da casa", text: "Quem mora junto pode ter os livros em comum e mexer nos livros uns dos outros.", href: "/familia" },
+  { day: "2026-12-28", title: "Estou lendo e Já li", text: "Duas listas prontas. Em Já li, dá para marcar vários livros de uma vez.", href: "/listas" },
+  { day: "2026-12-28", title: "Várias capas de uma vez", text: "Mande as fotos juntas, e a IA descobre de que livro é cada uma.", href: "/capas" },
+  { day: "2026-12-28", title: "Lista de títulos", text: "Cole vários títulos de uma vez. O que você já tem não entra de novo.", href: "/adicionar/lista" },
+  { day: "2026-12-28", title: "Link para morar na casa", text: "Quem mora com você entra por um link, sem criar outra casa." },
+  { day: "2026-12-28", title: "Amigos", text: "Veja o que eles leram, querem ler e têm, e peça um livro emprestado.", href: "/amigos" },
+  { day: "2026-12-28", title: "Fila, pedido de volta e link do livro", text: "Entre na fila para ler, peça um livro de volta e recomende por link." },
+  { day: "2026-12-28", title: "Código de barras", text: "No Chrome do Android, a câmera acha a edição certa.", href: "/adicionar" },
+  { day: "2026-12-28", title: "Responsável pela casa", text: "Uma pessoa cuida da casa, aceita quem entra e pode esconder livros da família.", href: "/familia" },
 ];
 
 /** Quantas aparecem na tela inicial. */
 export const SHOWN = 10;
+
+export const idOf = (n: News) => `${n.day} ${n.title}`;
+
+/** As novidades de cada dia, do mais novo para o mais antigo. */
+export function newsByDay(news = NEWS) {
+  const days = new Map<string, News[]>();
+  for (const n of news) days.set(n.day, [...(days.get(n.day) ?? []), n]);
+  return [...days].sort(([a], [b]) => b.localeCompare(a)).map(([day, items]) => ({ day, items }));
+}

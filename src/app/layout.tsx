@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { Trail } from "@/components/way-back";
 import "./globals.css";
 import "./leitura.css";
+import "./novidades.css";
 
 const body = Figtree({ subsets: ["latin"], variable: "--body" });
 

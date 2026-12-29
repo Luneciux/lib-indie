@@ -46,6 +46,7 @@ async function AppMenu() {
         { label: "Retrospectiva", hint: "O que você leu, pronto para os stories", href: "/retrospectiva" },
         { label: "Histórico de empréstimos", href: "/emprestados/historico" },
         { label: "Importar por foto", href: "/foto" },
+        { label: "Novidades e funções", hint: "O que mudou e tudo o que o app faz", href: "/novidades" },
         ...(admin ? [{ label: "Painel de uso", hint: "Só você vê", href: "/painel" }] : []),
         { label: "Meu perfil de leitor", hint: "Os gêneros e o jeito de ler que guiam as sugestões", href: "/leitor" },
         { label: "Aparência", hint: "Claro ou escuro", panel: <ThemePicker /> },

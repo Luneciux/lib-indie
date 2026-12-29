@@ -79,7 +79,11 @@ test("limpar um livro tira tudo o que fiz com ele, e só isso", async () => {
   const wonBy = async () => (await db.select({ won: schema.checkin.won }).from(schema.checkin).where(and(eq(schema.checkin.userId, "ana"), eq(schema.checkin.bookId, duna))))[0]!.won;
   expect(await wonBy()).toContain("capitulos:2");
 
+  await db.insert(schema.readYear).values([narnia, duna].flatMap((bookId) => ["ana", "bia"].map((userId) => ({ userId, bookId, year: 2026, wasRead: true }))));
+  expect((await getBookStory(db, "ana", { id: narnia, title: "As Crônicas de Nárnia", author: "" })).totals[0]).toBe("Lido em 2026");
+
   await clearBookHistory(db, "ana", narnia, { review: true, essay: true });
+  expect(await count(schema.readYear)).toBe(3);
   expect(await wonBy()).toEqual([]);
   expect(await getStats(db, "ana")).toMatchObject({ chapters: 23, books: 0, reviews: 0, blocks: 0, goals: 0, points: 125 });
   expect(await shelf(narnia)).toMatchObject({ read: false, reading: false, reviewed: false });
@@ -129,9 +133,12 @@ test("limpar a conta respeita o que foi marcado e o dia", async () => {
   expect(await shelf(old)).toMatchObject({ reading: true, read: false });
   expect(await shelf(duna)).toMatchObject({ read: true });
 
+  await db.insert(schema.readYear).values(["ana", "bia"].map((userId) => ({ userId, bookId: old, year: 2026, wasRead: true })));
+  expect((await countClearable(db, "ana")).tudo.lidos).toBe(2);
   await clearMyHistory(db, "ana", { parts: ["ritmo", "leituras", "lidos", "avaliacoes", "resenhas"], todayOnly: false });
   expect(await countClearable(db, "ana")).toMatchObject({ tudo: { ritmo: 0, biblia: 0, leituras: 0, lidos: 0, avaliacoes: 0, resenhas: 0 } });
   expect(await getStats(db, "ana")).toMatchObject({ points: 0, days: 0, books: 0 });
   expect(await lib.getShelf(db, "ana")).toHaveLength(3);
+  expect(await count(schema.readYear)).toBe(1);
   expect(await getStats(db, "bia")).toMatchObject({ days: 1 });
 });
