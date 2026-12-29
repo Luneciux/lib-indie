@@ -1,0 +1,16 @@
+import { existsSync } from "node:fs";
+import { expect, test } from "vitest";
+import { FEATURES } from "@/lib/features";
+import { idOf, NEWS, newsByDay } from "@/lib/news";
+
+test("cada novidade e cada função leva a uma tela que existe", () => {
+  const links = [...NEWS, ...FEATURES.flatMap((g) => g.items)].flatMap((x) => (x.href ? [x.href] : []));
+  expect(links.filter((href) => !existsSync(`src/app${href.replace(/[?#].*/, "")}/page.tsx`))).toEqual([]);
+});
+
+test("nenhuma novidade se repete, e os dias vão do mais novo ao mais antigo", () => {
+  expect(new Set(NEWS.map(idOf)).size).toBe(NEWS.length);
+  const days = newsByDay().map((d) => d.day);
+  expect(days).toEqual([...new Set(days)].sort().reverse());
+  expect(newsByDay().flatMap((d) => d.items)).toHaveLength(NEWS.length);
+});

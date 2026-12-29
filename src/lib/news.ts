@@ -1,7 +1,8 @@
 export type News = { /** Dia em que foi ao ar. */ day: string; title: string; text: string; href?: string };
 
-/** As novidades do app, mostradas na tela inicial. Para contar uma nova, acrescente no começo da lista. */
+/** As novidades do app, mostradas na tela inicial e em /novidades. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-29", title: "Novidades e funções", text: "Uma página com o que mudou em cada dia e tudo o que o app faz.", href: "/novidades" },
   { day: "2026-12-29", title: "Perfil", text: "A sua página, com nome, foto e uma frase que você edita, e a de cada pessoa da família e amigo.", href: "/perfil" },
   { day: "2026-12-29", title: "Resenhas", text: "Cada livro tem uma aba para a família contar o que achou. Fale em um áudio, e a IA escreve a resenha para você revisar.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Perguntas sobre o que você contou", text: "Na avaliação, a IA ouve o seu áudio e pergunta sobre o que você falou.", href: "/listas/ja-li?ver=avaliar" },
@@ -14,7 +15,28 @@ export const NEWS: News[] = [
   { day: "2026-12-29", title: "Sobre o livro", text: "Páginas, sinopse, a história do livro e quem escreveu, na página de cada um.", href: "/buscar" },
   { day: "2026-12-29", title: "Sugestões pelo gosto da família", text: "Para ler agora e Para comprar usam as notas e os livros de todos." },
   { day: "2026-12-28", title: "Box, coleção e continuações", text: "Junte livros que andam juntos no menu da página do livro." },
+  { day: "2026-12-28", title: "Busca por casa, autor e série", text: "Os livros de cada casa ficam separados, com os da sua primeiro.", href: "/buscar" },
+  { day: "2026-12-28", title: "Convidar uma casa", text: "Procure uma casa que já está no app e chame para a família.", href: "/familia" },
+  { day: "2026-12-28", title: "Capa pelos quatro cantos", text: "Marque os cantos do livro na foto, e o app recorta e endireita.", href: "/capas" },
+  { day: "2026-12-28", title: "Livros da casa", text: "Quem mora junto pode ter os livros em comum e mexer nos livros uns dos outros.", href: "/familia" },
+  { day: "2026-12-28", title: "Estou lendo e Já li", text: "Duas listas prontas. Em Já li, dá para marcar vários livros de uma vez.", href: "/listas" },
+  { day: "2026-12-28", title: "Várias capas de uma vez", text: "Mande as fotos juntas, e a IA descobre de que livro é cada uma.", href: "/capas" },
+  { day: "2026-12-28", title: "Lista de títulos", text: "Cole vários títulos de uma vez. O que você já tem não entra de novo.", href: "/adicionar/lista" },
+  { day: "2026-12-28", title: "Link para morar na casa", text: "Quem mora com você entra por um link, sem criar outra casa." },
+  { day: "2026-12-28", title: "Amigos", text: "Veja o que eles leram, querem ler e têm, e peça um livro emprestado.", href: "/amigos" },
+  { day: "2026-12-28", title: "Fila, pedido de volta e link do livro", text: "Entre na fila para ler, peça um livro de volta e recomende por link." },
+  { day: "2026-12-28", title: "Código de barras", text: "No Chrome do Android, a câmera acha a edição certa.", href: "/adicionar" },
+  { day: "2026-12-28", title: "Responsável pela casa", text: "Uma pessoa cuida da casa, aceita quem entra e pode esconder livros da família.", href: "/familia" },
 ];
 
 /** Quantas aparecem na tela inicial. */
 export const SHOWN = 10;
+
+export const idOf = (n: News) => `${n.day} ${n.title}`;
+
+/** As novidades de cada dia, do mais novo para o mais antigo. */
+export function newsByDay(news = NEWS) {
+  const days = new Map<string, News[]>();
+  for (const n of news) days.set(n.day, [...(days.get(n.day) ?? []), n]);
+  return [...days].sort(([a], [b]) => b.localeCompare(a)).map(([day, items]) => ({ day, items }));
+}

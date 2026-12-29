@@ -1,7 +1,12 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { BADGES } from "@/lib/badges";
+import { formatDay } from "@/lib/dates";
+import { idOf, NEWS } from "@/lib/news";
 import { Cover } from "./cover";
+import { FeatureGroups } from "./feature-groups";
 import { InstallCard } from "./install-app";
+import { Medal } from "./medal";
 import { Orbit, RING } from "./orbit";
 
 const book = (title: string) => RING.find((b) => b.title === title)!;
@@ -9,6 +14,9 @@ const C = ({ title }: { title: string }) => {
   const b = book(title);
   return <Cover title={b.title} author={b.author} url={b.url} />;
 };
+
+/** Semanas de leitura inventadas para o desenho, de 0 a 4 por dia. */
+const DAYS = "0102130201324120313402243143424344342444";
 
 /** Apresentação do app, para quem ainda não entrou. */
 export function Landing() {
@@ -102,6 +110,71 @@ export function Landing() {
         </div>
       </section>
 
+      <section className="feature">
+        <div>
+          <h2>Um pouco por dia, com a família junto</h2>
+          <p>Faça check-in quando ler, siga uma meta por livro e dispute o ranking do mês. A sequência cresce, e as badges vão chegando.</p>
+        </div>
+        <div className="art art-days" aria-hidden>
+          <span className="days">
+            {[...DAYS].map((level, i) => (
+              <i key={i} className="square" data-level={level} style={{ "--i": i } as CSSProperties} />
+            ))}
+          </span>
+          <span className="won">
+            {["sequencia", "livros", "cedo"].map((id) => {
+              const { icon, tone } = BADGES.find((b) => b.id === id)!;
+              return <Medal key={id} icon={icon} tone={tone} />;
+            })}
+          </span>
+        </div>
+      </section>
+
+      <section className="feature">
+        <div>
+          <h2>O seu ano de leitura nos stories</h2>
+          <p>A retrospectiva junta os livros do mês ou do ano em imagens prontas para postar.</p>
+        </div>
+        <div className="art art-retro" aria-hidden>
+          <span className="wrapped">
+            <i />
+            <span>
+              <small>Eu li</small>
+              <b>24</b>
+              <small>livros</small>
+            </span>
+            <span className="wrapped-fan">
+              <C title="Vidas Secas" />
+              <C title="Torto Arado" />
+              <C title="Dom Casmurro" />
+            </span>
+          </span>
+        </div>
+      </section>
+
+      <section className="all-features" id="funcoes">
+        <h2>Tudo o que o app faz</h2>
+        <FeatureGroups />
+      </section>
+
+      <section className="latest">
+        <h2>Chegou agora</h2>
+        <ul>
+          {NEWS.filter((n) => n.href !== "/novidades")
+            .slice(0, 3)
+            .map((n) => (
+              <li key={idOf(n)} className="card">
+                <b>{n.title}</b>
+                <span>{n.text}</span>
+                <small>{formatDay(n.day)}</small>
+              </li>
+            ))}
+        </ul>
+        <Link href="/novidades" className="button quiet">
+          Ver todas as novidades
+        </Link>
+      </section>
+
       <InstallCard />
 
       <section className="closing">
@@ -110,7 +183,7 @@ export function Landing() {
           Criar a minha conta
         </Link>
         <p className="hint">
-          <Link href="/privacidade">Privacidade</Link> · <Link href="/termos">Termos</Link>
+          <Link href="/novidades">Novidades</Link> · <Link href="/privacidade">Privacidade</Link> · <Link href="/termos">Termos</Link>
         </p>
       </section>
     </main>

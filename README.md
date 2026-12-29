@@ -24,7 +24,7 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Leitura em grupo**: em `/leitura`, check-in por dia, sequência, pontos e nível, calendário do ano em quadradinhos, ranking do mês entre família e amigos, desafios com data e regra próprias, e badges calculadas dos números (`src/lib/checkins.ts`, `src/lib/badges.ts`). Só conta como livro do período o que passou por Estou lendo.
 - **Metas**: capítulos, minutos ou páginas por dia em um livro, que vira uma trilha de capítulos (`src/lib/goals.ts`).
 - **Concentração**: pomodoro em `/leitura/foco`. O relógio sai da hora de início e fica salvo no aparelho, então fechar o app não perde a conta (`src/lib/focus-clock.ts`).
-- **Novidades**: o painel da tela inicial sai de `src/lib/news.ts`.
+- **Novidades e funções**: `/novidades` é pública e mostra o que mudou em cada dia (`src/lib/news.ts`, a mesma lista do painel da tela inicial) e tudo o que o app faz (`src/lib/features.ts`, que a apresentação também usa). Função nova entra nas duas listas quando vai ao ar.
 - **Amigos**: alguém de fora da família, com conta no app (`src/lib/friends.ts`). Um vê o que o outro leu, quer ler e tem, com as notas, e pode pedir um livro emprestado, que entra na fila do dono. O que o amigo leu pode ser de outra pessoa: aparece o livro, e nunca de quem é, com quem está, nem casas e endereços. A tela `/amigos` é um mapa com zoom: a minha família no meio e os amigos em volta (`src/lib/map-layout.ts`).
 - **Recomendar por link**: página pública (`/r/<código>`) com o livro e a avaliação de quem mandou, que pode desligar o link quando quiser.
 - **Dados de teste**: `/teste` cria e apaga pessoas, casas, famílias e livros inventados na conta de quem abre (`src/lib/demo.ts`).

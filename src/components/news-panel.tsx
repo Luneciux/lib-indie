@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatDay } from "@/lib/dates";
-import { NEWS, SHOWN } from "@/lib/news";
+import { idOf, NEWS, SHOWN } from "@/lib/news";
 
 const KEY = "novidades";
-const idOf = (n: (typeof NEWS)[number]) => `${n.day} ${n.title}`;
 
 /** O que chegou de novo no app. Fechado, conta as que a pessoa ainda não viu neste aparelho. */
 export function NewsPanel() {
@@ -47,6 +46,9 @@ export function NewsPanel() {
           </li>
         ))}
       </ul>
+      <Link href="/novidades" className="button quiet">
+        Tudo o que o app faz
+      </Link>
     </details>
   );
 }
