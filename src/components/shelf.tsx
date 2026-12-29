@@ -22,6 +22,7 @@ import {
   type ShelfWork,
 } from "@/lib/shelf-filter";
 import { countBooks, firstOf, groupKin, type ShelfGroup } from "@/lib/shelf-groups";
+import { useKept } from "./way-back";
 import { BookTile } from "./book-tile";
 
 type Named = { id: string; name: string };
@@ -80,7 +81,8 @@ export function Shelf({ items, owners, houses, lists }: Props) {
   const split = groupHouses(items, houses).length > 1;
   const extras =
     [filters.author, filters.owner, filters.house, filters.list].filter(Boolean).length + Number(filters.status !== "todos");
-  const [open, setOpen] = useState(extras > 0);
+  const [open, setOpen] = useKept("filtros", extras > 0);
+  const [closed, setClosed] = useKept<string[]>("fechadas", []);
   const grouped = filters.sort === "grupos";
 
   const remember = (filters: Filters, opened: Opened) => {
@@ -213,8 +215,13 @@ export function Shelf({ items, owners, houses, lists }: Props) {
         <Books works={works} grouped={grouped} limit={Infinity} />
       ) : (
         groupHouses(shown, houses).map((h) => (
-          <details key={h.id} className="house-shelf" open>
-            <summary>
+          <details key={h.id} className="house-shelf" open={!closed.includes(h.id)}>
+            <summary
+              onClick={(e) => {
+                e.preventDefault();
+                setClosed(closed.includes(h.id) ? closed.filter((id) => id !== h.id) : [...closed, h.id]);
+              }}
+            >
               <h2>{h.name}</h2>
               <small>
                 {h.works.length} {h.works.length === 1 ? "livro" : "livros"}

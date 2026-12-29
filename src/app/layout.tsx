@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { Trail } from "@/components/way-back";
 import "./globals.css";
 
 const body = Figtree({ subsets: ["latin"], variable: "--body" });
@@ -42,6 +43,9 @@ export default function Layout({ children }: { children: ReactNode }) {
     <html lang="pt-BR" className={body.variable} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${INSTALL_SCRIPT}` }} />
+        <Suspense>
+          <Trail />
+        </Suspense>
         {children}
       </body>
     </html>

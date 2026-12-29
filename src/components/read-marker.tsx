@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { setRead } from "@/app/actions";
 import { titleKey } from "@/lib/title";
 import { Cover } from "./cover";
+import { useKept } from "./way-back";
 
 type Item = { id: string; title: string; author: string; coverUrl: string | null; read: boolean; reviewed: boolean; reading: boolean };
 
@@ -19,8 +20,8 @@ export type ReadView = (typeof VIEWS)[number]["value"];
 
 /** Marca vários livros como lidos, ou desmarca, e salva tudo junto. */
 export function ReadMarker({ books, start: first }: { books: Item[]; start: ReadView }) {
-  const [view, setView] = useState<ReadView>(first);
-  const [query, setQuery] = useState("");
+  const [view, setView] = useKept<ReadView>("lidos", first);
+  const [query, setQuery] = useKept("busca", "");
   /** Só os que a pessoa mudou nesta tela. */
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState("");

@@ -10,6 +10,7 @@ import { Nav } from "./nav";
 import { Dots, Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
 import { ThemePicker } from "./theme-picker";
+import { BackArrow } from "./way-back";
 
 type Props = {
   /** Põe o topo da tela sobre um bloco cinza. */
@@ -17,6 +18,7 @@ type Props = {
   /** Sem título, a própria página traz o seu. */
   title?: ReactNode;
   tagline?: string;
+  /** Para onde a seta vai quando a pessoa não veio de outra tela do app. */
   back?: string;
   /** Fica acima do título. */
   hero?: ReactNode;
@@ -73,11 +75,7 @@ export async function Screen({ block, title, tagline, back, hero, menu, children
         <div className={block ? "head block" : "head"}>
           <header className="top">
             {back ? (
-              <Link href={back} className="round" aria-label="Voltar">
-                <svg viewBox="0 0 24 24" aria-hidden>
-                  <path d="M15 5l-7 7 7 7" />
-                </svg>
-              </Link>
+              <BackArrow href={back} />
             ) : (
               <Bell />
             )}

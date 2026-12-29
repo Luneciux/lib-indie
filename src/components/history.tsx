@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { titleKey } from "@/lib/title";
 import { Cover } from "./cover";
+import { useKept } from "./way-back";
 
 export type HistoryItem = {
   id: string;
@@ -22,8 +22,8 @@ export type HistoryItem = {
 
 export function History({ items, initialWho }: { items: HistoryItem[]; initialWho: string }) {
   const people = [...new Map(items.map((i) => [i.whoKey, i.who]))].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
-  const [query, setQuery] = useState("");
-  const [who, setWho] = useState(people.some(([key]) => key === initialWho) ? initialWho : "");
+  const [query, setQuery] = useKept("busca", "");
+  const [who, setWho] = useKept("quem", people.some(([key]) => key === initialWho) ? initialWho : "");
 
   const wanted = titleKey(query);
   const shown = items.filter((i) => (!who || i.whoKey === who) && titleKey(i.title + i.author + i.who).includes(wanted));
