@@ -84,7 +84,7 @@ export async function getBookStory(db: Db, userId: string, target: { id: string;
       const unit = UNITS.find((u) => u.id === g.unit)!;
       return { key: `meta ${g.bookId}`, ...at(g.createdAt), icon: "goal", title: "Você criou uma meta", detail: `${g.perDay} ${g.perDay === 1 ? unit.one : unit.many} por dia`, href: `/leitura/meta/${g.bookId}` };
     }),
-    ...reviews.map((r): StoryItem => ({ key: `nota ${r.bookId}`, ...at(r.at), icon: "star", title: `Você deu nota ${formatScore(r.score)}`, href: `/livro/${r.bookId}/avaliar` })),
+    ...reviews.map((r): StoryItem => ({ key: `nota ${r.bookId}`, ...at(r.at), icon: "star", title: r.score === null ? "Você contou o que achou" : `Você deu nota ${formatScore(r.score)}`, href: `/livro/${r.bookId}/avaliar` })),
     ...essays.map((e): StoryItem => ({ key: `resenha ${e.bookId}`, ...at(e.at), icon: "essay", title: "Você publicou uma resenha", detail: e.title, href: `/livro/${e.bookId}/resenhas/${encodeURIComponent(userId)}` })),
     ...quizzes.map((q): StoryItem => ({
       key: `quiz ${q.key}`,

@@ -62,8 +62,11 @@ export function scoreFrom(answers: Answers, extras: Extra[] = []): number | null
   return Math.round(total / weight);
 }
 
-export const average = (scores: number[]) =>
-  scores.length ? Math.round(scores.reduce((sum, n) => sum + n, 0) / scores.length) : null;
+/** Opinião sem nota não conta. */
+export function average(all: (number | null)[]) {
+  const scores = all.filter((n) => n !== null);
+  return scores.length ? Math.round(scores.reduce((sum, n) => sum + n, 0) / scores.length) : null;
+}
 
 /** 84 vira "8,4", e 100 vira "10". */
 export const formatScore = (score: number) => (score / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 });

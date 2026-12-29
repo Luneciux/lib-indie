@@ -594,8 +594,8 @@ export const review = pgTable(
     answers: jsonb("answers").$type<Record<string, number>>().notNull(),
     /** Perguntas que a IA fez pelo que a pessoa falou. As respostas delas também ficam em answers. */
     questions: jsonb("questions").$type<ReviewQuestion[]>().notNull().default([]),
-    /** Nota de 0 a 100, mostrada como 0 a 10. */
-    score: integer("score").notNull(),
+    /** Nota de 0 a 100, mostrada como 0 a 10. Vazia quando a pessoa só escreveu ou só gravou. */
+    score: integer("score"),
     comment: text("comment").notNull().default(""),
     createdAt: now("created_at"),
     updatedAt: now("updated_at"),

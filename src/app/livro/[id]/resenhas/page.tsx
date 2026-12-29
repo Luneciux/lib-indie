@@ -90,7 +90,7 @@ export default async function Resenhas({ params }: { params: Promise<{ id: strin
                 <small>{formatDate((essay ?? review)!.updatedAt)}</small>
               </span>
             </Link>
-            {review && <b className="score">{formatScore(review.score)}</b>}
+            {review && review.score !== null && <b className="score">{formatScore(review.score)}</b>}
           </header>
           {essay && (
             <Link href={`/livro/${book.id}/resenhas/${encodeURIComponent(userId)}`} className="post">

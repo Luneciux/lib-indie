@@ -239,6 +239,13 @@
       "when": 1798577823110,
       "tag": "0033_livros_que_ama",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798579028311,
+      "tag": "0034_nota_opcional",
+      "breakpoints": true
     }
   ]
 }

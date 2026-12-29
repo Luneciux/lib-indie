@@ -54,7 +54,7 @@ export default async function Recomendado({ params }: Props) {
         <div className="from">
           <Avatar name={from} image={image} />
           <b>{review ? `O que ${from} achou` : `${from} recomenda este livro`}</b>
-          {review && <b className="score">{formatScore(review.score)}</b>}
+          {review && review.score !== null && <b className="score">{formatScore(review.score)}</b>}
         </div>
         {review?.comment && <p className="notes">{review.comment}</p>}
         {review?.hasAudio && <AudioPlayer src={`/api/avaliacao/publica?link=${code}`} />}

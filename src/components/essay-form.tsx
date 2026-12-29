@@ -21,18 +21,18 @@ type Props = {
 };
 
 export function EssayForm({ book, before, comment, ai, paused }: Props) {
-  const [draft, setDraft] = useState(before ?? null);
-  /** Voltar para o áudio não perde o texto. */
-  const [editing, setEditing] = useState(before !== undefined);
+  const [draft, setDraft] = useState(before ?? { title: "", body: "" });
+  /** Começa pelo texto, que dá para publicar direto. A tela da IA é opcional, e ir até ela não perde o que foi escrito. */
+  const [editing, setEditing] = useState(true);
   const [notes, setNotes] = useState(before ? "" : comment);
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState("");
   const [reply, setReply] = useState("");
   const [outside, setOutside] = useState(!ai);
   const [until, setUntil] = useAiPause(paused);
-  const edit = (text: { title: string; body: string } | null) => {
+  const edit = (text: { title: string; body: string }) => {
     setDraft(text);
-    setEditing(text !== null);
+    setEditing(true);
   };
   const input = useAudioInput({ limit: LIMIT, maxSize: MAX_ESSAY_AUDIO, onError: setError });
   const { audio, recording } = input;
@@ -71,7 +71,7 @@ export function EssayForm({ book, before, comment, ai, paused }: Props) {
     </p>
   );
 
-  if (draft && editing)
+  if (editing)
     return (
       <section className="reviewer">
         <ActionForm action={saveEssay} submit={before ? "Salvar" : "Publicar"} pendingLabel={before ? "Salvando…" : "Publicando…"} hidden={{ bookId: book.id }}>
@@ -81,12 +81,19 @@ export function EssayForm({ book, before, comment, ai, paused }: Props) {
           </label>
           <label>
             Resenha
-            <textarea name="body" className="essay-body" value={draft.body} rows={14} maxLength={MAX_BODY} required onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+            <textarea name="body" className="essay-body" value={draft.body} rows={9} maxLength={MAX_BODY} required onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
           </label>
-          <p className="hint">Leia e mude o que quiser. Quem é da sua família ou seu amigo no app pode ler depois que você publicar.</p>
+          <p className="hint">Quem é da sua família ou seu amigo no app pode ler depois que você publicar.</p>
         </ActionForm>
-        <button type="button" className="link" onClick={() => setEditing(false)}>
-          {before ? "Escrever outra por áudio" : "Voltar para o áudio"}
+        <button
+          type="button"
+          className="button quiet"
+          onClick={() => {
+            if (!before && draft.body.trim() && notes === comment) setNotes(draft.body);
+            setEditing(false);
+          }}
+        >
+          {ai ? "Falar, e a IA escreve" : "Escrever com uma IA"}
         </button>
       </section>
     );
@@ -123,8 +130,8 @@ export function EssayForm({ book, before, comment, ai, paused }: Props) {
             {writing ? (audio ? "Ouvindo e escrevendo…" : "Escrevendo…") : "Escrever com a IA"}
           </button>
         )}
-        <button type="button" className={`button ${ai && !until ? "quiet" : "main"}`} disabled={writing || recording} onClick={() => edit(draft ?? { title: "", body: notes })}>
-          {draft ? "Voltar para o texto" : "Escrever sem a IA"}
+        <button type="button" className={`button ${ai && !until ? "quiet" : "main"}`} disabled={writing || recording} onClick={() => setEditing(true)}>
+          Voltar para o texto
         </button>
         <p className="hint">O áudio serve só para escrever o texto. O app não guarda.</p>
         <details className="outside" open={outside} onToggle={(e) => setOutside(e.currentTarget.open)}>
@@ -143,7 +150,7 @@ export function EssayForm({ book, before, comment, ai, paused }: Props) {
             <li className="card">
               <h2>Cole a resposta</h2>
               <textarea rows={4} value={reply} onChange={(e) => setReply(e.target.value)} aria-label="Resposta da IA" />
-              <button type="button" className="button main" disabled={!reply.trim() || recording} onClick={() => edit(parseEssay(reply))}>
+              <button type="button" className="button main" disabled={!reply.trim() || recording} onClick={() => edit(parseEssay(reply) ?? draft)}>
                 Usar a resposta
               </button>
             </li>

@@ -139,7 +139,7 @@ test("lê, termina e avalia uma vez por obra", async () => {
   expect(await reads.reviewsOf(db, [a, b], ["ana", "bia"])).toMatchObject([{ bookId: a, score: 50, comment: "mudei", hasAudio: true }]);
   expect([...(await reads.getReviewAudio(db, "bia", "ana", a))!.data]).toEqual([1, 2, 3]);
   expect(await reads.getReviewAudio(db, "duda", "ana", a)).toBeNull();
-  await expect(reads.saveReview(db, "ana", a, { answers: {}, comment: "" })).rejects.toThrow("pelo menos uma");
+  await expect(reads.saveReview(db, "ana", a, { answers: {}, comment: "" })).resolves.toBeUndefined();
   await expect(reads.saveReview(db, "duda", a, { answers: { geral: 5 }, comment: "" })).rejects.toThrow("não encontrado");
 });
 

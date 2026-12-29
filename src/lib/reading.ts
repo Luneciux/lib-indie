@@ -176,8 +176,8 @@ export async function saveReview(db: Db, userId: string, bookId: string, input: 
   const questions = cleanExtras(input.questions);
   const answers = cleanAnswers(input.answers, questions);
   const score = input.score ?? scoreFrom(answers, questions);
-  if (score === null) throw new UserError("Responda pelo menos uma pergunta para ter uma nota.");
-  if (!Number.isInteger(score) || score < 0 || score > 100) throw new UserError("Nota inválida.");
+  if (score !== null && (!Number.isInteger(score) || score < 0 || score > 100)) throw new UserError("Nota inválida.");
+  const comment = input.comment.trim().slice(0, 4000);
   const copies = (await getCopies(db, userId, target)).map((b) => b.id);
 
   await db.transaction(async (tx) => {
@@ -188,7 +188,14 @@ export async function saveReview(db: Db, userId: string, bookId: string, input: 
       .where(and(eq(review.userId, userId), inArray(review.bookId, copies)))
       .limit(1);
     const id = before?.bookId ?? bookId;
-    const values = { answers, questions, score, comment: input.comment.trim().slice(0, 4000), updatedAt: new Date() };
+    // Nota, texto ou áudio: qualquer um basta, também o áudio que já estava lá.
+    if (score === null && !comment && !input.audio) {
+      const kept =
+        input.audio === undefined &&
+        (await tx.select({ id: reviewAudio.bookId }).from(reviewAudio).where(and(eq(reviewAudio.userId, userId), eq(reviewAudio.bookId, id)))).length > 0;
+      if (!kept) throw new UserError("Dê uma nota, escreva ou grave o que achou.");
+    }
+    const values = { answers, questions, score, comment, updatedAt: new Date() };
     await tx
       .insert(review)
       .values({ userId, bookId: id, ...values })

@@ -609,7 +609,11 @@ audio { width: 100%; height: 3rem; }
 .options button { min-height: 3.4rem; border: 1px solid var(--line); border-radius: 2rem; background: var(--card); font-weight: 550; cursor: pointer; }
 .options button[aria-pressed=true] { border-color: transparent; background: var(--yellow); color: var(--on-block); }
 .ask .big-score { font-size: 5.5rem; }
+.ask .big-score.small { font-size: 4rem; }
 .ask input[type=range] { padding: 0; background: none; accent-color: var(--main); }
+.ask input.unset { opacity: .55; }
+.ask.extra { padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.ask.extra h2 { font-size: 1.15rem; }
 .mic { display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 4rem; padding: 0 1.8rem; border: 0; border-radius: 2.5rem; background: var(--wash); font-weight: 600; cursor: pointer; }
 .mic.on { background: #b8351f; color: #fff; font-variant-numeric: tabular-nums; }
 .mic i { width: .9rem; height: .9rem; border-radius: .2rem; background: currentColor; }
