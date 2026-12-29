@@ -1064,6 +1064,21 @@ a.card.notice small { color: var(--soft); }
 .crop-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; }
 .crop { position: relative; width: min(16rem, 100%); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; background: var(--wash); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .crop img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.characters { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.7rem, 1fr)); gap: .6rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.characters legend { padding: 0 0 .5rem; color: var(--soft); font-size: .9rem; }
+.characters button { padding: .2rem; border: 3px solid transparent; border-radius: 50%; background: none; cursor: pointer; transition: scale .15s; }
+.characters button:active { scale: .92; }
+.characters [aria-pressed=true] { border-color: var(--main); }
+.characters img { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.numbers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: 0; padding: 0; list-style: none; }
+.numbers b { font-size: 1.15rem; }
+.level > .pair { grid-column: 1 / -1; }
+.my-essays { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
+.my-essays .card { grid-template-columns: 4rem minmax(0, 1fr); align-items: start; text-decoration: none; }
+.my-essays .cover { border-radius: .4rem; }
+.my-essays .card > span:last-child { display: grid; gap: .2rem; line-height: 1.35; overflow-wrap: anywhere; }
+.my-essays .card > span:last-child > span { color: var(--soft); font-size: .92rem; }
+@media (min-width: 56rem) { .my-essays { grid-template-columns: 1fr 1fr; } .my-essays .card { height: 100%; } }
 /* Seis abas em tela estreita. */
 @media (max-width: 380px) { .tabs a:not([aria-current]) { min-width: 2.5rem; } }
 @media (max-width: 420px) { .tabs { gap: 0; padding: .3rem; } .tabs a { min-width: 2.75rem; padding: 0 .4rem; gap: .35rem; font-size: .85rem; } .tabs a[aria-current] { padding: 0 .75rem; } }

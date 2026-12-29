@@ -6,7 +6,13 @@ import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
-import { getProfile, getProfilePhoto, saveProfile } from "@/lib/profile";
+import { existsSync } from "node:fs";
+import { CHARACTERS, characterUrl } from "@/lib/characters";
+import { setDayCheckin } from "@/lib/checkins";
+import { addDays, today } from "@/lib/dates";
+import { saveEssay } from "@/lib/essays";
+import { getProfile, getProfileEssays, getProfilePhoto, saveProfile } from "@/lib/profile";
+import { getActivity, isBible } from "@/lib/profile-activity";
 import * as reads from "@/lib/reading";
 import { setWish } from "@/lib/wishes";
 
@@ -68,4 +74,60 @@ test("editar nome, frase e foto, e voltar para a foto da conta", async () => {
   expect(await image("ana")).toBe("https://lh3.googleusercontent.com/a");
   await save(null);
   expect(await image("ana")).toBeNull();
+});
+
+test("personagem vira a foto, e tirar devolve a da conta", async () => {
+  const save = (input: { photo?: Uint8Array | null; character?: string }) => saveProfile(db, "ana", { name: "Ana", about: "", ...input });
+  await expect(save({ character: "../x" })).rejects.toThrow("personagem");
+  const photo = (await save({ photo: jpeg(1) })).image!;
+  expect((await save({ character: "coruja" })).image).toBe("/personagens/coruja.svg");
+  expect(await getProfilePhoto(db, photo.split("/").pop()!)).toBeNull();
+  expect(await getProfile(db, "bia", "ana")).toMatchObject({ image: "/personagens/coruja.svg", ownPhoto: true });
+  await save({});
+  expect(await image("ana")).toBe("/personagens/coruja.svg");
+  expect((await save({ character: "gato" })).image).toBe("/personagens/gato.svg");
+  expect((await save({ photo: null })).image).toBe("https://lh3.googleusercontent.com/a");
+  // Direto do Google para o personagem, e daí para uma foto.
+  await save({ character: "sapo" });
+  await save({ photo: jpeg(2) });
+  expect((await save({ photo: null })).image).toBe("https://lh3.googleusercontent.com/a");
+  for (const c of CHARACTERS) expect(existsSync(`public${characterUrl(c.id)}`), c.id).toBe(true);
+});
+
+test("a leitura bíblica fica separada das outras", async () => {
+  const now = today();
+  const bible = await add("ana", "Bíblia Sagrada");
+  const novel = await add("ana", "Duna");
+  const log = (day: string, bookId: string | null, minutes: number) => db.insert(schema.checkin).values({ id: crypto.randomUUID(), userId: "ana", bookId, day, minutes });
+  await log(now, novel, 20);
+  await log(now, novel, 10);
+  await log(now, bible, 5);
+  await log(addDays(now, -1), null, 15);
+  await setDayCheckin(db, "ana", { source: "biblia", day: now, chapters: 3, note: "Gênesis 1 a 3" });
+  await setDayCheckin(db, "ana", { source: "biblia", day: addDays(now, -2), chapters: 1, note: "" });
+  await setDayCheckin(db, "ana", { source: "plano:x", day: addDays(now, -3), chapters: 1, note: "" });
+
+  const seen = await getActivity(db, "bia", "ana");
+  const byDay = (days: { day: string }[]) => [...days].sort((a, b) => b.day.localeCompare(a.day));
+  expect(byDay(seen.days.bible)).toMatchObject([{ day: now, minutes: 5, chapters: 3 }, { day: addDays(now, -2), chapters: 1 }]);
+  expect(byDay(seen.days.books)).toMatchObject([{ day: now, minutes: 30, chapters: 0 }, { day: addDays(now, -1), minutes: 15 }, { day: addDays(now, -3), chapters: 1 }]);
+  expect(seen).toMatchObject({ streak: 4, best: 4, place: null });
+  expect(seen.badges.map((b) => b.id)).toContain("sequencia");
+  await db.insert(schema.checkin).values({ id: crypto.randomUUID(), userId: "bia", day: now, minutes: 5 });
+  expect([(await getActivity(db, "bia", "ana")).place, (await getActivity(db, "bia", "bia")).place]).toEqual([1, 2]);
+
+  expect(["Bíblia", "A Bíblia", "Bíblia Sagrada", "Bíblia de Estudo", "BÍBLIA - NVI", "Santa Bíblia"].map(isBible)).toEqual(Array(6).fill(true));
+  expect(["A Bíblia do Churrasco", "Biblioteca", "Como ler a Bíblia", "Biblia do vinho"].map(isBible)).toEqual(Array(4).fill(false));
+});
+
+test("as resenhas aparecem no perfil só para quem já podia ver o livro", async () => {
+  const [open, hidden] = [await add("ana", "Duna"), await add("ana", "Diário")];
+  await saveEssay(db, "ana", open, { title: "Areia", body: "Gostei muito." });
+  await saveEssay(db, "ana", hidden, { title: "Segredo", body: "Só meu." });
+  await lib.setPrivacy(db, "ana", hidden, "escondido");
+  const titles = async (viewer: string, isFriend = false) => (await getProfileEssays(db, viewer, { id: "ana", isFriend })).map((e) => [e.title, e.href]);
+  expect((await titles("ana")).map(([t]) => t).sort()).toEqual(["Areia", "Segredo"]);
+  expect(await titles("bia")).toEqual([["Areia", `/livro/${open}/resenhas/ana`]]);
+  expect(await titles("caio", true)).toEqual([["Areia", `/amigos/ana#${open}`]]);
+  expect(await titles("duda", true)).toEqual([]);
 });

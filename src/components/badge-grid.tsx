@@ -4,8 +4,8 @@ import { Sheet } from "./sheet";
 
 const amount = (n: number, b: Badge) => `${n.toLocaleString("pt-BR")} ${n === 1 ? b.one : b.many}`;
 
-/** Todas as badges. Tocar em uma mostra os níveis dela. */
-export function BadgeGrid({ badges }: { badges: Badge[] }) {
+/** Todas as badges. Tocar em uma mostra os níveis dela. Com name, são as de outra pessoa. */
+export function BadgeGrid({ badges, name }: { badges: Badge[]; name?: string }) {
   return (
     <ul className="badges">
       {badges.map((b) => (
@@ -23,7 +23,7 @@ export function BadgeGrid({ badges }: { badges: Badge[] }) {
             }
           >
             <p>
-              {b.about}. Você tem {amount(b.now, b)}.
+              {b.about}. {name ?? "Você"} tem {amount(b.now, b)}.
             </p>
             <ul className="tiers">
               {b.tiers.map((t, i) => (

@@ -208,6 +208,7 @@ export async function saveProfile(form: FormData): Promise<Result> {
       name: field(form, "name"),
       about: field(form, "about"),
       photo: file instanceof File ? new Uint8Array(await file.arrayBuffer()) : form.has("noPhoto") ? null : undefined,
+      character: field(form, "character") || undefined,
     });
     // O nome e a foto também vão no cookie da sessão, que só muda por aqui.
     await getAuth().api.updateUser({ body: saved, headers: await headers() });

@@ -2,6 +2,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas na tela inicial. Para contar uma nova, acrescente no começo da lista. */
 export const NEWS: News[] = [
+  { day: "2026-12-29", title: "Personagens", text: "Uma coruja, uma capivara, um astronauta: escolha um dos vinte no lugar da foto, em Editar perfil.", href: "/perfil" },
+  { day: "2026-12-29", title: "Sua leitura no perfil", text: "Nível, sequência, badges, resenhas e os quadradinhos do ano, com a leitura bíblica à parte.", href: "/perfil" },
   { day: "2026-12-29", title: "Perfil", text: "A sua página, com nome, foto e uma frase que você edita, e a de cada pessoa da família e amigo.", href: "/perfil" },
   { day: "2026-12-29", title: "Resenhas", text: "Cada livro tem uma aba para a família contar o que achou. Fale em um áudio, e a IA escreve a resenha para você revisar.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Perguntas sobre o que você contou", text: "Na avaliação, a IA ouve o seu áudio e pergunta sobre o que você falou.", href: "/listas/ja-li?ver=avaliar" },

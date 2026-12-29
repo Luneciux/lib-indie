@@ -1,15 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db";
-import { getProfile } from "@/lib/profile";
+import { formatDate } from "@/lib/dates";
+import { excerpt } from "@/lib/essays";
+import { getProfile, getProfileEssays } from "@/lib/profile";
+import { getActivity } from "@/lib/profile-activity";
 import { formatScore } from "@/lib/review-score";
 import { Avatar } from "./avatar";
+import { BadgeGrid } from "./badge-grid";
+import { Cover } from "./cover";
 import { MoreList } from "./more-list";
 import { BookOf, KINDS } from "./person-books";
 import { ProfileEditor } from "./profile-editor";
 import { Screen } from "./screen";
 import { Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
+import { YearSquares } from "./year-squares";
 
 const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
 const EMPTY = {
@@ -20,8 +26,18 @@ const EMPTY = {
 
 /** Quem é a pessoa, o que está lendo e os livros dela. No meu, dá para editar. */
 export async function ProfilePage({ viewerId, id }: { viewerId: string; id: string }) {
-  const p = await getProfile(getDb(), viewerId, id);
+  const db = getDb();
+  const p = await getProfile(db, viewerId, id);
   if (!p) notFound();
+  const [game, essays] = await Promise.all([getActivity(db, viewerId, id), getProfileEssays(db, viewerId, p)]);
+  const first = p.name.split(" ")[0]!;
+  const numbers = [
+    { label: game.streak === 1 ? "dia seguido" : "dias seguidos", value: game.streak },
+    { label: "maior sequência", value: game.best },
+    game.place !== null && { label: "no ranking do mês", value: `${game.place}º` },
+    game.challenges > 0 && { label: game.challenges === 1 ? "desafio" : "desafios", value: game.challenges },
+    game.wins > 0 && { label: game.wins === 1 ? "vitória" : "vitórias", value: game.wins },
+  ].filter((n) => n !== false);
   const stats = [
     { label: p.books.read.length === 1 ? "livro lido" : "livros lidos", value: p.books.read.length },
     { label: "nota média", value: p.average === null ? "–" : formatScore(p.average) },
@@ -68,6 +84,82 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
           </p>
         ))}
       </section>
+
+      <section className="card level">
+        <p className="big-score">{game.level.level}</p>
+        <div>
+          <b>Nível {game.level.level}</b>
+          <progress max={game.level.to - game.level.from} value={game.points - game.level.from} aria-label="Caminho até o próximo nível" />
+          <small>{game.points.toLocaleString("pt-BR")} pontos de leitura</small>
+        </div>
+        <ul className="numbers">
+          {numbers.map((n) => (
+            <li key={n.label}>
+              <b>{n.value}</b> <small>{n.label}</small>
+            </li>
+          ))}
+        </ul>
+        {p.isMe && (
+          <div className="pair">
+            <Link href="/leitura" className="button quiet">
+              Ranking e desafios
+            </Link>
+            <Link href="/retrospectiva" className="button quiet">
+              Minha retrospectiva
+            </Link>
+          </div>
+        )}
+      </section>
+
+      {(p.isMe || game.days.books.length > 0) && (
+        <YearSquares today={game.today} days={game.days.books} empty={<p className="hint">Cada dia em que você faz check-in de um livro acende um quadradinho.</p>} />
+      )}
+      {(p.isMe || game.days.bible.length > 0) && (
+        <YearSquares
+          today={game.today}
+          days={game.days.bible}
+          one="dia de leitura bíblica"
+          many="dias de leitura bíblica"
+          tone="lilac"
+          empty={<p className="hint">Faça check-in com uma Bíblia da sua estante, e o dia aparece aqui, separado dos outros livros.</p>}
+        />
+      )}
+
+      {(p.isMe || game.won > 0) && (
+        <section className="group">
+          <h2>{game.won === 1 ? "1 badge" : `${game.won} badges`}</h2>
+          {game.won > 0 ? <BadgeGrid badges={game.badges} name={p.isMe ? undefined : first} /> : <p className="hint">As que você ganhar lendo aparecem aqui.</p>}
+          {p.isMe && (
+            <Link href="/leitura#badges" className="button quiet">
+              Ver as que faltam
+            </Link>
+          )}
+        </section>
+      )}
+
+      {(p.isMe || essays.length > 0) && (
+        <section className="group">
+          <h2>{essays.length === 1 ? "1 resenha" : essays.length ? `${essays.length} resenhas` : "Resenhas"}</h2>
+          {essays.length === 0 && <p className="hint">Abra um livro que você leu e conte o que achou, em texto ou áudio.</p>}
+          <ul className="my-essays">
+            {essays.map((e) => (
+              <li key={e.bookId}>
+                <Link href={e.href} className="card">
+                  <Cover title={e.book.title} author={e.book.author} url={e.book.coverUrl} />
+                  <span>
+                    <b>{e.title}</b>
+                    <small>
+                      {e.book.title}, {formatDate(e.createdAt)}
+                    </small>
+                    <span>{excerpt(e.body, 140)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {[
         ...(p.reading.length ? [{ key: "reading", label: "Lendo agora", books: p.reading }] : []),
         ...KINDS.map(({ key, label }) => ({ key, label: p.isMe ? { read: "Já li", wants: "Quero ler", has: "Meus livros" }[key] : label, books: p.books[key] })),

@@ -64,14 +64,19 @@ export async function saveCheckin(db: Db, userId: string, input: CheckinInput) {
   return { streak: stats.streak, badges, points: stats.points - before.points, goalMet: met && goalBefore!.today < goal.perDay };
 }
 
+/** O id do check-in que outra parte do app faz: sempre o mesmo para a pessoa, o dia e a origem. */
+export function dayCheckinId(userId: string, day: string, source: string) {
+  const hex = createHash("sha256").update(`${userId}|${day}|${source}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 /**
  * O check-in que outra parte do app faz sozinha: um por pessoa, dia e origem, com o total daquele dia.
  * Chamar de novo atualiza, e chapters 0 apaga.
  */
 export async function setDayCheckin(db: Db, userId: string, { source, day, chapters, note }: { source: string; day: string; chapters: number; note: string }) {
   if (!isDay(day) || day > today()) throw new UserError("Dia inválido.");
-  const hex = createHash("sha256").update(`${userId}|${day}|${source}`).digest("hex");
-  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  const id = dayCheckinId(userId, day, source);
   if (chapters <= 0) return deleteCheckin(db, userId, id);
   const values = { chapters: Math.round(chapters), note: clean(note, 200) };
   await db.insert(checkin).values({ id, userId, day, ...values }).onConflictDoUpdate({ target: checkin.id, set: values });
