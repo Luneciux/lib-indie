@@ -76,7 +76,7 @@ export function Showcase({ books, retro }: { books: Item[]; retro: RetroCard | n
             href={c.href}
             aria-label={c.label}
             draggable={false}
-            className={offset === 0 ? "focus" : Math.abs(offset) > 2 ? "far" : undefined}
+            className={offset === 0 ? "front" : Math.abs(offset) > 2 ? "far" : undefined}
             // As escondidas esperam atrás da última à vista, para não alargar a página.
             style={{ "--o": Math.max(-2, Math.min(2, offset)), "--d": Math.min(3, Math.abs(offset)) } as CSSProperties}
             onClick={(e) => {

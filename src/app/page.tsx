@@ -16,6 +16,8 @@ import { Landing } from "@/components/landing";
 import { NewsPanel } from "@/components/news-panel";
 import { NextReads } from "@/components/next-reads";
 import { ReviewReel } from "@/components/review-reel";
+import { ChallengeInvites } from "@/components/challenge-invites";
+import { StreakCard } from "@/components/streak-card";
 import { ReadingNow } from "@/components/reading-now";
 import { ReadingRow } from "@/components/reading-row";
 import { Screen } from "@/components/screen";
@@ -23,13 +25,15 @@ import { Sheet } from "@/components/sheet";
 import { WishReel } from "@/components/wish-reel";
 import { Showcase } from "@/components/showcase";
 import { getDb } from "@/db";
+import { getChallengeInvites, getWeek } from "@/lib/checkins";
+import { getGoals } from "@/lib/goals";
 import { getBookChanges } from "@/lib/house-edits";
 import { getLoanNotices } from "@/lib/lending";
 import { booksMissingInfo, booksMissingIsbn, getMyHouse, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine, recommendations } from "@/lib/friends";
 import { getRetroCard } from "@/lib/retro-books";
-import { getMyReads, getReadingNow, getReadShelf, toReview } from "@/lib/reading";
+import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
@@ -48,7 +52,7 @@ export default async function Home() {
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, retro] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, retro] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -60,6 +64,9 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getReadShelf(getDb(), user.id),
     getBookChanges(getDb(), user.id),
     booksMissingIsbn(getDb(), user.id),
+    getWeek(getDb(), user.id),
+    getChallengeInvites(getDb(), user.id),
+    getGoals(getDb(), user.id),
     getRetroCard(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
@@ -69,6 +76,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <Screen block title={<Greeting name={user.name} />} tagline="Sua estante está vazia. Comece por uma foto dela, ou adicione um livro.">
         <LoanNotices notices={loans} />
         <Notices notices={notices} />
+        <ChallengeInvites invites={challenges} />
         <BookChanges changes={changes} brief />
         <NewsPanel />
         <InstallCard />
@@ -101,12 +109,14 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     >
       <LoanNotices notices={loans} />
       <Notices notices={notices} />
+      <ChallengeInvites invites={challenges} />
       <BookChanges changes={changes} brief />
       <NewsPanel />
       <InstallCard />
       <Link href="/buscar" className="button main">
         Ver todos os livros
       </Link>
+      <StreakCard me={user.id} week={week} books={readingOf(readShelf).map(({ readingId, title }) => ({ id: readingId!, title }))} goals={goals} link />
       <InfoHunter missing={missing.length} isbns={unnumbered.length} />
       <ReadingNow me={user.id} readers={readers} books={items} />
       <ReviewReel books={toReview(readShelf)} />

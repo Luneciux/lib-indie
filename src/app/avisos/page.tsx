@@ -1,8 +1,10 @@
 import { BookChanges } from "@/components/book-changes";
+import { ChallengeInvites } from "@/components/challenge-invites";
 import { LoanNotices } from "@/components/loan-notices";
 import { Notices } from "@/components/notices";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
+import { getChallengeInvites } from "@/lib/checkins";
 import { getBookChanges } from "@/lib/house-edits";
 import { getLoanNotices } from "@/lib/lending";
 import { getNotices } from "@/lib/library";
@@ -10,14 +12,17 @@ import { requireUser } from "@/lib/session";
 
 export default async function Avisos() {
   const user = await requireUser("/avisos");
-  const [notices, loans, changes] = await Promise.all([getNotices(getDb(), user.id), getLoanNotices(getDb(), user.id), getBookChanges(getDb(), user.id)]);
+  const [notices, loans, changes, challenges] = await Promise.all([
+    getNotices(getDb(), user.id), getLoanNotices(getDb(), user.id), getBookChanges(getDb(), user.id), getChallengeInvites(getDb(), user.id),
+  ]);
   return (
     <Screen block title="Avisos">
       <LoanNotices notices={loans} />
       <Notices notices={notices} />
+      <ChallengeInvites invites={challenges} />
       <BookChanges changes={changes} />
-      {notices.count + loans.count + changes.length === 0 && (
-        <p className="empty">Nada por aqui. Convites, pedidos de amizade, livros para devolver, mudanças nos seus livros e a sua vez na fila aparecem nesta tela.</p>
+      {notices.count + loans.count + changes.length + challenges.length === 0 && (
+        <p className="empty">Nada por aqui. Convites, desafios de leitura, pedidos de amizade, livros para devolver, mudanças nos seus livros e a sua vez na fila aparecem nesta tela.</p>
       )}
     </Screen>
   );

@@ -644,3 +644,99 @@ export const bookSetItem = pgTable(
   },
   (t) => [index("book_set_item_set_idx").on(t.setId)],
 );
+
+// ---- Hábito de leitura ----
+
+/** Um check-in de leitura: marcado à mão ou salvo pelo modo concentração. Pode ter vários no mesmo dia. */
+export const checkin = pgTable(
+  "checkin",
+  {
+    /** Vem do aparelho, para uma tentativa repetida não contar duas vezes. */
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id").references(() => book.id, { onDelete: "set null" }),
+    /** Dia de São Paulo. */
+    day: date("day", { mode: "string" }).notNull(),
+    minutes: integer("minutes").notNull().default(0),
+    pages: integer("pages").notNull().default(0),
+    chapters: integer("chapters").notNull().default(0),
+    /** Blocos de concentração completos. */
+    blocks: integer("blocks").notNull().default(0),
+    note: text("note").notNull().default(""),
+    /** Este check-in completou, ou veio depois de completa, a meta do dia do livro. */
+    goalMet: boolean("goal_met").notNull().default(false),
+    /** Badges ganhas com ele, como "sequencia:2". */
+    won: text("won")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    createdAt: now("created_at"),
+  },
+  (t) => [
+    index("checkin_user_day_idx").on(t.userId, t.day),
+    check("checkin_amounts", sql`${t.minutes} >= 0 and ${t.pages} >= 0 and ${t.chapters} >= 0 and ${t.blocks} >= 0`),
+  ],
+);
+
+/** Um desafio de leitura entre família e amigos, com começo, fim e o que vale ponto. */
+export const challenge = pgTable(
+  "challenge",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    metric: text("metric", { enum: ["pontos", "dias", "minutos", "paginas", "livros"] })
+      .notNull()
+      .default("pontos"),
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    endsOn: date("ends_on", { mode: "string" }).notNull(),
+    /** Só quem criou edita, chama gente e apaga. */
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [check("challenge_dates", sql`${t.endsOn} >= ${t.startsOn}`)],
+);
+
+export const challengeMember = pgTable(
+  "challenge_member",
+  {
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challenge.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Vazio enquanto a pessoa não respondeu ao convite. */
+    joinedAt: when("joined_at"),
+  },
+  (t) => [primaryKey({ columns: [t.challengeId, t.userId] }), index("challenge_member_user_idx").on(t.userId)],
+);
+
+/** A meta de leitura de um livro: quanto por dia e, se a pessoa quiser, os capítulos dele. */
+export const readingGoal = pgTable(
+  "reading_goal",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    unit: text("unit", { enum: ["capitulos", "paginas", "minutos"] }).notNull(),
+    perDay: integer("per_day").notNull(),
+    /** Quantos capítulos o livro tem. 0: a pessoa não disse. */
+    chapters: integer("chapters").notNull().default(0),
+    /** Os nomes deles, na ordem. Vazio: aparecem só os números. */
+    names: text("names")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Capítulos lidos fora dos check-ins feitos depois de createdAt. Os lidos são estes mais os dos check-ins. */
+    before: integer("before").notNull().default(0),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.bookId] }), check("reading_goal_amounts", sql`${t.perDay} > 0 and ${t.chapters} >= 0`)],
+);
