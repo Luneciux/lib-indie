@@ -1301,4 +1301,4 @@ progress.thick { height: .55rem; margin: 0; }
 @media (max-width: 340px) { .showcase { --gap: 3.4rem; } }
 /* No celular, três por linha: a lista do perfil é longa. */
 @media (max-width: 40rem) { .shelf.tight { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem .7rem; } }
-@media (min-width: 40rem) { .characters > .faces { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (min-width: 40rem) { .characters > .faces { grid-template-columns: repeat(9, minmax(0, 1fr)); } }

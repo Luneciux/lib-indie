@@ -1,9 +1,24 @@
 /**
  * Personagens que servem de foto, desenhados para o app. Cada um é um arquivo em public/personagens.
  * Os arquivos sem traço no nome, como coruja.svg, são os primeiros desenhos: saíram da escolha, mas os arquivos ficam para quem já usa um deles.
+ * Em alguns, o .svg só embrulha uma imagem pronta, para o endereço continuar igual para quem já usa o personagem.
  */
 /** O nome do grupo não aparece na tela: só separa e serve ao leitor de tela. */
 export const CHARACTER_GROUPS = [
+  {
+    name: "Chapados",
+    items: [
+      { id: "chapado-pedra", name: "Pedra" },
+      { id: "chapado-sol", name: "Sol entediado" },
+      { id: "chapado-capacete", name: "Menino de capacete" },
+      { id: "chapado-dino", name: "Menina dinossauro" },
+      { id: "chapado-gato", name: "Gato desconfiado" },
+      { id: "chapado-coruja", name: "Coruja com sono" },
+      { id: "chapado-pinguim", name: "Pinguim confuso" },
+      { id: "chapado-ovo", name: "Ovo" },
+      { id: "chapado-capivara", name: "Capivara" },
+    ],
+  },
   {
     name: "Formas",
     items: [
