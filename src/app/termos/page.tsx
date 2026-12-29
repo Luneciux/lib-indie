@@ -7,7 +7,7 @@ export default function Termos() {
   return (
     <main className="legal">
       <h1>Termos de Serviço</h1>
-      <p>Ao usar o app Minha estante, você concorda com estes termos. Valem desde 28 de dezembro de 2026.</p>
+      <p>Ao usar o app Minha estante, você concorda com estes termos. Valem desde 29 de dezembro de 2026.</p>
 
       <h2>O que é o app</h2>
       <p>Um app gratuito para organizar seus livros e anotar para quem você emprestou. Ele não vende livros e não participa dos empréstimos: devoluções, perdas e danos são combinados entre as pessoas.</p>
@@ -16,6 +16,7 @@ export default function Termos() {
       <ul>
         <li>Cuide do acesso à sua conta.</li>
         <li>Cadastre só informações suas ou que você tem permissão para anotar, como o endereço de quem pegou um livro.</li>
+        <li>As resenhas e avaliações são de quem publica. Leia o que a IA escreveu antes de publicar, porque ela pode errar.</li>
         <li>Não use o app para prejudicar outras pessoas nem para tentar acessar dados que não são seus.</li>
       </ul>
 

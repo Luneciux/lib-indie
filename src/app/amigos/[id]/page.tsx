@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { AudioPlayer } from "@/components/audio-player";
 import { BuyPanel, StoreLinks } from "@/components/buy-panel";
 import { Cover } from "@/components/cover";
+import { EssayText } from "@/components/essay-text";
 import { OpenFromHash } from "@/components/open-from-hash";
 import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
@@ -60,6 +61,12 @@ export default async function Amigo({ params }: { params: Promise<{ id: string }
               </article>
             </div>
           ))}
+          {b.essay && (
+            <details className="friend-essay">
+              <summary>Ler a resenha: {b.essay.title}</summary>
+              <EssayText body={b.essay.body} />
+            </details>
+          )}
           {b.copyId &&
             (pending ? (
               <>

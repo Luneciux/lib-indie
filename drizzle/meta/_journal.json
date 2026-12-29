@@ -180,8 +180,15 @@
     {
       "idx": 25,
       "version": "7",
-      "when": 1798575034497,
-      "tag": "0025_perfil",
+      "when": 1798574588270,
+      "tag": "0025_resenhas",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798575166728,
+      "tag": "0026_perfil",
       "breakpoints": true
     }
   ]

@@ -23,7 +23,7 @@ export default async function Avaliar({ params }: { params: Promise<{ id: string
     <Screen back={`/livro/${id}`} hero={<Backdrop url={book.coverUrl} />} title="O que você achou?" tagline={book.title}>
       <ReviewForm
         book={{ id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl }}
-        before={mine && { answers: mine.answers, score: mine.score, comment: mine.comment, hasAudio: mine.hasAudio }}
+        before={mine && { answers: mine.answers, questions: mine.questions, score: mine.score, comment: mine.comment, hasAudio: mine.hasAudio }}
         ai={ai}
         paused={paused?.toISOString() ?? null}
       />

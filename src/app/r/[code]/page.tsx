@@ -6,7 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { Cover } from "@/components/cover";
 import { getDb, isConfigured } from "@/db";
 import { coverSrc, isPhotoCover } from "@/lib/covers";
-import { ANSWERS, formatScore, QUESTIONS } from "@/lib/review-score";
+import { answeredIn, formatScore } from "@/lib/review-score";
 import { getShared } from "@/lib/shares";
 import { stores } from "@/lib/suggestions";
 
@@ -44,7 +44,7 @@ export default async function Recomendado({ params }: Props) {
       </main>
     );
   const { from, image, book, review, cover } = shared;
-  const answered = QUESTIONS.filter((q) => review?.answers[q.id]);
+  const answered = review ? answeredIn(review.answers, review.questions) : [];
   return (
     <main className="welcome shared">
       <Cover title={book.title} author={book.author} url={cover} natural />
@@ -63,7 +63,7 @@ export default async function Recomendado({ params }: Props) {
             {answered.map((q) => (
               <div key={q.id}>
                 <dt>{q.text}</dt>
-                <dd>{ANSWERS[review!.answers[q.id]! - 1]}</dd>
+                <dd>{q.answer}</dd>
               </div>
             ))}
           </dl>

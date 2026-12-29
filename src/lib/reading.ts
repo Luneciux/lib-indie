@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, reading, review, reviewAudio, user } from "@/db/schema";
+import { audioProblem, audioType, MAX_AUDIO } from "./audio";
 import { friendsOfMine } from "./friends";
 import { getBook, getShelf, householdIds, UserError, visibleTo } from "./library";
-import { cleanAnswers, scoreFrom } from "./review-score";
+import { cleanAnswers, cleanExtras, scoreFrom } from "./review-score";
 import { groupWorks, sameWork } from "./title";
 
 /** O livro e os outros exemplares dele nas minhas casas. */
@@ -138,18 +139,16 @@ export async function setRead(db: Db, userId: string, read: string[], unread: st
 
 // ---- Avaliações ----
 
-export const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/aac"];
-export const MAX_AUDIO = 2_000_000;
-
 export async function readAudio(file: File) {
-  const type = file.type.split(";")[0]!.trim().toLowerCase();
-  if (!AUDIO_TYPES.includes(type)) throw new UserError("Esse formato de áudio não funciona aqui.");
-  if (file.size > MAX_AUDIO) throw new UserError("O áudio ficou grande demais. Grave até 2 minutos.");
-  return { type, data: new Uint8Array(await file.arrayBuffer()) };
+  const problem = audioProblem(file, MAX_AUDIO);
+  if (problem) throw new UserError(problem);
+  return { type: audioType(file)!, data: new Uint8Array(await file.arrayBuffer()) };
 }
 
 export type ReviewInput = {
   answers: unknown;
+  /** Perguntas que a IA fez, quando a avaliação teve ajuda dela. */
+  questions?: unknown;
   /** Nota ajustada pela pessoa, de 0 a 100. Sem ela, vale a que sai das respostas. */
   score?: number | null;
   comment: string;
@@ -159,8 +158,9 @@ export type ReviewInput = {
 
 export async function saveReview(db: Db, userId: string, bookId: string, input: ReviewInput) {
   const target = await requireBook(db, userId, bookId);
-  const answers = cleanAnswers(input.answers);
-  const score = input.score ?? scoreFrom(answers);
+  const questions = cleanExtras(input.questions);
+  const answers = cleanAnswers(input.answers, questions);
+  const score = input.score ?? scoreFrom(answers, questions);
   if (score === null) throw new UserError("Responda pelo menos uma pergunta para ter uma nota.");
   if (!Number.isInteger(score) || score < 0 || score > 100) throw new UserError("Nota inválida.");
   const copies = (await getCopies(db, userId, target)).map((b) => b.id);
@@ -173,7 +173,7 @@ export async function saveReview(db: Db, userId: string, bookId: string, input: 
       .where(and(eq(review.userId, userId), inArray(review.bookId, copies)))
       .limit(1);
     const id = before?.bookId ?? bookId;
-    const values = { answers, score, comment: input.comment.trim().slice(0, 4000), updatedAt: new Date() };
+    const values = { answers, questions, score, comment: input.comment.trim().slice(0, 4000), updatedAt: new Date() };
     await tx
       .insert(review)
       .values({ userId, bookId: id, ...values })
@@ -203,6 +203,7 @@ export async function reviewsOf(db: Db, bookIds: string[], reviewers: string[]) 
       name: user.name,
       image: user.image,
       answers: review.answers,
+      questions: review.questions,
       score: review.score,
       comment: review.comment,
       updatedAt: review.updatedAt,

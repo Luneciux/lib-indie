@@ -14,6 +14,7 @@ import {
   resident,
   review,
   reviewAudio,
+  essay,
 } from "@/db/schema";
 import {
   askHouse,
@@ -208,6 +209,8 @@ export async function dropCopy(tx: Tx, mine: string, keep: string) {
         .set({ bookId: keep })
         .where(and(eq(reviewAudio.userId, r.userId), eq(reviewAudio.bookId, mine)));
   }
+  const essays = await tx.select().from(essay).where(eq(essay.bookId, mine));
+  if (essays.length) await tx.insert(essay).values(essays.map((e) => ({ ...e, bookId: keep }))).onConflictDoNothing();
   // O lugar no box ou na série também passa, se o que fica ainda não está em um.
   const [kept] = await tx.select().from(bookSetItem).where(eq(bookSetItem.bookId, keep));
   if (!kept) await tx.update(bookSetItem).set({ bookId: keep }).where(eq(bookSetItem.bookId, mine));

@@ -2,10 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, markRead, recallBook, returnBook, setCopies, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
-import { AudioPlayer } from "@/components/audio-player";
 import { Avatar } from "@/components/avatar";
 import { BookAbout } from "@/components/book-about";
 import { Backdrop } from "@/components/backdrop";
+import { BookTabs } from "@/components/book-tabs";
 import { BookSharer } from "@/components/book-sharer";
 import { Cover } from "@/components/cover";
 import { CoverPicker } from "@/components/cover-picker";
@@ -25,11 +25,12 @@ import { GENRES, THEMES } from "@/lib/genres";
 import { appUrl } from "@/lib/auth";
 import { getBookSet } from "@/lib/book-sets";
 import { getHomeBooks } from "@/lib/copies";
+import { essaysOf } from "@/lib/essays";
 import { getQueue } from "@/lib/lending";
 import { familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
 import { getCopies, getReadingNow, hasRead, reviewsOf } from "@/lib/reading";
-import { ANSWERS, average, formatScore, QUESTIONS } from "@/lib/review-score";
+import { average, formatScore } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
 import { getMyShare } from "@/lib/shares";
 import { groupWorks, sameWork, titleKey } from "@/lib/title";
@@ -59,7 +60,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     book.canEdit ? getHomeBooks(getDb(), user.id) : [],
   ]);
   const ids = copies.map((c) => c.id);
-  const [reviews, finished] = await Promise.all([reviewsOf(getDb(), ids, members.map((m) => m.id)), hasRead(getDb(), user.id, ids)]);
+  const family = members.map((m) => m.id);
+  const [reviews, finished, essays] = await Promise.all([reviewsOf(getDb(), ids, family), hasRead(getDb(), user.id, ids), essaysOf(getDb(), ids, family)]);
   const score = average(reviews.map((r) => r.score));
   const mine = reviews.find((r) => r.userId === user.id);
   // Quem avaliou leu, mesmo sem ter marcado.
@@ -313,6 +315,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       hero={<Backdrop url={book.coverUrl} />}
       menu={<Sheet title={book.title} trigger={<Dots />} triggerLabel="Opções do livro" items={items} />}
     >
+      <BookTabs bookId={book.id} current="livro" count={essays.length} />
       <section className="book">
         {book.canEdit ? (
           <Sheet
@@ -531,35 +534,11 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             <ActionForm action={markRead} submit="Já li" pendingLabel="Marcando…" tone="quiet" hidden={{ bookId: book.id }} />
           )}
         </div>
-        {reviews.map((r) => (
-          <article key={r.userId}>
-            <header>
-              <Link href={`/perfil/${r.userId}`} className="who">
-                <Avatar name={r.name} image={r.image} />
-                <span>
-                  <b>{r.userId === user.id ? "Você" : r.name}</b>
-                  <small>{formatDate(r.updatedAt)}</small>
-                </span>
-              </Link>
-              <b className="score">{formatScore(r.score)}</b>
-            </header>
-            {r.comment && <p className="notes">{r.comment}</p>}
-            {r.hasAudio && <AudioPlayer src={`/api/avaliacao/audio?livro=${r.bookId}&de=${encodeURIComponent(r.userId)}&v=${r.updatedAt.getTime()}`} />}
-            {Object.keys(r.answers).length > 0 && (
-              <details>
-                <summary>Ver as respostas</summary>
-                <dl>
-                  {QUESTIONS.filter((q) => r.answers[q.id]).map((q) => (
-                    <div key={q.id}>
-                      <dt>{q.text}</dt>
-                      <dd>{ANSWERS[r.answers[q.id]! - 1]}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
-            )}
-          </article>
-        ))}
+        {(reviews.length > 0 || essays.length > 0) && (
+          <Link href={`/livro/${book.id}/resenhas`} className="button quiet">
+            {essays.length > 0 ? "Ler as opiniões e resenhas" : reviews.length === 1 ? "Ver a opinião" : "Ver as opiniões"}
+          </Link>
+        )}
       </section>
 
       {book.history.length > 0 && (
