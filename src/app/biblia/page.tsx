@@ -1,0 +1,39 @@
+import Link from "next/link";
+import { BibleMap } from "@/components/bible-map";
+import { Screen } from "@/components/screen";
+import { getDb } from "@/db";
+import { BIBLE, bibleProgress } from "@/lib/bible";
+import { getBibleReads } from "@/lib/bible-reads";
+import { getRoadmaps } from "@/lib/roadmaps";
+import { requireUser } from "@/lib/session";
+
+const MAIN = BIBLE.filter((b) => b.part !== "deutero");
+const TOTAL = MAIN.reduce((sum, b) => sum + b.chapters, 0);
+
+export default async function Biblia() {
+  const user = await requireUser("/biblia");
+  const [reads, plans] = await Promise.all([getBibleReads(getDb(), user.id), getRoadmaps(getDb(), user.id)]);
+  const progress = bibleProgress(reads);
+  const read = MAIN.reduce((sum, b) => sum + progress.get(b.id)!, 0);
+  const books = MAIN.filter((b) => progress.get(b.id) === b.chapters).length;
+  const byBook: Record<string, number[]> = {};
+  for (const r of reads) byBook[r.book] = [...new Set([...(byBook[r.book] ?? []), r.chapter])];
+  const withBible = plans.filter((p) => p.bible);
+  return (
+    <Screen block back="/planos" title="Bíblia" tagline={`${read.toLocaleString("pt-BR")} de ${TOTAL.toLocaleString("pt-BR")} capítulos, ${books} de 66 livros`}>
+      <progress className="thick" value={read} max={TOTAL} aria-label="Quanto da Bíblia você já leu" />
+      {withBible.map((p) => (
+        <Link key={p.id} href={`/planos/${p.id}`} className="button main">
+          Leitura de hoje: {p.name}
+        </Link>
+      ))}
+      {!withBible.length && read < TOTAL && (
+        <Link href="/planos/novo?modo=biblia" className="button main">
+          {read ? "Criar plano com o que falta" : "Criar plano de leitura"}
+        </Link>
+      )}
+      {/* Com um plano andando, o toque quase sempre é a leitura do dia. */}
+      <BibleMap reads={byBook} when={withBible.some((p) => p.bible!.started) ? "hoje" : "antes"} />
+    </Screen>
+  );
+}

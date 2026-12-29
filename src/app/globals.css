@@ -411,7 +411,18 @@ body:has(.landing) { background: linear-gradient(var(--wash) 38rem, var(--bg) 38
 
 
 /* Painel que sobe de baixo */
-.sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 36rem; max-height: 86dvh; margin: 0 auto; padding: 0; overflow: hidden auto; outline: none; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent; overscroll-behavior: contain; border: 1px solid var(--glass-line); border-bottom: 0; border-radius: 2rem 2rem 0 0; color: var(--ink); text-align: left; background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); }
+.sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 36rem; max-height: 86dvh; margin: 0 auto; padding: 0; overflow: hidden auto; outline: none; overscroll-behavior: contain; border: 1px solid var(--glass-line); border-bottom: 0; border-radius: 2rem 2rem 0 0; color: var(--ink); text-align: left; background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); }
+/* Barra de rolagem no PC: fina, sem setas e longe dos cantos redondos. No celular fica a do sistema. */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: .75rem; height: .75rem; background: transparent; }
+  ::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; }
+  ::-webkit-scrollbar-thumb { border: .22rem solid transparent; border-radius: 1rem; background: color-mix(in srgb, var(--ink) 28%, transparent) padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--ink) 48%, transparent); }
+  .sheet::-webkit-scrollbar-track { margin-block: 1.8rem; }
+  @supports not selector(::-webkit-scrollbar) {
+    .sheet, .picks, .reel > ul { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent; }
+  }
+}
 .sheet::backdrop { background: #0a0a0d73; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 .sheet-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
 .sheet header { display: flex; align-items: center; gap: .6rem; }
@@ -675,7 +686,7 @@ details.outside { width: 100%; text-align: left; }
   .kin:not(.wide) > .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kin.three:not(.wide) > .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .caption { font-size: .92rem; }
-  .reel > ul { gap: 1.4rem; margin-inline: -2.5rem; padding-inline: 2.5rem; scroll-padding: 2.5rem; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .reel > ul { gap: 1.4rem; margin-inline: -2.5rem; padding-inline: 2.5rem; scroll-padding: 2.5rem; scrollbar-width: auto; }
   .reel > ul > li { width: 9.5rem; }
   .reel > .now > li { width: 20rem; }
   .genres { flex-wrap: wrap; overflow: visible; }
@@ -1038,6 +1049,103 @@ a.card.notice small { color: var(--soft); }
 @media (prefers-reduced-motion: reduce) { .cover-drift > div { animation: none; } }
 .retro-send { display: grid; gap: .6rem; justify-items: center; width: min(100%, 22rem); text-align: center; }
 
+/* Planos de leitura e Bíblia */
+progress.thick { height: .55rem; margin: 0; }
+.plan-modes { display: grid; gap: .7rem; }
+.plan-modes button { gap: .1rem; padding: 1rem 1.25rem; text-align: left; cursor: pointer; }
+.plan-modes button:nth-child(1) { --tone: var(--coral); }
+.plan-modes button:nth-child(2) { --tone: var(--leaf); }
+.plan-modes button:nth-child(3) { --tone: var(--sky); }
+.plan-modes button b { font-size: 1.1rem; font-weight: 650; }
+.plan-modes button[aria-pressed=true] { background: color-mix(in srgb, var(--tone) 45%, var(--card)); border-color: transparent; }
+.plan-modes button[aria-pressed=true] small { color: inherit; }
+.maker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.maker .dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; }
+.maker input[type=date] { min-width: 0; -webkit-appearance: none; appearance: none; }
+.maker .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+.maker .days button { justify-content: center; padding: 0; font-size: .88rem; }
+.maker .pair.start { justify-content: flex-start; }
+.maker .form .row { grid-template-columns: 3.2rem minmax(0, 1fr) auto; gap: 1rem; color: var(--ink); font-size: 1rem; }
+.maker .form .row input { width: 1.5rem; }
+.maker .all { border-style: dashed; }
+.bible-pick summary { font-weight: 550; }
+.summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .7rem .7rem .7rem 1.2rem; border-radius: 1.8rem; background: var(--card); box-shadow: var(--lift); }
+.summary p { display: grid; gap: .1rem; font-size: .9rem; line-height: 1.35; }
+.summary .button { width: auto; min-height: 2.9rem; }
+.sheet-save { position: sticky; bottom: .75rem; }
+
+.bible { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.bible-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: .55rem; }
+.bible-book { display: grid; align-content: center; width: 100%; min-height: 3.9rem; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: 1.1rem; background: linear-gradient(90deg, color-mix(in srgb, var(--leaf) 38%, var(--card)) var(--read), var(--card) var(--read)); color: var(--ink); line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
+.full > .bible-book { border-color: transparent; background: var(--leaf); color: var(--on-block); }
+.full > .bible-book small { color: inherit; }
+.bible-books.small .bible-book { min-height: 3.2rem; padding: .35rem .8rem; font-size: .92rem; }
+/* Um quadradinho por capítulo, que acende quando ele é lido. */
+.bible-rows { display: grid; gap: .3rem; }
+.bible-row { display: grid; grid-template-columns: 8.4rem minmax(0, 1fr); gap: .7rem; align-items: center; width: 100%; min-height: 2.9rem; padding: .45rem .5rem; border: 0; border-radius: 1rem; background: none; color: var(--ink); line-height: 1.25; text-align: left; cursor: pointer; }
+.bible-row > span:first-child { display: grid; overflow-wrap: anywhere; }
+.bible-row[aria-pressed=true] { background: color-mix(in srgb, var(--leaf) 22%, var(--card)); }
+.squares { --tone: var(--leaf); display: flex; flex-wrap: wrap; gap: 3px; }
+.squares .square { width: .8rem; height: .8rem; border-radius: .2rem; }
+.squares .square[data-level="0"] { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.chapters { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+.chapter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: .45rem; }
+.chapter-grid button { min-height: 2.75rem; padding: 0; border: 0; border-radius: .9rem; background: color-mix(in srgb, var(--ink) 7%, transparent); font-variant-numeric: tabular-nums; cursor: pointer; }
+.chapter-grid button[aria-pressed=true] { background: var(--leaf); color: var(--on-block); font-weight: 650; }
+.chapters-today { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chapters-today button { display: flex; align-items: center; gap: .5rem; min-height: 2.9rem; padding: .3rem 1.1rem .3rem .8rem; border: 1px solid var(--line); border-radius: 2rem; background: var(--card); cursor: pointer; }
+.chapters-today svg { width: 1.2rem; }
+.chapters-today button:not([aria-pressed=true]) svg { color: var(--field); }
+.chapters-today button[aria-pressed=true] { border-color: transparent; background: var(--leaf); color: var(--on-block); font-weight: 550; }
+.chapters-today button[aria-pressed=true] svg { stroke-width: 2.6; }
+
+.plan-today { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.plan-today > div:not(.portion) { display: grid; gap: .7rem; }
+.plan-today h3 small { margin-left: .3rem; font-weight: 400; }
+.portion { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+.portion .cover { border-radius: .45rem; }
+.portion > div { display: grid; justify-items: start; gap: .15rem; line-height: 1.35; overflow-wrap: anywhere; }
+.portion .button { margin-top: .5rem; min-width: 0 !important; }
+.plan-card > a { display: flex; align-items: center; gap: .3rem; text-decoration: none; }
+.plan-card > a svg { width: 1rem; color: var(--soft); }
+.plans { display: grid; gap: .9rem; }
+.plans .card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.plans .card > span:first-child { display: grid; line-height: 1.4; overflow-wrap: anywhere; }
+.plans .card b { font-size: 1.15rem; font-weight: 650; }
+.plans progress { grid-column: 1 / -1; }
+
+/* O caminho dos livros: uma linha com uma parada para cada um. */
+.path { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.path > header { display: grid; gap: .5rem; }
+.path > header p { color: var(--soft); }
+.stops { position: relative; display: grid; gap: .7rem; margin: 0; padding: 0 0 0 1.9rem; list-style: none; }
+.stops::before { content: ""; position: absolute; left: .5rem; top: .8rem; bottom: 2.6rem; width: 3px; border-radius: 1rem; background: var(--line); }
+.stops .month { margin-top: .6rem; color: var(--soft); font-weight: 550; }
+.stops .month::first-letter { text-transform: uppercase; }
+.stop { position: relative; }
+.stop::before { content: ""; position: absolute; left: -1.9rem; top: calc(50% - .56rem); width: 1.12rem; height: 1.12rem; border: 3px solid var(--line); border-radius: 50%; background: var(--bg); }
+.stop.done::before { border-color: var(--leaf); background: var(--leaf); }
+.stop.now::before { border-color: var(--main); background: var(--main); box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--main) 28%, transparent); }
+.stop-card { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: .9rem; align-items: center; width: 100%; padding: .7rem; border: 1px solid var(--line); border-radius: 1.3rem; background: var(--card); text-align: left; cursor: pointer; }
+.stop-card .cover { border-radius: .4rem; }
+.stop-card > span:last-child { display: grid; line-height: 1.35; overflow-wrap: anywhere; }
+.stop.now .stop-card { border-color: var(--main); }
+.stop.done .stop-card .cover { opacity: .55; }
+@media (min-width: 56rem) {
+  .plan-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bible > .button { max-width: 24rem; justify-self: center; }
+  .bible-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 2.5rem; }
+  .maker { width: 100%; max-width: 48rem; justify-self: center; }
+  .maker .days { max-width: 28rem; }
+  .screen:has(> .path) > :not(.head), .plans, .screen:has(> .plans) > .button { width: 100%; max-width: 48rem; justify-self: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chapters-today button, .chapter-grid button, .square { transition: scale .15s, background .25s; }
+  :is(.chapters-today button, .chapter-grid button, .stop-card, .plan-modes button):active { scale: .96; }
+  .chapters-today button[aria-pressed=true] svg { animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+  .stop.now::before { animation: beat 2s ease-in-out infinite; }
+}
+@keyframes beat { 50% { box-shadow: 0 0 0 .55rem color-mix(in srgb, var(--main) 12%, transparent); } }
 /* Novidades */
 .news { padding-block: .6rem; }
 .news > summary:not(.button) { min-height: 3rem; gap: .7rem; list-style: none; text-decoration: none; }
@@ -1073,6 +1181,7 @@ a.card.notice small { color: var(--soft); }
 .numbers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: 0; padding: 0; list-style: none; }
 .numbers b { font-size: 1.15rem; }
 .level > .pair { grid-column: 1 / -1; }
+@media (min-width: 56rem) { .year-foot + .button { justify-self: start; } }
 .my-essays { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
 .my-essays .card { grid-template-columns: 4rem minmax(0, 1fr); align-items: start; text-decoration: none; }
 .my-essays .cover { border-radius: .4rem; }

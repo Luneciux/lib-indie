@@ -141,7 +141,7 @@ body:has(.focus) { background: #0f0f11; }
 .year { display: flex; gap: .22rem; margin: 0 -1.25rem; padding: .2rem 1.25rem .4rem; overflow-x: auto; scrollbar-width: none; cursor: pointer; }
 .year > div { flex: none; width: 1rem; display: grid; align-content: start; gap: .22rem; }
 .year small { height: 1.2rem; font-size: .75rem; line-height: 1.2rem; white-space: nowrap; }
-.year [data-today] { box-shadow: inset 0 0 0 2px var(--main); }
+.year [data-today] { box-shadow: inset 0 0 0 2px var(--tone, var(--main)); }
 .year [data-picked] { outline: 2px solid var(--ink); outline-offset: 1px; }
 .year-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; font-size: .9rem; }
 .year-foot > span { display: flex; align-items: center; gap: .22rem; color: var(--soft); font-size: .82rem; }

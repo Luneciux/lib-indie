@@ -8,10 +8,10 @@ import { strength, yearWeeks } from "@/lib/squares";
 const monthOf = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" }).replace(".", "");
 const some = (n: number, one: string, many: string) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : []);
 
-type Props = { today: string; days: ReadDay[]; /** Depois do número, no título: um e vários. */ one?: string; many?: string; tone?: string; empty?: ReactNode };
+type Props = { today: string; days: ReadDay[]; /** Depois do número, no título: um e vários. */ one?: string; many?: string; tone?: string; empty?: ReactNode; /** No fim do cartão. */ children?: ReactNode };
 
 /** Um quadradinho por dia do último ano, mais forte quanto mais a pessoa leu. */
-export function YearSquares({ today, days, one = "dia lido", many = "dias lidos", tone = "main", empty }: Props) {
+export function YearSquares({ today, days, one = "dia lido", many = "dias lidos", tone = "main", empty, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState(today);
   const byDay = new Map(days.map((d) => [d.day, d]));
@@ -57,6 +57,7 @@ export function YearSquares({ today, days, one = "dia lido", many = "dias lidos"
           Mais
         </span>
       </div>
+      {children}
     </section>
   );
 }

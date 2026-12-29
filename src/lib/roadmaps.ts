@@ -1,0 +1,334 @@
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import type { Db } from "@/db";
+import { bookSet, bookSetItem, reading, roadmap, roadmapBook } from "@/db/schema";
+import { bibleBook, bibleToday } from "./bible";
+import { getBibleReads } from "./bible-reads";
+import { bookInfo } from "./book-info";
+import { setDayCheckin } from "./checkins";
+import { cleanCoverUrl, isPhotoCover } from "./covers";
+import { today as now } from "./dates";
+import { clean, getShelf, UserError } from "./library";
+import { daysBetween, isDay } from "./plan-days";
+import { setRead, startReading } from "./reading";
+import { balance, booksToday, PACES, usualPages } from "./roadmap";
+import { sameWork } from "./title";
+
+// O plano guarda só as escolhas da pessoa e onde ela parou. Datas e metas saem de roadmap.ts e bible.ts, na hora.
+
+export const MAX_BOOKS = 160;
+const MAX_PLANS = 12;
+const MAX_PAGES = 9999;
+const LONGEST = 366 * 5;
+
+export type PlanChoice = { title: string; author: string; coverUrl: string | null; bookId: string | null };
+export type PlanSettings = {
+  name: string;
+  startsOn: string;
+  weekdays: number[];
+  pace: number | null;
+  bible: string[];
+  bibleEndsOn: string | null;
+  bibleMixed: boolean;
+  bibleAgain: boolean;
+};
+
+const dayOf = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+function cleanSettings(input: PlanSettings) {
+  const bible = [...new Set(input.bible)];
+  const weekdays = [...new Set(input.weekdays)].sort();
+  if (!isDay(input.startsOn)) throw new UserError("Escolha o dia em que o plano começa.");
+  if (!weekdays.length || weekdays.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new UserError("Escolha pelo menos um dia da semana.");
+  if (input.pace !== null && !PACES.some((p) => p.value === input.pace)) throw new UserError("Escolha um ritmo.");
+  if (bible.some((id) => !bibleBook(id))) throw new UserError("Esse livro da Bíblia não existe.");
+  if (input.pace === null && !bible.length) throw new UserError("Escolha livros, a Bíblia ou os dois.");
+  if (bible.length) {
+    if (!input.bibleEndsOn || !isDay(input.bibleEndsOn)) throw new UserError("Escolha até quando ler a Bíblia.");
+    const length = daysBetween(input.startsOn, input.bibleEndsOn);
+    if (length < 0) throw new UserError("O fim precisa vir depois do começo.");
+    if (length > LONGEST) throw new UserError("Escolha um prazo de até cinco anos.");
+  }
+  return {
+    name: clean(input.name, 80) || "Meu plano",
+    startsOn: input.startsOn,
+    weekdays,
+    pace: input.pace,
+    bible,
+    bibleEndsOn: bible.length ? input.bibleEndsOn : null,
+    bibleMixed: input.bibleMixed,
+    bibleAgain: input.bibleAgain,
+  };
+}
+
+/** Só livros da estante de quem pede levam o id. Os outros entram pelo título. */
+async function cleanChoices(db: Db, userId: string, choices: PlanChoice[]) {
+  const shelf = new Map((await getShelf(db, userId)).map((b) => [b.id, b]));
+  return choices.map((c) => {
+    const here = c.bookId ? shelf.get(c.bookId) : undefined;
+    const title = here?.title ?? clean(c.title, 300);
+    if (!title) throw new UserError("O livro precisa de um título.");
+    const cover = here ? here.coverUrl : c.coverUrl;
+    return { bookId: here?.id ?? null, title, author: here?.author ?? clean(c.author, 300), coverUrl: cover && isPhotoCover(cover) ? cover : cleanCoverUrl(cover) };
+  });
+}
+
+const mine = (userId: string, id: string) => and(eq(roadmap.id, id), eq(roadmap.userId, userId));
+
+async function requirePlan(db: Db, userId: string, id: string) {
+  const [plan] = /^[0-9a-f-]{36}$/i.test(id) ? await db.select().from(roadmap).where(mine(userId, id)) : [];
+  if (!plan) throw new UserError("Plano não encontrado.");
+  return plan;
+}
+
+async function requireItem(db: Db, userId: string, itemId: string) {
+  const [found] = /^[0-9a-f-]{36}$/i.test(itemId)
+    ? await db.select({ item: roadmapBook, plan: roadmap }).from(roadmapBook).innerJoin(roadmap, eq(roadmap.id, roadmapBook.roadmapId)).where(and(eq(roadmapBook.id, itemId), eq(roadmap.userId, userId)))
+    : [];
+  if (!found) throw new UserError("Esse livro não está mais no plano.");
+  return found;
+}
+
+export async function createRoadmap(db: Db, userId: string, input: PlanSettings, choices: PlanChoice[]) {
+  const values = cleanSettings(input);
+  if (values.pace !== null && !choices.length) throw new UserError("Escolha pelo menos um livro.");
+  if (choices.length > MAX_BOOKS) throw new UserError(`São no máximo ${MAX_BOOKS} livros por plano.`);
+  const books = values.pace === null ? [] : await cleanChoices(db, userId, choices);
+  if ((await db.select({ id: roadmap.id }).from(roadmap).where(eq(roadmap.userId, userId))).length >= MAX_PLANS) throw new UserError(`São no máximo ${MAX_PLANS} planos. Apague um que já acabou.`);
+  return db.transaction(async (tx) => {
+    const [plan] = await tx.insert(roadmap).values({ ...values, userId }).returning({ id: roadmap.id });
+    if (books.length) await tx.insert(roadmapBook).values(books.map((b, position) => ({ ...b, roadmapId: plan!.id, position })));
+    return plan!.id;
+  });
+}
+
+export async function updateRoadmap(db: Db, userId: string, id: string, input: PlanSettings) {
+  const before = await requirePlan(db, userId, id);
+  const values = cleanSettings(input);
+  if (before.pace !== null && values.pace === null) throw new UserError("Escolha um ritmo.");
+  await db.update(roadmap).set(values).where(mine(userId, id));
+}
+
+export const deleteRoadmap = (db: Db, userId: string, id: string) => db.delete(roadmap).where(mine(userId, id));
+
+export async function addPlanBooks(db: Db, userId: string, id: string, choices: PlanChoice[]) {
+  const plan = await requirePlan(db, userId, id);
+  const there = await db.select().from(roadmapBook).where(eq(roadmapBook.roadmapId, id));
+  const fresh = (await cleanChoices(db, userId, choices)).filter((c) => !there.some((b) => sameWork(b, c)));
+  if (there.length + fresh.length > MAX_BOOKS) throw new UserError(`São no máximo ${MAX_BOOKS} livros por plano.`);
+  if (!fresh.length) return;
+  const last = Math.max(-1, ...there.map((b) => b.position));
+  await db.insert(roadmapBook).values(fresh.map((b, i) => ({ ...b, roadmapId: id, position: last + 1 + i })));
+  if (plan.pace === null) await db.update(roadmap).set({ pace: 4 }).where(eq(roadmap.id, id));
+}
+
+export async function removePlanBook(db: Db, userId: string, itemId: string) {
+  const { item } = await requireItem(db, userId, itemId);
+  await db.delete(roadmapBook).where(eq(roadmapBook.id, item.id));
+}
+
+/** A ordem que a pessoa quer para os que faltam. Daí em diante o app não mexe mais nela. */
+export async function orderPlanBooks(db: Db, userId: string, id: string, itemIds: string[]) {
+  await requirePlan(db, userId, id);
+  const there = await db.select({ id: roadmapBook.id }).from(roadmapBook).where(eq(roadmapBook.roadmapId, id)).orderBy(asc(roadmapBook.position));
+  const known = new Set(there.map((b) => b.id));
+  const wanted = [...new Set(itemIds)].filter((x) => known.has(x));
+  await savePositions(db, [...there.map((b) => b.id).filter((x) => !wanted.includes(x)), ...wanted]);
+  await db.update(roadmap).set({ autoOrder: false }).where(eq(roadmap.id, id));
+}
+
+async function savePositions(db: Db, ids: string[]) {
+  await db.transaction(async (tx) => {
+    for (const [position, id] of ids.entries()) await tx.update(roadmapBook).set({ position }).where(eq(roadmapBook.id, id));
+  });
+}
+
+/** Alterna grandes e pequenos entre os que ainda não começaram. */
+export async function balancePlan(db: Db, userId: string, id: string) {
+  await requirePlan(db, userId, id);
+  await db.update(roadmap).set({ autoOrder: true }).where(eq(roadmap.id, id));
+  await rebalance(db, userId, id);
+}
+
+async function rebalance(db: Db, userId: string, id: string) {
+  const [view] = await viewsOf(db, userId, [await requirePlan(db, userId, id)]);
+  const waiting = view!.items.filter((b) => !b.doneOn && !b.open && b.page === 0);
+  const ids = waiting.flatMap((b) => b.copies);
+  const sets = ids.length
+    ? await db
+        .select({ bookId: bookSetItem.bookId, id: bookSet.id, position: bookSetItem.position })
+        .from(bookSetItem)
+        .innerJoin(bookSet, eq(bookSet.id, bookSetItem.setId))
+        .where(and(inArray(bookSetItem.bookId, ids), inArray(bookSet.kind, ["serie", "box"])))
+    : [];
+  const order = balance(waiting.map((b) => ({ id: b.id, pages: b.pages, series: sets.find((s) => b.copies.includes(s.bookId)) ?? null })));
+  const moving = new Set(waiting.map((b) => b.id));
+  await savePositions(db, [...view!.items.filter((b) => !moving.has(b.id)).map((b) => b.id), ...order.map((b) => b.id)]);
+}
+
+const pageNumber = (value: number, least: number) => {
+  if (!Number.isInteger(value) || value < least || value > MAX_PAGES) throw new UserError("Escreva o número da página.");
+  return value;
+};
+
+/** A pessoa sabe quantas páginas o livro dela tem. */
+export async function setPlanPages(db: Db, userId: string, itemId: string, pages: number) {
+  const { item, plan } = await requireItem(db, userId, itemId);
+  await db.update(roadmapBook).set({ pages: pageNumber(pages, 1), pagesFrom: "minha" }).where(eq(roadmapBook.id, item.id));
+  if (plan.autoOrder) await rebalance(db, userId, plan.id);
+}
+
+const copiesOf = async (db: Db, userId: string, item: { bookId: string | null; title: string; author: string }) =>
+  (await getShelf(db, userId)).filter((b) => b.id === item.bookId || sameWork(b, item)).map((b) => b.id);
+
+/** Onde a pessoa parou. A primeira página anotada põe o livro em Estou lendo. */
+export async function setPlanPage(db: Db, userId: string, itemId: string, page: number) {
+  const { item } = await requireItem(db, userId, itemId);
+  pageNumber(page, 0);
+  const day = now();
+  const copies = await copiesOf(db, userId, item);
+  const open = copies.length
+    ? await db.select({ startedAt: reading.startedAt }).from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, copies), isNull(reading.finishedAt)))
+    : [];
+  // Quem já estava lendo há dias não leu tudo isso hoje: a primeira página é só o ponto de partida.
+  const halfway = item.pageOn === null && open.some((r) => dayOf(r.startedAt) < day);
+  const from = item.pageOn === day ? item.pageFrom : halfway ? page : item.page;
+  const pageFrom = Math.min(from, page);
+  await db.update(roadmapBook).set({ page, pageOn: day, pageFrom }).where(eq(roadmapBook.id, item.id));
+  if (page > 0 && copies.length && !open.length) await startReading(db, userId, item.bookId && copies.includes(item.bookId) ? item.bookId : copies[0]!);
+  await tellPages(db, userId, item, copies, page - pageFrom);
+}
+
+/** As páginas de hoje entram na sequência, nos pontos e na meta do livro. Vale o exemplar que a pessoa está lendo, que é onde a meta fica. */
+async function tellPages(db: Db, userId: string, item: typeof roadmapBook.$inferSelect, copies: string[], pages: number) {
+  const [last] = copies.length
+    ? await db.select({ bookId: reading.bookId }).from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, copies))).orderBy(desc(reading.startedAt)).limit(1)
+    : [];
+  const bookId = last?.bookId ?? copies.find((id) => id === item.bookId) ?? copies[0] ?? null;
+  await setDayCheckin(db, userId, { source: `plano:${item.id}`, day: now(), pages, bookId });
+}
+
+export async function finishPlanBook(db: Db, userId: string, itemId: string) {
+  const { item } = await requireItem(db, userId, itemId);
+  const copies = await copiesOf(db, userId, item);
+  if (copies.length) await setRead(db, userId, [copies[0]!], []);
+  await db.update(roadmapBook).set({ doneOn: now() }).where(eq(roadmapBook.id, item.id));
+  // Sem página anotada não dá para saber quanto foi lido hoje.
+  if (item.page > 0 && item.pages) await tellPages(db, userId, item, copies, item.pages - (item.pageOn === now() ? item.pageFrom : item.page));
+}
+
+/** Terminou por engano. A leitura que acabou hoje volta a ficar aberta, e a que nasceu pronta some. */
+export async function reopenPlanBook(db: Db, userId: string, itemId: string) {
+  const { item, plan } = await requireItem(db, userId, itemId);
+  const copies = await copiesOf(db, userId, item);
+  if (copies.length) {
+    const ended = (await db.select().from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, copies), isNotNull(reading.finishedAt)))).filter((r) => r.finishedAt! >= plan.createdAt);
+    for (const r of ended) {
+      if (r.startedAt.getTime() === r.finishedAt!.getTime()) await db.delete(reading).where(eq(reading.id, r.id));
+      else await db.update(reading).set({ finishedAt: null }).where(eq(reading.id, r.id));
+    }
+  }
+  await db.update(roadmapBook).set({ doneOn: null }).where(eq(roadmapBook.id, item.id));
+  if (item.doneOn === now()) await tellPages(db, userId, item, copies, item.pageOn === now() ? item.page - item.pageFrom : 0);
+}
+
+const PER_RUN = 4;
+const DAY = 86_400_000;
+/** O livro que nenhum catálogo achou é procurado de novo depois de um dia: algum pode ter estado fora do ar. */
+const unsearched = (b: typeof roadmapBook.$inferSelect) => !b.pagesCheckedAt || (b.pages === null && Date.now() - b.pagesCheckedAt.getTime() > DAY);
+
+/** Procura as páginas que faltam, alguns livros por vez, e no fim põe os livros em ordem. */
+export async function findPlanPages(db: Db, userId: string, id: string, info: typeof bookInfo = bookInfo): Promise<{ left: number }> {
+  const plan = await requirePlan(db, userId, id);
+  const waiting = (await db.select().from(roadmapBook).where(eq(roadmapBook.roadmapId, id))).filter(unsearched);
+  if (!waiting.length) return { left: 0 };
+  const isbns = new Map((await getShelf(db, userId)).map((b) => [b.id, b.isbn]));
+  await Promise.all(
+    waiting.slice(0, PER_RUN).map(async (b) => {
+      const found = await info({ title: b.title, author: b.author, isbn: b.bookId ? isbns.get(b.bookId) : null }).catch(() => null);
+      const pages = found?.pages && found.pages.count <= MAX_PAGES ? found.pages : null;
+      await db
+        .update(roadmapBook)
+        .set({ pagesCheckedAt: new Date(), ...(pages && b.pagesFrom !== "minha" && { pages: pages.count, pagesFrom: pages.exact ? ("exata" as const) : ("cerca" as const) }) })
+        .where(eq(roadmapBook.id, b.id));
+    }),
+  );
+  const left = Math.max(0, waiting.length - PER_RUN);
+  if (!left && plan.autoOrder) await rebalance(db, userId, id);
+  return { left };
+}
+
+type Row = typeof roadmap.$inferSelect;
+
+async function viewsOf(db: Db, userId: string, plans: Row[]) {
+  if (!plans.length) return [];
+  const today = now();
+  const [rows, bible, shelf, readings] = await Promise.all([
+    db.select().from(roadmapBook).where(inArray(roadmapBook.roadmapId, plans.map((p) => p.id))).orderBy(asc(roadmapBook.position)),
+    plans.some((p) => p.bible.length) ? getBibleReads(db, userId) : [],
+    getShelf(db, userId),
+    db.select().from(reading).where(eq(reading.userId, userId)),
+  ]);
+  return plans.map((plan) => {
+    const own = rows.filter((r) => r.roadmapId === plan.id);
+    const usual = usualPages(own.map((b) => b.pages));
+    const items = own.map((b) => {
+      const copies = shelf.filter((s) => s.id === b.bookId || sameWork(s, b));
+      const mine = readings.filter((r) => copies.some((c) => c.id === r.bookId));
+      // Terminar pela página do livro também vale, se foi depois que o plano nasceu.
+      const ended = mine.filter((r) => r.finishedAt && r.finishedAt >= plan.createdAt).map((r) => dayOf(r.finishedAt!)).sort()[0];
+      const here = copies.find((c) => mine.some((r) => r.bookId === c.id && !r.finishedAt)) ?? copies.find((c) => c.id === b.bookId) ?? copies[0];
+      return {
+        id: b.id,
+        title: b.title,
+        author: b.author,
+        coverUrl: here?.coverUrl ?? copies.find((c) => c.coverUrl)?.coverUrl ?? b.coverUrl,
+        bookId: here?.id ?? null,
+        copies: copies.map((c) => c.id),
+        pages: b.pages ?? usual,
+        pagesFrom: b.pagesFrom,
+        page: b.page,
+        pageOn: b.pageOn,
+        pageFrom: b.pageFrom,
+        doneOn: b.doneOn ?? ended ?? null,
+        open: mine.some((r) => !r.finishedAt),
+      };
+    });
+    return {
+      id: plan.id,
+      name: plan.name,
+      startsOn: plan.startsOn,
+      weekdays: plan.weekdays,
+      pace: plan.pace,
+      autoOrder: plan.autoOrder,
+      bibleBooks: plan.bible,
+      bibleEndsOn: plan.bibleEndsOn,
+      bibleMixed: plan.bibleMixed,
+      bibleAgain: plan.bibleAgain,
+      today,
+      items,
+      /** Livros que ainda vão ser procurados nos catálogos. */
+      unchecked: own.filter(unsearched).length,
+      books: plan.pace !== null && items.length ? booksToday({ startsOn: plan.startsOn, pace: plan.pace, weekdays: plan.weekdays }, items, today) : null,
+      bible: plan.bible.length
+        ? bibleToday({ books: plan.bible, mixed: plan.bibleMixed, again: plan.bibleAgain, startsOn: plan.startsOn, endsOn: plan.bibleEndsOn!, weekdays: plan.weekdays }, bible, today)
+        : null,
+    };
+  });
+}
+
+export type PlanView = Awaited<ReturnType<typeof viewsOf>>[number];
+
+export async function getRoadmaps(db: Db, userId: string) {
+  return viewsOf(db, userId, await db.select().from(roadmap).where(eq(roadmap.userId, userId)).orderBy(asc(roadmap.startsOn), asc(roadmap.createdAt)));
+}
+
+export async function getRoadmap(db: Db, userId: string, id: string) {
+  const plan = await requirePlan(db, userId, id).catch((error) => {
+    if (error instanceof UserError) return null;
+    throw error;
+  });
+  return plan ? (await viewsOf(db, userId, [plan]))[0]! : null;
+}
+
+/** Se ainda há o que ler no plano. */
+export const isOver = (p: PlanView) => (!p.books || !p.books.schedule.length) && (!p.bible || p.bible.done === p.bible.total);

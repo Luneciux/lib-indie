@@ -1,0 +1,121 @@
+import Link from "next/link";
+import { finishPlanBook, setPlanPage } from "@/app/actions";
+import { formatDay } from "@/lib/dates";
+import type { PlanView } from "@/lib/roadmaps";
+import { ActionForm } from "./action-form";
+import { ChapterChips } from "./chapter-chips";
+import { Cover } from "./cover";
+import { Sheet } from "./sheet";
+
+const pagesOf = (n: number) => `${n} ${n === 1 ? "página" : "páginas"}`;
+
+/** A leitura de hoje de um plano: capítulos para marcar e até que página ir. */
+export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial, sem o que é só para adiantar. */ brief?: boolean }) {
+  const { bible, books } = plan;
+  if (plan.today < plan.startsOn) {
+    const daily = [bible?.total && `${bible.perDay} ${bible.perDay === 1 ? "capítulo" : "capítulos"} da Bíblia`, books && pagesOf(books.perDay)].filter(Boolean).join(" e ");
+    return (
+      <p>
+        Começa em {formatDay(plan.startsOn)}
+        {daily && (
+          <>
+            , com <b>{daily}</b> por dia
+          </>
+        )}
+        .
+      </p>
+    );
+  }
+  const chaptersDone = bible?.today.filter((c) => c.done).length ?? 0;
+  const all = bible && bible.done === bible.total;
+  const rest = bible?.rest ?? books?.rest;
+  return (
+    <div className="plan-today">
+      {rest && <p className="hint">Hoje é seu dia de descanso. Se quiser ler mesmo assim, pode adiantar.</p>}
+      {bible && bible.total > 0 && !(rest && brief && !bible.today.length) && (
+        <div>
+          <h3>
+            Bíblia{" "}
+            <small>
+              {all ? "tudo lido" : bible.today.length ? `${chaptersDone} de ${bible.today.length} hoje` : ""}
+            </small>
+          </h3>
+          {bible.today.length > 0 && <ChapterChips chapters={bible.today} label="Capítulos de hoje" />}
+          {!brief && bible.next.length > 0 && (bible.rest || chaptersDone === bible.today.length) && (
+            <>
+              <p className="hint">Quer adiantar?</p>
+              <ChapterChips chapters={bible.next.map((c) => ({ ...c, done: false }))} label="Próximos capítulos" />
+            </>
+          )}
+        </div>
+      )}
+      {books &&
+        books.portions.map(({ book, from, to, done }) => (
+          <div key={book.id} className="portion">
+            <Portion book={book} />
+            <div>
+              <b>{book.title}</b>
+              <small>
+                {done
+                  ? book.doneOn
+                    ? "Livro terminado hoje"
+                    : "Páginas de hoje lidas"
+                  : to >= book.pages
+                    ? `Leia ${pagesOf(to - from)}, até o fim`
+                    : `Leia ${pagesOf(to - from)}, até a página ${to}`}
+              </small>
+              {!book.doneOn && <PageSheet book={book} goal={to} />}
+            </div>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+type Item = PlanView["items"][number];
+
+const Portion = ({ book }: { book: Item }) => {
+  const cover = <Cover title={book.title} author={book.author} url={book.coverUrl} />;
+  return book.bookId ? (
+    <Link href={`/livro/${book.bookId}`} aria-label={book.title}>
+      {cover}
+    </Link>
+  ) : (
+    cover
+  );
+};
+
+const PageSheet = ({ book, goal }: { book: Item; goal: number }) => (
+  <Sheet title={book.title} trigger={book.page ? `Parei na página ${book.page}` : "Anotar a página"} triggerClass="button quiet small">
+    <PageForms book={book} goal={goal} />
+  </Sheet>
+);
+
+/** Anotar onde parou, ou dizer que terminou. */
+export const PageForms = ({ book, goal }: { book: Item; goal?: number }) => (
+  <>
+    <ActionForm action={setPlanPage} submit="Salvar a página" hidden={{ itemId: book.id }}>
+      <label>
+        Em que página você parou?
+        <input name="page" type="number" inputMode="numeric" min={0} max={9999} required defaultValue={goal ?? (book.page || undefined)} />
+      </label>
+    </ActionForm>
+    <ActionForm action={finishPlanBook} submit="Terminei o livro" tone="quiet" hidden={{ itemId: book.id }} />
+  </>
+);
+
+/** Na tela inicial: a leitura de hoje de cada plano que já começou. */
+export function PlansToday({ plans }: { plans: PlanView[] }) {
+  const active = plans.filter((p) => p.today >= p.startsOn && ((p.bible && p.bible.today.length > 0) || (p.books && p.books.portions.length > 0)));
+  return active.map((p) => (
+    <section key={p.id} className="card plan-card">
+      <Link href={`/planos/${p.id}`}>
+        <h2>{p.name}</h2>
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </Link>
+      <PlanToday plan={p} brief />
+    </section>
+  ));
+}

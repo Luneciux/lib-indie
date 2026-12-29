@@ -112,7 +112,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
       </section>
 
       {(p.isMe || game.days.books.length > 0) && (
-        <YearSquares today={game.today} days={game.days.books} empty={<p className="hint">Cada dia em que você faz check-in de um livro acende um quadradinho.</p>} />
+        <YearSquares today={game.today} days={game.days.books} one="dia de leitura" many="dias de leitura" empty={<p className="hint">Cada dia em que você faz check-in de um livro acende um quadradinho.</p>} />
       )}
       {(p.isMe || game.days.bible.length > 0) && (
         <YearSquares
@@ -121,8 +121,14 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
           one="dia de leitura bíblica"
           many="dias de leitura bíblica"
           tone="lilac"
-          empty={<p className="hint">Faça check-in com uma Bíblia da sua estante, e o dia aparece aqui, separado dos outros livros.</p>}
-        />
+          empty={<p className="hint">Marque os capítulos que você lê, e o dia aparece aqui, separado dos outros livros.</p>}
+        >
+          {p.isMe && (
+            <Link href="/biblia" className="button quiet">
+              Marcar capítulos da Bíblia
+            </Link>
+          )}
+        </YearSquares>
       )}
 
       {(p.isMe || game.won > 0) && (
