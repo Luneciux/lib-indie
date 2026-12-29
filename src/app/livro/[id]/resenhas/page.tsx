@@ -5,8 +5,11 @@ import { Avatar } from "@/components/avatar";
 import { Backdrop } from "@/components/backdrop";
 import { BookTabs } from "@/components/book-tabs";
 import { Cover } from "@/components/cover";
+import { Medal } from "@/components/medal";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
+import { badgesOf } from "@/lib/badges";
+import { getStats } from "@/lib/checkins";
 import { formatDate } from "@/lib/dates";
 import { essaysOf, excerpt, readingMinutes } from "@/lib/essays";
 import { getBook, householdIds } from "@/lib/library";
@@ -36,6 +39,7 @@ export default async function Resenhas({ params }: { params: Promise<{ id: strin
     // Quem escreveu resenha vem primeiro.
     .sort((a, b) => Number(Boolean(b.essay)) - Number(Boolean(a.essay)));
   const mine = people.find((p) => p.userId === user.id);
+  const badge = mine?.essay ? null : badgesOf(await getStats(db, user.id)).find((b) => b.id === "resenhas")!;
   const score = average(reviews.map((r) => r.score));
 
   return (
@@ -66,6 +70,14 @@ export default async function Resenhas({ params }: { params: Promise<{ id: strin
             </Link>
           )}
         </div>
+      )}
+      {badge?.next && (
+        <p className="nudge">
+          <Medal icon={badge.icon} tone={badge.tone} level={0} />
+          <span>
+            {badge.next - badge.now === 1 ? "Falta uma resenha" : `Faltam ${badge.next - badge.now} resenhas`} para a badge <b>{badge.tiers[badge.level]!.name}</b>
+          </span>
+        </p>
       )}
       {people.length === 0 && <p className="empty">{solo ? "Você ainda não falou deste livro." : "Ninguém da família falou deste livro ainda."} Dá para contar por áudio, e a IA escreve a resenha.</p>}
       {people.map(({ userId, name, image, essay, review }) => (

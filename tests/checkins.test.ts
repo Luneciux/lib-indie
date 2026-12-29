@@ -7,6 +7,7 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { levelOf, streaks } from "@/lib/badges";
 import * as c from "@/lib/checkins";
+import { clearBookHistory } from "@/lib/clear-history";
 import { addDays, today } from "@/lib/dates";
 import { nextBlock, pause, readSoFar, resume, startClock, tick } from "@/lib/focus-clock";
 import { getGoal, getGoals, saveGoal } from "@/lib/goals";
@@ -277,4 +278,36 @@ test("quiz por capítulo, perguntas de quem leu e platina", async () => {
   // O capítulo não conta na disputa.
   const id = await c.createChallenge(db, "ana", { ...plan, rules: { quiz: 10 }, people: [] });
   expect((await c.getChallenge(db, "ana", id))!.scores[0]!.pontos).toBe(10);
+});
+
+test("avaliação e resenha valem uma vez por livro, badge e pontos na disputa", async () => {
+  const [one] = [await add("ana", "Ilha")];
+  const body = "Gostei muito da ilha. ".repeat(12);
+  const id = await c.createChallenge(db, "ana", { ...plan, rules: { avaliacao: 10, resenha: 30 }, people: [] });
+  const points = async () => (await c.getChallenge(db, "ana", id))!.scores[0]!.pontos;
+  await db.insert(schema.essay).values({ userId: "ana", bookId: one, title: "A ilha", body: "Bom." });
+  await db.insert(schema.review).values({ userId: "ana", bookId: one, answers: {}, score: 80 });
+  expect(await points()).toBe(10);
+  await db.update(schema.essay).set({ body });
+  expect(await points()).toBe(40);
+  expect(await c.getStats(db, "ana")).toMatchObject({ reviews: 1, essays: 1 });
+  expect(await c.getStats(db, "ana", [one])).toMatchObject({ reviews: 0, essays: 0 });
+  // Mudar hoje uma avaliação antiga não soma, e apagar a resenha tira os pontos.
+  await db.update(schema.review).set({ createdAt: new Date("2020-01-01") });
+  expect(await points()).toBe(30);
+  await db.delete(schema.essay);
+  expect(await points()).toBe(0);
+});
+
+test("limpar o histórico do livro leva o quiz do livro e o dos capítulos", async () => {
+  const work = { title: "Mar", author: "Lia Prado" };
+  const [{ id: bookId }] = (await lib.addBooks(db, "ana", [work])) as [{ id: string }];
+  const key = quizKey(work);
+  for (const k of [key, `${key}:1de3:`, "marte:prado:1de3:"]) {
+    await keepQuiz(db, k, [{ text: "?", options: ["a", "b", "c", "d"], answer: 0 }]);
+    await db.insert(schema.quizResult).values({ key: k, userId: "ana", answers: [0], day: today() });
+  }
+  expect((await c.getStats(db, "ana", [bookId])).right).toBe(1);
+  await clearBookHistory(db, "ana", bookId, { review: false, essay: false });
+  expect((await db.select().from(schema.quizResult)).map((r) => r.key)).toEqual(["marte:prado:1de3:"]);
 });

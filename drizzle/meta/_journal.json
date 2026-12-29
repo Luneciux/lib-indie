@@ -225,6 +225,13 @@
       "when": 1798576916482,
       "tag": "0031_anos_lidos",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798577514868,
+      "tag": "0032_quiz_por_capitulo_e_resenhas",
+      "breakpoints": true
     }
   ]
 }

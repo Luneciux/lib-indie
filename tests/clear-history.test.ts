@@ -55,7 +55,7 @@ test("a história junta leitura, cronômetro, badges, meta, nota, resenha e quiz
   await log("bia", narnia, { note: "da bia" });
   const story = await getBookStory(db, "ana", { id: narnia, title: "As Crônicas de Nárnia", author: "" });
   const titles = story.items.map((i) => i.title);
-  for (const t of ["Entrou na sua estante", "Você começou a ler", "Você leu com o cronômetro", "Você terminou de ler", "Você criou uma meta", "Você deu nota 10", "Você publicou uma resenha", "Você respondeu ao quiz"]) expect(titles).toContain(t);
+  for (const t of ["Entrou na sua estante", "Você começou a ler", "Você leu com o cronômetro", "Você terminou de ler", "Você criou uma meta", "Você deu nota 10", "Você publicou uma resenha", "Você respondeu ao quiz do livro"]) expect(titles).toContain(t);
   const read = story.items.find((i) => i.icon === "timer")!;
   expect(read).toMatchObject({ day: today(), detail: "20 minutos, 2 capítulos, 1 bloco de foco, meta do dia batida", note: "O guarda-roupa" });
   expect(read.won!.map((w) => w.name)).toEqual(expect.arrayContaining(["Capítulo um", "Primeiro foco", "Meta batida"]));
