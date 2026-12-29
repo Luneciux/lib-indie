@@ -57,11 +57,13 @@ export const FEATURES: FeatureGroup[] = [
     ],
   },
   {
-    id: "leitura", title: "Ler todo dia", about: "Check-in, metas, ranking e badges", tone: "main",
+    id: "leitura", title: "Ler todo dia", about: "Planos, metas, ranking e badges", tone: "main",
     icon: "M12 3c1 4 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2 1-3.5 2-4.5.3 1.7 1.2 2.5 2 2.5C12 9 10.5 6.5 12 3",
     items: [
       { title: "Check-in e sequência", text: "Marque o dia em que você leu e não deixe a sequência acabar.", href: "/leitura" },
       { title: "Metas por livro", text: "Capítulos, minutos ou páginas por dia. O livro vira uma trilha.", href: "/leitura" },
+      { title: "Planos de leitura", text: "Escolha um ritmo, como um livro por semana. O app olha as páginas e diz quanto ler por dia.", href: "/planos" },
+      { title: "Bíblia por capítulo", text: "Um quadradinho por capítulo lido, e um plano só com o que falta.", href: "/biblia" },
       { title: "Ranking do mês", text: "Você, a família e os amigos.", href: "/leitura" },
       { title: "Desafios", text: "Escolha o período, o que vale ponto e quem participa.", href: "/leitura" },
       { title: "Badges e níveis", text: "Você ganha por sequência, livros, horas, gêneros e mais.", href: "/leitura#badges" },

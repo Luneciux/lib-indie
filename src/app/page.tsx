@@ -14,6 +14,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
 import { NewsPanel } from "@/components/news-panel";
+import { PlansToday } from "@/components/plan-today";
 import { NextReads } from "@/components/next-reads";
 import { ReviewReel } from "@/components/review-reel";
 import { ChallengeInvites } from "@/components/challenge-invites";
@@ -37,6 +38,7 @@ import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/
 import { currentUser } from "@/lib/session";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
+import { getRoadmaps } from "@/lib/roadmaps";
 import { getWishList } from "@/lib/wishes";
 import { nextReads } from "@/lib/suggestions";
 
@@ -52,7 +54,7 @@ export default async function Home() {
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, retro] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, retro] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -67,6 +69,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getWeek(getDb(), user.id),
     getChallengeInvites(getDb(), user.id),
     getGoals(getDb(), user.id),
+    getRoadmaps(getDb(), user.id),
     getRetroCard(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
@@ -78,6 +81,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
         <Notices notices={notices} />
         <ChallengeInvites invites={challenges} />
         <BookChanges changes={changes} brief />
+        <PlansToday plans={plans} />
         <NewsPanel />
         <InstallCard />
         <Link href="/foto" className="button main">
@@ -111,6 +115,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <Notices notices={notices} />
       <ChallengeInvites invites={challenges} />
       <BookChanges changes={changes} brief />
+      <PlansToday plans={plans} />
       <NewsPanel />
       <InstallCard />
       <Link href="/buscar" className="button main">

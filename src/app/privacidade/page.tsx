@@ -17,6 +17,7 @@ export default function Privacidade() {
         <li>Os dias em que você abriu o app e a hora do último acesso de cada dia, sem as telas que você viu.</li>
         <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
         <li>O que você quer ler, está lendo ou já leu, suas avaliações, com as perguntas que a IA fez para você, o áudio que você guarda nelas e as resenhas que você publica. Você pode trocar ou apagar tudo isso quando quiser.</li>
+        <li>Seus planos de leitura, a página em que você parou e os capítulos da Bíblia que você marcou, com o dia.</li>
         <li>Seus check-ins de leitura: o dia, o livro, os minutos, as páginas, os capítulos e a frase que você escrever, e os desafios de que você participa. Guarda também as suas metas, com os capítulos do livro. Você pode apagar cada check-in e cada meta, e sair de um desafio.</li>
         <li>A sua casa e as da família, com o endereço, se você preencher.</li>
         <li>As pessoas que você cadastra para emprestar: nome, se é da família, em qual casa mora e, se você preencher, contato e endereço. Avise a pessoa antes de anotar os dados dela.</li>
@@ -29,8 +30,8 @@ export default function Privacidade() {
       <ul>
         <li>Sua família no app vê seus livros, o que você está lendo, suas avaliações e áudios, suas resenhas, as anotações, os empréstimos, as casas e as pessoas que você cadastrou. Se você participa de mais de uma, seus livros e a sua casa aparecem em todas, mas uma não vê as casas, os livros nem os contatos da outra.</li>
         <li>Quem tem conta no app pode achar você pelo nome, pela foto e por parte do e-mail, ou pelo e-mail completo, para convidar ou emprestar um livro.</li>
-        <li>As listas que você cria, só você vê. A lista Quero ler aparece para a sua família e os seus amigos.</li>
-        <li>Sua família e seus amigos veem os seus check-ins e os seus números de leitura no ranking, com o seu nível e as suas badges. Quem está em um desafio com você, mesmo sem ser seu amigo, vê o seu nome, a sua foto, o seu nível, as suas badges e os seus números no período dele. O nome do livro só aparece para quem já podia ver esse livro.</li>
+        <li>Seus planos de leitura e as listas que você cria, só você vê. A lista Quero ler aparece para a sua família e os seus amigos.</li>
+        <li>Sua família e seus amigos veem os seus check-ins e os seus números de leitura no ranking, com o seu nível e as suas badges. Quem está em um desafio com você, mesmo sem ser seu amigo, vê o seu nome, a sua foto, o seu nível, as suas badges e os seus números no período dele. Os capítulos da Bíblia que você marca no dia e as páginas que você anota em um plano entram como check-in. O nome do livro só aparece para quem já podia ver esse livro.</li>
         <li>Um livro que você marca como escondido, só você vê.</li>
         <li>Cada casa tem uma pessoa responsável. Ela edita a casa, decide quem mora nela, pode tirar você da casa e das famílias em comum, e pode esconder da família um livro de quem mora na casa. Livro escondido assim só aparece para a casa, e o dono dele é avisado na página do livro.</li>
         <li>Cada família tem um dono, que muda o nome, apaga a família e escolhe os admins. O dono e os admins convidam e tiram pessoas. Você pode entrar em uma família sem mostrar os seus livros, e mudar isso quando quiser.</li>
