@@ -73,7 +73,7 @@ export default async function Historico({ params }: { params: Promise<{ id: stri
       <p className="hint">Só você vê esta página.</p>
       {clearable.length > 0 && (
         <Sheet title="Limpar histórico do livro" trigger="Escolher o que limpar" triggerClass="button quiet">
-          <ClearForm parts={CLEAR_PARTS} tudo={clearable} />
+          <ClearForm parts={CLEAR_PARTS.filter((p) => p.id !== "biblia")} tudo={clearable} />
         </Sheet>
       )}
     </Screen>

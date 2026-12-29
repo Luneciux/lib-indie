@@ -13,6 +13,7 @@ import { LoanNotices } from "@/components/loan-notices";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
+import { LovedInvite } from "@/components/loved-invite";
 import { NewsPanel } from "@/components/news-panel";
 import { PlansToday } from "@/components/plan-today";
 import { NextReads } from "@/components/next-reads";
@@ -37,7 +38,7 @@ import { getRetroCard } from "@/lib/retro-books";
 import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { getSetup } from "@/lib/setup";
-import { getTaste } from "@/lib/taste";
+import { getTaste, showsBible } from "@/lib/taste";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
 import { getRoadmaps } from "@/lib/roadmaps";
@@ -55,7 +56,7 @@ export default async function Home() {
 }
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
-  const [setup, taste] = await Promise.all([getSetup(getDb(), user.id), getTaste(getDb(), user.id)]);
+  const [setup, taste, bible] = await Promise.all([getSetup(getDb(), user.id), getTaste(getDb(), user.id), showsBible(getDb(), user.id)]);
   if (!setup.ready) redirect("/casa");
   // Uma vez para cada conta, também as que já existiam.
   if (!taste) redirect("/leitor");
@@ -87,7 +88,8 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
         <ChallengeInvites invites={challenges} />
         <BookChanges changes={changes} brief />
         <PlansToday plans={plans} />
-        <NewsPanel />
+        {taste.loved === null && <LovedInvite />}
+        <NewsPanel bible={bible} />
         <InstallCard />
         <Link href="/foto" className="button main">
           Importar por foto
@@ -100,7 +102,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
             Criar ou chamar a família
           </Link>
         )}
-        {taste.genres.length + taste.authors.length > 0 && <BuyReel />}
+        {taste.genres.length + taste.authors.length + (taste.loved?.length ?? 0) > 0 && <BuyReel />}
       </Screen>
     );
 
@@ -127,7 +129,8 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <ChallengeInvites invites={challenges} />
       <BookChanges changes={changes} brief />
       <PlansToday plans={plans} />
-      <NewsPanel />
+      {taste.loved === null && <LovedInvite />}
+      <NewsPanel bible={bible} />
       <InstallCard />
       <Link href="/buscar" className="button main">
         Ver todos os livros

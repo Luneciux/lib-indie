@@ -6,6 +6,7 @@ import { excerpt } from "@/lib/essays";
 import { getProfile, getProfileEssays } from "@/lib/profile";
 import { getActivity } from "@/lib/profile-activity";
 import { formatScore } from "@/lib/review-score";
+import { showsBible } from "@/lib/taste";
 import { Avatar } from "./avatar";
 import { BadgeGrid } from "./badge-grid";
 import { Cover } from "./cover";
@@ -117,7 +118,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
       {(p.isMe || game.days.books.length > 0) && (
         <YearSquares today={game.today} days={game.days.books} one="dia de leitura" many="dias de leitura" empty={<p className="hint">Cada dia em que você faz check-in de um livro acende um quadradinho.</p>} />
       )}
-      {(p.isMe || game.days.bible.length > 0) && (
+      {(await showsBible(getDb(), p.id)) && (p.isMe || game.days.bible.length > 0) && (
         <YearSquares
           today={game.today}
           days={game.days.bible}

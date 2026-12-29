@@ -6,12 +6,25 @@ import { BIBLE, bibleProgress } from "@/lib/bible";
 import { getBibleReads } from "@/lib/bible-reads";
 import { getRoadmaps } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
+import { showsBible } from "@/lib/taste";
+import { switchBible } from "@/app/actions";
+import { ActionForm } from "@/components/action-form";
 
 const MAIN = BIBLE.filter((b) => b.part !== "deutero");
 const TOTAL = MAIN.reduce((sum, b) => sum + b.chapters, 0);
 
 export default async function Biblia() {
   const user = await requireUser("/biblia");
+  if (!(await showsBible(getDb(), user.id)))
+    return (
+      <Screen block back="/" title="Bíblia">
+        <section className="card">
+          <h2>A leitura bíblica está desligada</h2>
+          <p className="hint">Ligue para marcar capítulos e montar planos. Dá para desligar depois em Meu perfil de leitor.</p>
+          <ActionForm action={switchBible} submit="Ligar a leitura bíblica" pendingLabel="Ligando…" hidden={{ on: "on" }} />
+        </section>
+      </Screen>
+    );
   const [reads, plans] = await Promise.all([getBibleReads(getDb(), user.id), getRoadmaps(getDb(), user.id)]);
   const progress = bibleProgress(reads);
   const read = MAIN.reduce((sum, b) => sum + progress.get(b.id)!, 0);

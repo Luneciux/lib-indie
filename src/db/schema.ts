@@ -352,6 +352,10 @@ export const readerProfile = pgTable("reader_profile", {
   pace: text("pace").notNull().default(""),
   size: text("size").notNull().default(""),
   habit: text("habit").notNull().default(""),
+  /** Livros da seleção que ela ama, pelo id (loved-books.ts). Null: ainda não passou por essa etapa. */
+  loved: text("loved").array(),
+  /** Marcou cristianismo: abre a leitura bíblica. Null: não respondeu. */
+  christian: boolean("christian"),
   updatedAt: now("updated_at"),
 });
 
