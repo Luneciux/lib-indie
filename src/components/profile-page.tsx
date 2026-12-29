@@ -193,6 +193,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
             <br />
             <small className="hint">Só você vê o e-mail aqui.</small>
           </p>
+          <Link href="/perfil/limpar">Limpar meu histórico de leitura</Link>
           <SignOut />
         </section>
       )}

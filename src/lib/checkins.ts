@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, bookQuiz, challenge, challengeMember, checkin, quizResult, reading, readingGoal, review, user } from "@/db/schema";
 import { badgesOf, bestBadges, levelOf, newBadges, POINTS, pointsOf, streaks, wonByKey, type ReadingStats, type Won } from "./badges";
@@ -99,24 +99,26 @@ export async function deleteCheckin(db: Db, userId: string, id: string) {
 
 // ---- Meus números ----
 
-export const getStats = async (db: Db, userId: string) => (await statsOf(db, [userId])).get(userId)!;
+export const getStats = async (db: Db, userId: string, without?: string[]) => (await statsOf(db, [userId], without)).get(userId)!;
 
 /** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. */
 const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
 
-/** Os números de cada pessoa desde sempre, de onde saem as badges e o nível. */
-export async function statsOf(db: Db, ids: string[]): Promise<Map<string, ReadingStats>> {
+const outside = (column: typeof checkin.bookId | typeof reading.bookId | typeof review.bookId, books?: string[]) => (books?.length ? or(isNull(column), notInArray(column, books)) : undefined);
+
+/** Os números de cada pessoa desde sempre, de onde saem as badges e o nível. Com `without`, como seriam sem esses livros. */
+export async function statsOf(db: Db, ids: string[], without?: string[]): Promise<Map<string, ReadingStats>> {
   const [logs, finished, reviews, joined] = await Promise.all([
     db
       .select({ userId: checkin.userId, day: checkin.day, minutes: checkin.minutes, pages: checkin.pages, chapters: checkin.chapters, blocks: checkin.blocks, goalMet: checkin.goalMet, createdAt: checkin.createdAt })
       .from(checkin)
-      .where(inArray(checkin.userId, ids)),
+      .where(and(inArray(checkin.userId, ids), outside(checkin.bookId, without))),
     db
       .select({ userId: reading.userId, title: book.title, genre: book.genre, real: reallyRead })
       .from(reading)
       .innerJoin(book, eq(book.id, reading.bookId))
-      .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt))),
-    db.select({ userId: review.userId, title: book.title, genre: book.genre }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(inArray(review.userId, ids)),
+      .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt), outside(reading.bookId, without))),
+    db.select({ userId: review.userId, title: book.title, genre: book.genre }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids), outside(review.bookId, without))),
     db
       .select({ userId: challengeMember.userId, challenge })
       .from(challengeMember)

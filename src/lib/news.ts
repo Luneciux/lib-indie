@@ -2,6 +2,7 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas na tela inicial. Para contar uma nova, acrescente no começo da lista. */
 export const NEWS: News[] = [
+  { day: "2026-12-29", title: "Seu histórico com cada livro", text: "Dias lidos, cronômetro, badges e notas, na aba Histórico do livro. Dá para limpar o de um livro ou, no Perfil, o da conta.", href: "/buscar" },
   { day: "2026-12-29", title: "Disputas com as suas regras", text: "Crie um grupo, chame as pessoas e escolha o que vale ponto: páginas, livros, metas, capítulos ou quiz.", href: "/leitura#disputas" },
   { day: "2026-12-29", title: "Quiz do livro", text: "Terminou um livro? Responda cinco perguntas sobre ele. Na disputa, cada acerto pode valer pontos.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Pomodoro", text: "Só o cronômetro, sem escolher livro nem anotar nada.", href: "/pomodoro" },

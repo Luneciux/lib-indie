@@ -185,6 +185,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       ),
     });
   }
+  items.push({ label: "Meu histórico com o livro", hint: "O que você já fez com ele, e como limpar", href: `/livro/${book.id}/historico` });
   if (mine)
     items.push({
       label: "Apagar a minha avaliação",

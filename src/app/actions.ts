@@ -7,6 +7,7 @@ import { getDb } from "@/db";
 import { appUrl, getAuth } from "@/lib/auth";
 import { lookUp } from "@/lib/book-search";
 import * as essays from "@/lib/essays";
+import * as clearing from "@/lib/clear-history";
 import { findIsbn } from "@/lib/find-isbn";
 import { createDemo, deleteDemo } from "@/lib/demo";
 import * as roles from "@/lib/family-roles";
@@ -647,6 +648,19 @@ export async function saveReview(form: FormData): Promise<Result> {
 
 export async function deleteReview(_: Result, form: FormData): Promise<Result> {
   return run((userId) => reads.deleteReview(getDb(), userId, field(form, "bookId")));
+}
+
+// ---- Limpar o histórico ----
+
+export async function clearBookHistory(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => clearing.clearBookHistory(getDb(), userId, field(form, "bookId"), { review: form.has("review"), essay: form.has("essay") }));
+}
+
+export async function clearMyHistory(_: Result, form: FormData): Promise<Result> {
+  return run(async (userId) => {
+    await clearing.clearMyHistory(getDb(), userId, { parts: field(form, "parts").split(","), todayOnly: field(form, "when") !== "tudo" });
+    return { info: "Pronto, apagado." };
+  });
 }
 
 // ---- Planos de leitura e Bíblia ----

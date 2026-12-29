@@ -1158,6 +1158,17 @@ progress.thick { height: .55rem; margin: 0; }
 .news small { display: flex; align-items: center; gap: 1rem; }
 .news small a { padding: .5rem 0; color: var(--ink); }
 
+/* Histórico do livro */
+.segments a { white-space: nowrap; }
+@media (max-width: 420px) { .segments a { padding: 0 .95rem; } }
+.story, .story ul { display: grid; gap: 1.4rem; margin: 0; list-style: none; }
+.story ul { gap: 1rem; padding: 0; }
+.story > li { display: grid; gap: .8rem; }
+.story h2 { color: var(--soft); font-size: .95rem; }
+.story ul > li { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: .8rem; align-items: start; }
+.story ul > li > svg { width: 2.4rem; height: 2.4rem; padding: .6rem; border-radius: 50%; background: var(--wash); }
+.story ul > li > span { display: grid; gap: .1rem; padding-top: .3rem; line-height: 1.35; overflow-wrap: anywhere; }
+
 /* Perfil */
 .profile { display: grid; justify-items: center; gap: .6rem; text-align: center; }
 .profile .avatar, .crop-now .avatar { width: 7.5rem; height: 7.5rem; font-size: 2.8rem; }

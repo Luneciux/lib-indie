@@ -10,10 +10,11 @@ type Props = {
   pendingLabel?: string;
   tone?: "main" | "quiet" | "danger";
   hidden?: Record<string, string>;
+  disabled?: boolean;
   children?: ReactNode;
 };
 
-export function ActionForm({ action, submit, pendingLabel, tone = "main", hidden = {}, children }: Props) {
+export function ActionForm({ action, submit, pendingLabel, tone = "main", hidden = {}, disabled = false, children }: Props) {
   const close = useCloseSheet();
   const [state, formAction, pending] = useActionState(async (previous: Result, form: FormData) => {
     const result = await action(previous, form);
@@ -32,7 +33,7 @@ export function ActionForm({ action, submit, pendingLabel, tone = "main", hidden
         </p>
       )}
       {state.info && <p role="status">{state.info}</p>}
-      <button className={`button ${tone}`} disabled={pending}>
+      <button className={`button ${tone}`} disabled={pending || disabled}>
         {pending ? (pendingLabel ?? "Salvando…") : submit}
       </button>
     </form>
