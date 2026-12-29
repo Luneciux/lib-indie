@@ -4,6 +4,7 @@ import { bookSet, bookSetItem, reading, roadmap, roadmapBook } from "@/db/schema
 import { bibleBook, bibleToday } from "./bible";
 import { getBibleReads } from "./bible-reads";
 import { bookInfo } from "./book-info";
+import { setDayCheckin } from "./checkins";
 import { cleanCoverUrl, isPhotoCover } from "./covers";
 import { today as now } from "./dates";
 import { clean, getShelf, UserError } from "./library";
@@ -182,21 +183,31 @@ const copiesOf = async (db: Db, userId: string, item: { bookId: string | null; t
 /** Onde a pessoa parou. A primeira página anotada põe o livro em Estou lendo. */
 export async function setPlanPage(db: Db, userId: string, itemId: string, page: number) {
   const { item } = await requireItem(db, userId, itemId);
+  pageNumber(page, 0);
   const day = now();
-  const from = item.pageOn === day ? item.pageFrom : item.page;
-  await db.update(roadmapBook).set({ page: pageNumber(page, 0), pageOn: day, pageFrom: Math.min(from, page) }).where(eq(roadmapBook.id, item.id));
-  if (page === 0) return;
   const copies = await copiesOf(db, userId, item);
-  if (!copies.length) return;
-  const open = await db.select({ id: reading.id }).from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, copies), isNull(reading.finishedAt)));
-  if (!open.length) await startReading(db, userId, item.bookId && copies.includes(item.bookId) ? item.bookId : copies[0]!);
+  const open = copies.length
+    ? await db.select({ startedAt: reading.startedAt }).from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, copies), isNull(reading.finishedAt)))
+    : [];
+  // Quem já estava lendo há dias não leu tudo isso hoje: a primeira página é só o ponto de partida.
+  const halfway = item.pageOn === null && open.some((r) => dayOf(r.startedAt) < day);
+  const from = item.pageOn === day ? item.pageFrom : halfway ? page : item.page;
+  const pageFrom = Math.min(from, page);
+  await db.update(roadmapBook).set({ page, pageOn: day, pageFrom }).where(eq(roadmapBook.id, item.id));
+  if (page > 0 && copies.length && !open.length) await startReading(db, userId, item.bookId && copies.includes(item.bookId) ? item.bookId : copies[0]!);
+  await tellPages(db, userId, item.id, copies[0] ?? null, page - pageFrom);
 }
+
+/** As páginas de hoje entram na sequência e nos pontos do dia. */
+const tellPages = (db: Db, userId: string, itemId: string, bookId: string | null, pages: number) => setDayCheckin(db, userId, { source: `plano:${itemId}`, day: now(), pages, bookId });
 
 export async function finishPlanBook(db: Db, userId: string, itemId: string) {
   const { item } = await requireItem(db, userId, itemId);
   const copies = await copiesOf(db, userId, item);
   if (copies.length) await setRead(db, userId, [copies[0]!], []);
   await db.update(roadmapBook).set({ doneOn: now() }).where(eq(roadmapBook.id, item.id));
+  // Sem página anotada não dá para saber quanto foi lido hoje.
+  if (item.page > 0 && item.pages) await tellPages(db, userId, item.id, copies[0] ?? null, item.pages - (item.pageOn === now() ? item.pageFrom : item.page));
 }
 
 /** Terminou por engano. A leitura que acabou hoje volta a ficar aberta, e a que nasceu pronta some. */
@@ -211,6 +222,7 @@ export async function reopenPlanBook(db: Db, userId: string, itemId: string) {
     }
   }
   await db.update(roadmapBook).set({ doneOn: null }).where(eq(roadmapBook.id, item.id));
+  if (item.doneOn === now()) await tellPages(db, userId, item.id, copies[0] ?? null, item.pageOn === now() ? item.page - item.pageFrom : 0);
 }
 
 const PER_RUN = 4;

@@ -105,3 +105,26 @@ test("o que foi lido antes do plano não conta, e o livro de outra casa entra s�
   await expect(plans.createRoadmap(db, "ana", { ...base(), pace: 4 }, [])).rejects.toThrow("pelo menos um livro");
   await expect(plans.createRoadmap(db, "ana", base(), [])).rejects.toThrow("Escolha livros");
 });
+
+test("capítulos e páginas de hoje entram no check-in, e somem quando a pessoa desmarca", async () => {
+  const logs = () => db.select().from(schema.checkin);
+  await markChapters(db, "ana", "rt", [1, 2], "hoje");
+  await markChapters(db, "ana", "gn", [1], "antes");
+  expect(await logs()).toMatchObject([{ day: today(), chapters: 2, note: "Rute 1 e 2" }]);
+  await markChapters(db, "ana", "rt", [1], "desfazer");
+  expect(await logs()).toMatchObject([{ chapters: 1 }]);
+  await setBibleBooks(db, "ana", [], ["rt"]);
+  expect(await logs()).toEqual([]);
+
+  const [a, b] = await lib.addBooks(db, "ana", [{ title: "Novo" }, { title: "No meio" }]);
+  await db.insert(schema.reading).values({ userId: "ana", bookId: b!.id, startedAt: new Date(Date.now() - 3 * 86_400_000) });
+  const id = await plans.createRoadmap(db, "ana", { ...base(), pace: 4 }, [a!, b!].map((x) => ({ ...outside(""), bookId: x.id })));
+  const item = async (title: string) => (await plans.getRoadmap(db, "ana", id))!.items.find((i) => i.title === title)!.id;
+  await plans.setPlanPage(db, "ana", await item("No meio"), 180);
+  expect(await logs()).toEqual([]);
+  await plans.setPlanPage(db, "ana", await item("No meio"), 200);
+  await plans.setPlanPage(db, "ana", await item("Novo"), 30);
+  expect((await logs()).map((l) => [l.bookId, l.pages]).sort((x, y) => Number(x[1]) - Number(y[1]))).toEqual([[b!.id, 20], [a!.id, 30]]);
+  await plans.setPlanPage(db, "ana", await item("Novo"), 0);
+  expect(await logs()).toHaveLength(1);
+});

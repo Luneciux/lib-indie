@@ -17,6 +17,9 @@ import * as lists from "@/lib/lists";
 import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
 import { importBooks, setCopies as copies, type BookFix, type ImportBook } from "@/lib/copies";
 import * as profiles from "@/lib/profile";
+import type { Won } from "@/lib/badges";
+import * as checkins from "@/lib/checkins";
+import * as goals from "@/lib/goals";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
@@ -702,4 +705,86 @@ export async function deleteEssay(_: Result, form: FormData): Promise<Result> {
   const result = await run((userId) => essays.deleteEssay(getDb(), userId, bookId));
   if (result.error) return result;
   redirect(`/livro/${bookId}/resenhas`);
+}
+
+// ---- Check-ins e desafios de leitura ----
+
+export type CheckinResult = Result & { streak?: number; badges?: Won[]; points?: number; goalMet?: boolean };
+
+export async function saveCheckin(input: checkins.CheckinInput): Promise<CheckinResult> {
+  let saved: CheckinResult = {};
+  const result = await run(async (userId) => {
+    saved = await checkins.saveCheckin(getDb(), userId, {
+      id: String(input.id),
+      bookId: String(input.bookId),
+      minutes: Number(input.minutes),
+      pages: Number(input.pages),
+      chapters: Number(input.chapters),
+      blocks: Number(input.blocks),
+      note: String(input.note),
+      yesterday: input.yesterday === true,
+    });
+  });
+  return { ...result, ...saved };
+}
+
+export async function deleteCheckin(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => checkins.deleteCheckin(getDb(), userId, field(form, "id")));
+}
+
+const challengeFrom = (form: FormData): checkins.ChallengeInput => ({
+  name: field(form, "name"),
+  metric: field(form, "metric"),
+  startsOn: field(form, "startsOn"),
+  endsOn: field(form, "endsOn"),
+  people: form.getAll("people").map(String),
+});
+
+export async function createChallenge(_: Result, form: FormData): Promise<Result> {
+  let id = "";
+  const result = await run(async (userId) => {
+    id = await checkins.createChallenge(getDb(), userId, challengeFrom(form));
+  });
+  if (result.error) return result;
+  redirect(`/leitura/desafio/${id}`);
+}
+
+export async function updateChallenge(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => checkins.updateChallenge(getDb(), userId, field(form, "challengeId"), challengeFrom(form)));
+}
+
+export async function deleteChallenge(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => checkins.deleteChallenge(getDb(), userId, field(form, "challengeId")));
+  if (result.error) return result;
+  redirect("/leitura");
+}
+
+export async function leaveChallenge(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => checkins.leaveChallenge(getDb(), userId, field(form, "challengeId")));
+  if (result.error) return result;
+  redirect("/leitura");
+}
+
+export async function acceptChallenge(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => checkins.answerChallenge(getDb(), userId, field(form, "challengeId"), true));
+}
+
+export async function declineChallenge(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => checkins.answerChallenge(getDb(), userId, field(form, "challengeId"), false));
+}
+
+export async function saveGoal(_: Result, form: FormData): Promise<Result> {
+  return run((userId) =>
+    goals.saveGoal(getDb(), userId, field(form, "bookId"), {
+      unit: field(form, "unit"),
+      perDay: Number(field(form, "perDay")),
+      chapters: Number(field(form, "chapters")),
+      names: field(form, "names"),
+      done: Number(field(form, "done")),
+    }),
+  );
+}
+
+export async function removeGoal(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => goals.removeGoal(getDb(), userId, field(form, "bookId")));
 }

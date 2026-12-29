@@ -1,0 +1,396 @@
+import { createHash } from "node:crypto";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import { book, challenge, challengeMember, checkin, reading, readingGoal, review, user } from "@/db/schema";
+import { badgesOf, bestBadges, levelOf, newBadges, POINTS, pointsOf, streaks, wonByKey, type ReadingStats, type Won } from "./badges";
+import { addDays, dayOf, hourOf, today } from "./dates";
+import { clean, getBook, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
+import { goalToday } from "./goals";
+import { rank } from "./ranking";
+import { titleKey } from "./title";
+
+// Check-ins, ranking e desafios de leitura.
+// Quem é da minha família ou meu amigo vê os meus check-ins. Quem está em um desafio comigo vê só os números.
+// O nome do livro aparece apenas para quem já podia ver que eu leio esse livro.
+
+export const METRICS = [
+  { id: "pontos", label: "Pontos", one: "ponto", many: "pontos", about: `Cada dia lido vale ${POINTS.day}, a meta do dia ${POINTS.goal}, um capítulo ${POINTS.chapter} e um livro terminado ${POINTS.book}` },
+  { id: "dias", label: "Dias", one: "dia", many: "dias", about: "Cada dia com check-in vale 1 ponto" },
+  { id: "minutos", label: "Minutos", one: "minuto", many: "minutos", about: "Cada minuto lido vale 1 ponto" },
+  { id: "paginas", label: "Páginas", one: "página", many: "páginas", about: "Cada página lida vale 1 ponto" },
+  { id: "livros", label: "Livros", one: "livro", many: "livros", about: "Cada livro que sai de Estou lendo para Já li vale 1 ponto" },
+] as const;
+export type Metric = (typeof METRICS)[number]["id"];
+
+const MAX_MINUTES = 720;
+const MAX_PAGES = 2000;
+const MAX_CHAPTERS = 200;
+const MAX_A_DAY = 20;
+
+// ---- Check-in ----
+
+export type CheckinInput = { id: string; bookId: string; minutes: number; pages: number; chapters: number; note: string; yesterday: boolean; blocks: number };
+
+const amount = (value: number, max: number, message: string) => {
+  if (!Number.isInteger(value) || value < 0 || value > max) throw new UserError(message);
+  return value;
+};
+
+/** Salva o check-in e conta como ficou a sequência e quais badges vieram com ele. */
+export async function saveCheckin(db: Db, userId: string, input: CheckinInput) {
+  if (!isUuid(input.id)) throw new UserError("Não deu para salvar. Recarregue a tela e tente de novo.");
+  const minutes = amount(input.minutes, MAX_MINUTES, "Os minutos vão de 0 a 720.");
+  const pages = amount(input.pages, MAX_PAGES, "As páginas vão de 0 a 2000.");
+  const chapters = amount(input.chapters, MAX_CHAPTERS, "Os capítulos vão de 0 a 200.");
+  const blocks = amount(input.blocks, Math.max(1, Math.ceil(minutes / 15)), "Blocos inválidos.");
+  if (input.bookId && !(await getBook(db, userId, input.bookId))) throw new UserError("Livro não encontrado.");
+  const day = addDays(today(), input.yesterday ? -1 : 0);
+  const [sameDay] = await db.select({ n: count() }).from(checkin).where(and(eq(checkin.userId, userId), eq(checkin.day, day), ne(checkin.id, input.id)));
+  if (sameDay!.n >= MAX_A_DAY) throw new UserError("Esse dia já tem check-ins demais.");
+
+  const before = await getStats(db, userId);
+  const goalBefore = input.bookId ? await goalToday(db, userId, input.bookId, day) : null;
+  const added = await db
+    .insert(checkin)
+    .values({ id: input.id, userId, bookId: input.bookId || null, day, minutes, pages, chapters, blocks, note: clean(input.note, 200) })
+    .onConflictDoNothing()
+    .returning({ id: checkin.id });
+  const goal = input.bookId ? await goalToday(db, userId, input.bookId, day) : null;
+  const met = goal !== null && goal.today >= goal.perDay;
+  if (added.length && met) await db.update(checkin).set({ goalMet: true }).where(eq(checkin.id, input.id));
+  const stats = await getStats(db, userId);
+  const badges = newBadges(badgesOf(before), badgesOf(stats));
+  if (added.length && badges.length) await db.update(checkin).set({ won: badges.map((b) => b.key) }).where(eq(checkin.id, input.id));
+  return { streak: stats.streak, badges, points: stats.points - before.points, goalMet: met && goalBefore!.today < goal.perDay };
+}
+
+/**
+ * O check-in que outra parte do app faz sozinha: um por pessoa, dia e origem, com o total daquele dia.
+ * Chamar de novo atualiza, e sem capítulos nem páginas ele some.
+ */
+export async function setDayCheckin(
+  db: Db,
+  userId: string,
+  { source, day, chapters = 0, pages = 0, bookId = null, note = "" }: { source: string; day: string; chapters?: number; pages?: number; bookId?: string | null; note?: string },
+) {
+  if (!isDay(day) || day > today()) throw new UserError("Dia inválido.");
+  const hex = createHash("sha256").update(`${userId}|${day}|${source}`).digest("hex");
+  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  if (chapters <= 0 && pages <= 0) return deleteCheckin(db, userId, id);
+  const values = { chapters: Math.max(0, Math.round(chapters)), pages: Math.min(MAX_PAGES, Math.max(0, Math.round(pages))), bookId, note: clean(note, 200) };
+  await db.insert(checkin).values({ id, userId, day, ...values }).onConflictDoUpdate({ target: checkin.id, set: values });
+}
+
+export async function deleteCheckin(db: Db, userId: string, id: string) {
+  if (!isUuid(id)) return;
+  await db.delete(checkin).where(and(eq(checkin.id, id), eq(checkin.userId, userId)));
+}
+
+// ---- Meus números ----
+
+export const getStats = async (db: Db, userId: string) => (await statsOf(db, [userId])).get(userId)!;
+
+/** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. */
+const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
+
+/** Os números de cada pessoa desde sempre, de onde saem as badges e o nível. */
+export async function statsOf(db: Db, ids: string[]): Promise<Map<string, ReadingStats>> {
+  const [logs, finished, reviews, joined] = await Promise.all([
+    db
+      .select({ userId: checkin.userId, day: checkin.day, minutes: checkin.minutes, pages: checkin.pages, chapters: checkin.chapters, blocks: checkin.blocks, goalMet: checkin.goalMet, createdAt: checkin.createdAt })
+      .from(checkin)
+      .where(inArray(checkin.userId, ids)),
+    db
+      .select({ userId: reading.userId, title: book.title, genre: book.genre, real: reallyRead })
+      .from(reading)
+      .innerJoin(book, eq(book.id, reading.bookId))
+      .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt))),
+    db.select({ userId: review.userId, title: book.title, genre: book.genre }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(inArray(review.userId, ids)),
+    db
+      .select({ userId: challengeMember.userId, challenge })
+      .from(challengeMember)
+      .innerJoin(challenge, eq(challenge.id, challengeMember.challengeId))
+      .where(and(inArray(challengeMember.userId, ids), isNotNull(challengeMember.joinedAt), lte(challenge.startsOn, today()))),
+  ]);
+  const over = [...new Map(joined.map((j) => [j.challenge.id, j.challenge])).values()].filter((c) => c.endsOn < today());
+  // Vence quem fica em primeiro com mais alguém tendo pontuado.
+  const winners = (await withScores(db, over)).flatMap((c) => {
+    const placed = rank(c.scores, c.metric).filter((s) => s.points > 0);
+    return placed.length > 1 ? placed.filter((s) => s.place === 1).map((s) => s.id) : [];
+  });
+  return new Map(
+    ids.map((id) => {
+      const mine = <T extends { userId: string }>(rows: T[]) => rows.filter((r) => r.userId === id);
+      const rows = mine(logs);
+      const sum = (key: "minutes" | "pages" | "chapters" | "blocks") => rows.reduce((total, r) => total + r[key], 0);
+      // Anotado depois, o check-in de ontem não diz a que horas a pessoa leu.
+      const hours = rows.filter((r) => dayOf(r.createdAt) === r.day).map((r) => hourOf(r.createdAt));
+      const days = [...new Set(rows.map((r) => r.day))];
+      const goals = new Set(rows.filter((r) => r.goalMet).map((r) => r.day)).size;
+      // Quem avaliou leu, mesmo sem ter marcado.
+      const books = [...mine(finished), ...mine(reviews)];
+      const works = (all: { title: string }[]) => new Set(all.map((b) => titleKey(b.title))).size;
+      return [
+        id,
+        {
+          ...streaks(days, today()),
+          days: days.length,
+          minutes: sum("minutes"),
+          pages: sum("pages"),
+          chapters: sum("chapters"),
+          blocks: sum("blocks"),
+          goals,
+          early: hours.filter((h) => h >= 4 && h < 8).length,
+          late: hours.filter((h) => h >= 22 || h < 4).length,
+          books: works(books),
+          reviews: mine(reviews).length,
+          genres: new Set(books.map((b) => b.genre).filter(Boolean)).size,
+          challenges: mine(joined).length,
+          wins: winners.filter((w) => w === id).length,
+          points: pointsOf({ days: days.length, goals, chapters: sum("chapters"), books: works(mine(finished).filter((f) => f.real)) }),
+        },
+      ];
+    }),
+  );
+}
+
+/** A sequência e os últimos sete dias, para o cartão da tela inicial. */
+export async function getWeek(db: Db, userId: string) {
+  const rows = await db.selectDistinct({ day: checkin.day }).from(checkin).where(eq(checkin.userId, userId));
+  const days = rows.map((r) => r.day);
+  const now = today();
+  return { ...streaks(days, now), today: days.includes(now), days: Array.from({ length: 7 }, (_, i) => addDays(now, i - 6)).map((day) => ({ day, read: days.includes(day) })) };
+}
+
+export type ReadDay = { day: string; minutes: number; pages: number; chapters: number; goalMet: boolean };
+
+/** Quanto li em cada dia, para os quadradinhos do ano. */
+export const getReadDays = (db: Db, userId: string, from: string): Promise<ReadDay[]> =>
+  db
+    .select({
+      day: checkin.day,
+      minutes: sql<number>`sum(${checkin.minutes})`.mapWith(Number),
+      pages: sql<number>`sum(${checkin.pages})`.mapWith(Number),
+      chapters: sql<number>`sum(${checkin.chapters})`.mapWith(Number),
+      goalMet: sql<boolean>`bool_or(${checkin.goalMet})`,
+    })
+    .from(checkin)
+    .where(and(eq(checkin.userId, userId), gte(checkin.day, from)))
+    .groupBy(checkin.day);
+
+// ---- Ranking ----
+
+export type Score = { id: string; name: string; image: string | null } & Record<Metric, number>;
+
+/** Quanto cada pessoa leu no período. Quem chama confere quem pode ver quem. */
+export async function scoresOf(db: Db, ids: string[], from: string, to: string): Promise<Score[]> {
+  if (!ids.length) return [];
+  const finishedOn = sql`(${reading.finishedAt} at time zone 'America/Sao_Paulo')::date`;
+  const [people, logs, finished] = await Promise.all([
+    db.select({ id: user.id, name: user.name, image: user.image }).from(user).where(inArray(user.id, ids)).orderBy(asc(user.name)),
+    db
+      .select({
+        id: checkin.userId,
+        dias: sql<number>`count(distinct ${checkin.day})`.mapWith(Number),
+        minutos: sql<number>`sum(${checkin.minutes})`.mapWith(Number),
+        paginas: sql<number>`sum(${checkin.pages})`.mapWith(Number),
+        chapters: sql<number>`sum(${checkin.chapters})`.mapWith(Number),
+        goals: sql<number>`count(distinct ${checkin.day}) filter (where ${checkin.goalMet})`.mapWith(Number),
+      })
+      .from(checkin)
+      .where(and(inArray(checkin.userId, ids), gte(checkin.day, from), lte(checkin.day, to)))
+      .groupBy(checkin.userId),
+    db
+      .select({ userId: reading.userId, title: book.title })
+      .from(reading)
+      .innerJoin(book, eq(book.id, reading.bookId))
+      .where(and(inArray(reading.userId, ids), sql`${finishedOn} between ${from} and ${to}`, reallyRead)),
+  ]);
+  return people.map((p) => {
+    const log = logs.find((l) => l.id === p.id);
+    const livros = new Set(finished.filter((f) => f.userId === p.id).map((f) => titleKey(f.title))).size;
+    return {
+      ...p,
+      pontos: pointsOf({ days: log?.dias ?? 0, goals: log?.goals ?? 0, chapters: log?.chapters ?? 0, books: livros }),
+      dias: log?.dias ?? 0,
+      minutos: log?.minutos ?? 0,
+      paginas: log?.paginas ?? 0,
+      livros,
+    };
+  });
+}
+
+/** Eu, a minha família e os meus amigos. */
+export async function getCircle(db: Db, userId: string) {
+  const [{ members }, friends] = await Promise.all([getHousehold(db, userId), getFriends(db, userId)]);
+  return [...new Map([...members, ...friends].map(({ id, name, image }) => [id, { id, name, image }])).values()];
+}
+
+/** Junta a cada pessoa o nível e as badges. */
+export async function withBadges<T extends { id: string }>(db: Db, people: T[]): Promise<(T & Player)[]> {
+  const stats = people.length ? await statsOf(db, people.map((p) => p.id)) : new Map<string, ReadingStats>();
+  return people.map((p) => ({ ...p, level: levelOf(stats.get(p.id)!.points).level, badges: bestBadges(badgesOf(stats.get(p.id)!)) }));
+}
+export type Player = { level: number; badges: Won[] };
+
+/** O ranking do mês. Quem ainda não leu não aparece, menos eu. */
+export async function getMonthRanking(db: Db, userId: string) {
+  const now = today();
+  const scores = await scoresOf(db, (await getCircle(db, userId)).map((p) => p.id), `${now.slice(0, 8)}01`, now);
+  return withBadges(db, scores.filter((s) => s.id === userId || METRICS.some((m) => s[m.id] > 0)));
+}
+
+/** Os últimos check-ins de quem está comigo. */
+export async function getFeed(db: Db, userId: string) {
+  const [circle, shelf, friends] = await Promise.all([getCircle(db, userId), getShelf(db, userId), getFriends(db, userId)]);
+  const rows = await db
+    .select({
+      id: checkin.id,
+      userId: checkin.userId,
+      name: user.name,
+      image: user.image,
+      day: checkin.day,
+      minutes: checkin.minutes,
+      pages: checkin.pages,
+      chapters: checkin.chapters,
+      blocks: checkin.blocks,
+      goalMet: checkin.goalMet,
+      won: checkin.won,
+      note: checkin.note,
+      createdAt: checkin.createdAt,
+      book: { id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl, open: sql<boolean>`(${book.removedAt} is null and ${book.privacy} <> 'escondido' and not ${book.houseOnly})` },
+    })
+    .from(checkin)
+    .innerJoin(user, eq(user.id, checkin.userId))
+    .leftJoin(book, eq(book.id, checkin.bookId))
+    .where(and(inArray(checkin.userId, circle.map((p) => p.id)), gte(checkin.day, addDays(today(), -14))))
+    .orderBy(desc(checkin.day), desc(checkin.createdAt))
+    .limit(12);
+  return rows.map(({ book: read, ...row }) => {
+    const here = read && shelf.some((b) => b.id === read.id);
+    // O que o amigo lê eu já vejo na página dele, se o livro não estiver escondido.
+    const seen = read && (here || (read.open && friends.some((f) => f.id === row.userId)));
+    return { ...row, won: row.won.flatMap(wonByKey), isMine: row.userId === userId, book: seen ? { title: read.title, author: read.author, coverUrl: read.coverUrl, href: here ? `/livro/${read.id}` : null } : null };
+  });
+}
+
+// ---- Desafios ----
+
+export type ChallengeInput = { name: string; metric: string; startsOn: string; endsOn: string; people: string[] };
+
+const isDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) && addDays(day, 0) === day;
+
+function challengeValues(input: ChallengeInput) {
+  const name = clean(input.name, 60);
+  if (!name) throw new UserError("Dê um nome para o desafio.");
+  const metric = METRICS.find((m) => m.id === input.metric)?.id;
+  if (!metric) throw new UserError("Escolha o que vale ponto.");
+  const { startsOn, endsOn } = input;
+  if (!isDay(startsOn) || !isDay(endsOn)) throw new UserError("Escolha o começo e o fim do desafio.");
+  if (endsOn < startsOn) throw new UserError("O fim precisa ser depois do começo.");
+  if (endsOn > addDays(startsOn, 366)) throw new UserError("Um desafio dura até um ano.");
+  return { name, metric, startsOn, endsOn };
+}
+
+/** Só dá para chamar quem é da minha família ou meu amigo. */
+async function inviteable(db: Db, userId: string, people: string[]) {
+  const circle = new Set((await getCircle(db, userId)).map((p) => p.id));
+  return [...new Set(people)].filter((id) => id !== userId && circle.has(id));
+}
+
+export async function createChallenge(db: Db, userId: string, input: ChallengeInput) {
+  const values = challengeValues(input);
+  const people = await inviteable(db, userId, input.people);
+  return db.transaction(async (tx) => {
+    const [created] = await tx.insert(challenge).values({ ...values, ownerId: userId }).returning({ id: challenge.id });
+    const challengeId = created!.id;
+    await tx.insert(challengeMember).values([{ challengeId, userId, joinedAt: new Date() }, ...people.map((id) => ({ challengeId, userId: id }))]);
+    return challengeId;
+  });
+}
+
+async function requireOwned(db: Db, userId: string, id: string) {
+  const [found] = isUuid(id) ? await db.select().from(challenge).where(and(eq(challenge.id, id), eq(challenge.ownerId, userId))) : [];
+  if (!found) throw new UserError("Só quem criou o desafio pode mexer nele.");
+  return found;
+}
+
+/** Muda o desafio e chama mais gente. Quem já foi chamado continua como está. */
+export async function updateChallenge(db: Db, userId: string, id: string, input: ChallengeInput) {
+  await requireOwned(db, userId, id);
+  const values = challengeValues(input);
+  const people = await inviteable(db, userId, input.people);
+  await db.transaction(async (tx) => {
+    await tx.update(challenge).set(values).where(eq(challenge.id, id));
+    if (people.length) await tx.insert(challengeMember).values(people.map((userId) => ({ challengeId: id, userId }))).onConflictDoNothing();
+  });
+}
+
+export async function deleteChallenge(db: Db, userId: string, id: string) {
+  await requireOwned(db, userId, id);
+  await db.delete(challenge).where(eq(challenge.id, id));
+}
+
+const mineIn = (userId: string, id: string) => and(eq(challengeMember.challengeId, id), eq(challengeMember.userId, userId));
+
+export async function answerChallenge(db: Db, userId: string, id: string, accept: boolean) {
+  if (!isUuid(id)) throw new UserError("Desafio não encontrado.");
+  const waiting = and(mineIn(userId, id), isNull(challengeMember.joinedAt));
+  if (!accept) return void (await db.delete(challengeMember).where(waiting));
+  const joined = await db.update(challengeMember).set({ joinedAt: new Date() }).where(waiting).returning({ id: challengeMember.challengeId });
+  if (!joined.length) throw new UserError("Esse convite não vale mais.");
+}
+
+export async function leaveChallenge(db: Db, userId: string, id: string) {
+  if (!isUuid(id)) return;
+  const [found] = await db.select({ ownerId: challenge.ownerId }).from(challenge).where(eq(challenge.id, id));
+  if (found?.ownerId === userId) throw new UserError("Você criou o desafio. Para sair, apague ele.");
+  await db.delete(challengeMember).where(mineIn(userId, id));
+}
+
+/** Os convites de desafio que ainda não respondi. Desafio que já acabou não chama mais. */
+export const getChallengeInvites = (db: Db, userId: string) =>
+  db
+    .select({ id: challenge.id, name: challenge.name, metric: challenge.metric, startsOn: challenge.startsOn, endsOn: challenge.endsOn, fromName: user.name })
+    .from(challengeMember)
+    .innerJoin(challenge, eq(challenge.id, challengeMember.challengeId))
+    .innerJoin(user, eq(user.id, challenge.ownerId))
+    .where(and(eq(challengeMember.userId, userId), isNull(challengeMember.joinedAt), gte(challenge.endsOn, today())))
+    .orderBy(asc(challenge.createdAt));
+
+async function withScores(db: Db, found: (typeof challenge.$inferSelect)[]) {
+  if (!found.length) return [];
+  const members = await db
+    .select({ challengeId: challengeMember.challengeId, id: user.id, name: user.name, joinedAt: challengeMember.joinedAt })
+    .from(challengeMember)
+    .innerJoin(user, eq(user.id, challengeMember.userId))
+    .where(inArray(challengeMember.challengeId, found.map((c) => c.id)))
+    .orderBy(asc(user.name));
+  return Promise.all(
+    found.map(async (c) => {
+      const all = members.filter((m) => m.challengeId === c.id);
+      return {
+        ...c,
+        waiting: all.filter((m) => !m.joinedAt).map(({ id, name }) => ({ id, name })),
+        scores: await scoresOf(db, all.filter((m) => m.joinedAt).map((m) => m.id), c.startsOn, c.endsOn),
+      };
+    }),
+  );
+}
+export type Challenge = Awaited<ReturnType<typeof withScores>>[number];
+
+const joinedBy = (userId: string) => sql`exists (select 1 from ${challengeMember} m where m.challenge_id = ${challenge.id} and m.user_id = ${userId} and m.joined_at is not null)`;
+
+/** Os desafios em que estou: os que acabam antes primeiro, e no fim os encerrados. */
+export async function getChallenges(db: Db, userId: string) {
+  const found = await db.select().from(challenge).where(joinedBy(userId)).orderBy(desc(challenge.endsOn)).limit(20);
+  const now = today();
+  const [open, closed] = [found.filter((c) => c.endsOn >= now).reverse(), found.filter((c) => c.endsOn < now)];
+  return withScores(db, [...open, ...closed]);
+}
+
+export async function getChallenge(db: Db, userId: string, id: string) {
+  if (!isUuid(id)) return null;
+  const found = await db.select().from(challenge).where(and(eq(challenge.id, id), joinedBy(userId)));
+  return (await withScores(db, found))[0] ?? null;
+}

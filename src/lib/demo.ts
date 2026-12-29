@@ -3,6 +3,9 @@ import type { Db } from "@/db";
 import {
   book,
   bookQueue,
+  challenge,
+  challengeMember,
+  checkin,
   demoAccount,
   essay,
   family,
@@ -20,6 +23,7 @@ import {
   user,
   wish,
 } from "@/db/schema";
+import { addDays, today } from "./dates";
 import { openLibraryCover } from "./covers";
 import { getMyHouse, UserError } from "./library";
 import { scoreFrom } from "./review-score";
@@ -262,6 +266,27 @@ export async function createDemo(db: Db, userId: string) {
       { userId: ids.caio, bookId: of("Sapiens", "caio"), startedAt: ago(50), finishedAt: ago(30) },
       { userId: ids.carla, bookId: of("Capitães da Areia"), startedAt: ago(4) },
       { userId: ids.lucia, bookId: of("Vidas Secas", "lucia"), startedAt: ago(2) },
+    ]);
+    // Quem lê, e há quantos dias foi cada check-in.
+    const HABITS: [who: Who, title: string, minutes: number, days: number[]][] = [
+      ["lucia", "Vidas Secas", 25, [0, 1, 2, 3, 4, 5, 6, 7]],
+      ["beto", "Duna", 40, [1, 2, 5]],
+      ["carla", "Capitães da Areia", 15, [0, 1, 3]],
+      ["marina", "Laços de Família", 30, [0, 2, 4]],
+      ["rafa", "Sapiens", 50, [3]],
+    ];
+    await tx.insert(checkin).values(
+      HABITS.flatMap(([who, title, minutes, days]) =>
+        days.map((d) => ({ id: crypto.randomUUID(), userId: ids[who], bookId: of(title), day: addDays(today(), -d), minutes, pages: Math.round(minutes / 2), createdAt: ago(d) })),
+      ),
+    );
+    const [cup] = await tx
+      .insert(challenge)
+      .values({ name: "Verão de leitura (teste)", startsOn: addDays(today(), -7), endsOn: addDays(today(), 14), ownerId: ids.lucia })
+      .returning({ id: challenge.id });
+    await tx.insert(challengeMember).values([
+      ...[ids.lucia, ids.beto, ids.carla].map((id) => ({ challengeId: cup!.id, userId: id, joinedAt: new Date() })),
+      { challengeId: cup!.id, userId },
     ]);
     await tx.insert(review).values(
       REVIEWS.map(([who, owner, title, answers, comment], i) => ({

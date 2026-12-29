@@ -194,8 +194,15 @@
     {
       "idx": 27,
       "version": "7",
-      "when": 1798575512242,
-      "tag": "0027_planos_e_biblia",
+      "when": 1798575430467,
+      "tag": "0027_leitura_em_grupo",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798575626275,
+      "tag": "0028_planos_e_biblia",
       "breakpoints": true
     }
   ]

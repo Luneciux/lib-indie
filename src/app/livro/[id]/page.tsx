@@ -93,6 +93,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
 
   // Na página fica só o que se usa sempre. O resto mora aqui.
   const items: SheetItem[] = [
+    { label: "Modo concentração", hint: "Timer para ler este livro", href: `/leitura/foco?livro=${myReading?.bookId ?? book.id}` },
+    { label: "Meta de leitura", hint: "Capítulos, minutos ou páginas por dia", href: `/leitura/meta/${myReading?.bookId ?? book.id}` },
     ...(myReading
       ? [
           {

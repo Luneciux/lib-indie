@@ -1,7 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { bibleRead } from "@/db/schema";
-import { bibleBook } from "./bible";
+import { bibleBook, chapterNames } from "./bible";
+import { setDayCheckin } from "./checkins";
 import { today } from "./dates";
 import { UserError } from "./library";
 
@@ -22,10 +23,25 @@ export async function markChapters(db: Db, userId: string, book: string, chapter
   const picked = checked(book, chapters);
   if (!picked.length) return;
   const mine = and(eq(bibleRead.userId, userId), eq(bibleRead.book, book), inArray(bibleRead.chapter, picked));
-  if (mark === "nunca") await db.delete(bibleRead).where(mine);
+  if (mark === "nunca") await forget(db, userId, book, picked);
   else if (mark === "desfazer") await db.delete(bibleRead).where(and(mine, eq(bibleRead.day, today())));
   else if (mark === "hoje") await db.insert(bibleRead).values(picked.map((chapter) => ({ userId, book, chapter, day: today() }))).onConflictDoNothing();
-  else await addBefore(db, userId, [{ book, chapters: picked }]);
+  else return addBefore(db, userId, [{ book, chapters: picked }]);
+  if (mark !== "nunca") await tellDays(db, userId, [today()]);
+}
+
+/** Desmarca de vez, e acerta os check-ins dos dias em que estes capítulos contaram. */
+async function forget(db: Db, userId: string, book: string, chapters: number[]) {
+  const gone = await db.delete(bibleRead).where(and(eq(bibleRead.userId, userId), eq(bibleRead.book, book), inArray(bibleRead.chapter, chapters))).returning({ day: bibleRead.day });
+  await tellDays(db, userId, [...new Set(gone.flatMap((r) => r.day ?? []))]);
+}
+
+/** O que foi lido da Bíblia em um dia entra na sequência e nos pontos dele. */
+async function tellDays(db: Db, userId: string, days: string[]) {
+  for (const day of days) {
+    const read = await db.select({ book: bibleRead.book, chapter: bibleRead.chapter }).from(bibleRead).where(and(eq(bibleRead.userId, userId), eq(bibleRead.day, day)));
+    await setDayCheckin(db, userId, { source: "biblia", day, chapters: read.length, note: chapterNames(read) });
+  }
 }
 
 /** "Já tinha lido" só vale para o que não tem marca nenhuma: a data de uma leitura feita aqui não se perde. */
@@ -39,13 +55,6 @@ async function addBefore(db: Db, userId: string, books: { book: string; chapters
 export async function setBibleBooks(db: Db, userId: string, read: string[], unread: string[]) {
   const all = (id: string) => ({ book: id, chapters: Array.from({ length: bibleBook(id)?.chapters ?? 0 }, (_, i) => i + 1) });
   if ([...read, ...unread].some((id) => !bibleBook(id))) throw new UserError("Esse livro não existe.");
-  if (unread.length) await db.delete(bibleRead).where(and(eq(bibleRead.userId, userId), inArray(bibleRead.book, unread)));
+  for (const id of unread) await forget(db, userId, id, all(id).chapters);
   if (read.length) await addBefore(db, userId, read.map(all));
 }
-
-/** O que a pessoa leu em um dia. */
-export const chaptersOn = (db: Db, userId: string, day: string) =>
-  db
-    .select({ book: bibleRead.book, chapter: bibleRead.chapter })
-    .from(bibleRead)
-    .where(and(eq(bibleRead.userId, userId), eq(bibleRead.day, day)));

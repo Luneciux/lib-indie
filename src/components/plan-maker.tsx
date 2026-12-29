@@ -84,7 +84,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], editin
   return (
     <div className="maker">
       {!editing && (
-        <div className="modes" role="group" aria-label="O que você quer ler">
+        <div className="plan-modes" role="group" aria-label="O que você quer ler">
           {MODES.map((m) => (
             <button key={m.value} type="button" className="card" aria-pressed={m.value === mode} onClick={() => setMode(m.value)}>
               <b>{m.label}</b>
