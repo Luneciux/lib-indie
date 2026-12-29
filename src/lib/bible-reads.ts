@@ -1,0 +1,51 @@
+import { and, eq, inArray } from "drizzle-orm";
+import type { Db } from "@/db";
+import { bibleRead } from "@/db/schema";
+import { bibleBook } from "./bible";
+import { today } from "./dates";
+import { UserError } from "./library";
+
+export const getBibleReads = (db: Db, userId: string) =>
+  db.select({ book: bibleRead.book, chapter: bibleRead.chapter, day: bibleRead.day }).from(bibleRead).where(eq(bibleRead.userId, userId));
+
+/** hoje: li agora; antes: já tinha lido, sem data; desfazer: tira só a marca de hoje; nunca: não li. */
+export type ChapterMark = "hoje" | "antes" | "desfazer" | "nunca";
+
+function checked(book: string, chapters: number[]) {
+  const found = bibleBook(book);
+  const picked = [...new Set(chapters)];
+  if (!found || picked.some((c) => !Number.isInteger(c) || c < 1 || c > found.chapters)) throw new UserError("Esse capítulo não existe.");
+  return picked;
+}
+
+export async function markChapters(db: Db, userId: string, book: string, chapters: number[], mark: ChapterMark) {
+  const picked = checked(book, chapters);
+  if (!picked.length) return;
+  const mine = and(eq(bibleRead.userId, userId), eq(bibleRead.book, book), inArray(bibleRead.chapter, picked));
+  if (mark === "nunca") await db.delete(bibleRead).where(mine);
+  else if (mark === "desfazer") await db.delete(bibleRead).where(and(mine, eq(bibleRead.day, today())));
+  else if (mark === "hoje") await db.insert(bibleRead).values(picked.map((chapter) => ({ userId, book, chapter, day: today() }))).onConflictDoNothing();
+  else await addBefore(db, userId, [{ book, chapters: picked }]);
+}
+
+/** "Já tinha lido" só vale para o que não tem marca nenhuma: a data de uma leitura feita aqui não se perde. */
+async function addBefore(db: Db, userId: string, books: { book: string; chapters: number[] }[]) {
+  const known = new Set((await getBibleReads(db, userId)).map((r) => `${r.book} ${r.chapter}`));
+  const fresh = books.flatMap(({ book, chapters }) => chapters.filter((c) => !known.has(`${book} ${c}`)).map((chapter) => ({ userId, book, chapter, day: null })));
+  if (fresh.length) await db.insert(bibleRead).values(fresh).onConflictDoNothing();
+}
+
+/** Marca livros inteiros como já lidos, e desmarca por completo os que saíram. */
+export async function setBibleBooks(db: Db, userId: string, read: string[], unread: string[]) {
+  const all = (id: string) => ({ book: id, chapters: Array.from({ length: bibleBook(id)?.chapters ?? 0 }, (_, i) => i + 1) });
+  if ([...read, ...unread].some((id) => !bibleBook(id))) throw new UserError("Esse livro não existe.");
+  if (unread.length) await db.delete(bibleRead).where(and(eq(bibleRead.userId, userId), inArray(bibleRead.book, unread)));
+  if (read.length) await addBefore(db, userId, read.map(all));
+}
+
+/** O que a pessoa leu em um dia. */
+export const chaptersOn = (db: Db, userId: string, day: string) =>
+  db
+    .select({ book: bibleRead.book, chapter: bibleRead.chapter })
+    .from(bibleRead)
+    .where(and(eq(bibleRead.userId, userId), eq(bibleRead.day, day)));

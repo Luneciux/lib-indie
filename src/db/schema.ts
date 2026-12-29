@@ -11,6 +11,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -607,4 +608,80 @@ export const bookSetItem = pgTable(
     position: integer("position").notNull(),
   },
   (t) => [index("book_set_item_set_idx").on(t.setId)],
+);
+
+// ---- Planos de leitura e Bíblia ----
+
+/** Capítulo da Bíblia que a pessoa leu. Sem dia, ela já tinha lido antes de usar o app. */
+export const bibleRead = pgTable(
+  "bible_read",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Código do livro, como "gn" (src/lib/bible.ts). */
+    book: text("book").notNull(),
+    chapter: integer("chapter").notNull(),
+    /** Dia de São Paulo. */
+    day: date("day", { mode: "string" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [unique("bible_read_once").on(t.userId, t.book, t.chapter, t.day).nullsNotDistinct()],
+);
+
+/** Um plano da pessoa: livros em um ritmo, capítulos da Bíblia até uma data, ou os dois juntos. */
+export const roadmap = pgTable(
+  "roadmap",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    /** Dias da semana de leitura: 0 é domingo. */
+    weekdays: integer("weekdays").array().notNull(),
+    /** Quantos livros a cada quatro semanas. Vazio: o plano não tem livros. */
+    pace: integer("pace"),
+    /** O app escolhe a ordem, alternando grandes e pequenos, até a pessoa mexer nela. */
+    autoOrder: boolean("auto_order").notNull().default(true),
+    /** Livros da Bíblia no plano. Vazio: o plano não tem Bíblia. */
+    bible: text("bible").array().notNull().default(sql`'{}'::text[]`),
+    bibleEndsOn: date("bible_ends_on", { mode: "string" }),
+    /** Antigo e Novo Testamento andando juntos, em vez de um depois do outro. */
+    bibleMixed: boolean("bible_mixed").notNull().default(false),
+    /** Ler de novo: o que foi lido antes do plano não conta. */
+    bibleAgain: boolean("bible_again").notNull().default(false),
+    createdAt: now("created_at"),
+  },
+  (t) => [index("roadmap_user_idx").on(t.userId)],
+);
+
+/** Um livro do plano, na ordem. Pode ser da estante ou de Quero ler, por isso guarda título e autor. */
+export const roadmapBook = pgTable(
+  "roadmap_book",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    roadmapId: uuid("roadmap_id")
+      .notNull()
+      .references(() => roadmap.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id").references(() => book.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    author: text("author").notNull().default(""),
+    coverUrl: text("cover_url"),
+    position: integer("position").notNull(),
+    pages: integer("pages"),
+    /** exata: da edição; cerca: de outra edição; minha: a pessoa informou. Vazio: ninguém sabe ainda. */
+    pagesFrom: text("pages_from", { enum: ["exata", "cerca", "minha"] }),
+    /** Quando os catálogos foram consultados, para não repetir. */
+    pagesCheckedAt: when("pages_checked_at"),
+    /** Página em que a pessoa parou. */
+    page: integer("page").notNull().default(0),
+    /** O dia em que a página mudou pela última vez, e onde a pessoa estava quando ele começou. */
+    pageOn: date("page_on", { mode: "string" }),
+    pageFrom: integer("page_from").notNull().default(0),
+    doneOn: date("done_on", { mode: "string" }),
+  },
+  (t) => [index("roadmap_book_roadmap_idx").on(t.roadmapId)],
 );
