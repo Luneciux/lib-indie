@@ -63,28 +63,33 @@ export function CheckinForm({ books }: { books: OpenBook[] }) {
             <input name="chapters" type="number" inputMode="numeric" min={0} max={200} />
           </label>
         )}
-        <label>
-          Minutos (opcional)
-          <input name="minutes" type="number" inputMode="numeric" min={0} max={720} />
-        </label>
-        <label>
-          Páginas (opcional)
-          <input name="pages" type="number" inputMode="numeric" min={0} max={2000} />
-        </label>
       </div>
-      <label>
-        Como foi? (opcional)
-        <input name="note" maxLength={200} autoComplete="off" />
-      </label>
+      <details>
+        <summary>Anotar minutos, páginas ou como foi</summary>
+        <div className="answers">
+          <label>
+            Minutos
+            <input name="minutes" type="number" inputMode="numeric" min={0} max={720} />
+          </label>
+          <label>
+            Páginas
+            <input name="pages" type="number" inputMode="numeric" min={0} max={2000} />
+          </label>
+        </div>
+        <label>
+          Como foi?
+          <input name="note" maxLength={200} autoComplete="off" />
+        </label>
+      </details>
       {result.error && (
         <p className="error" role="alert">
           {result.error}
         </p>
       )}
       <button className="button main" disabled={pending}>
-        {pending ? "Salvando…" : "Fazer check-in"}
+        {pending ? "Salvando…" : "Marcar leitura"}
       </button>
-      <p className="hint">Sua família e seus amigos veem o check-in.</p>
+      <p className="hint">Sua família e seus amigos veem que você leu.</p>
     </form>
   );
 }

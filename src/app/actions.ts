@@ -24,6 +24,9 @@ import * as goals from "@/lib/goals";
 import * as quizzes from "@/lib/quiz";
 import * as retro from "@/lib/retro-books";
 import * as reads from "@/lib/reading";
+import { finishBook } from "@/lib/finish";
+import { createResetToken } from "@/lib/reset-link";
+import { isAdmin } from "@/lib/usage";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 import * as setup from "@/lib/setup";
@@ -617,12 +620,12 @@ export async function stopReading(_: Result, form: FormData): Promise<Result> {
 
 export async function finishReading(_: Result, form: FormData): Promise<Result> {
   const bookId = field(form, "bookId");
-  const result = await run((userId) => reads.finishReading(getDb(), userId, bookId));
+  const result = await run((userId) => finishBook(getDb(), userId, bookId));
   if (result.error) return result;
-  redirect(`/livro/${bookId}/avaliar`);
+  redirect(`/livro/${bookId}/fim`);
 }
 
-/** O botão "Já li" da página do livro. Avaliar fica para depois. */
+/** "Li faz tempo", na página do livro: sem festa nem pontos. */
 export async function markRead(_: Result, form: FormData): Promise<Result> {
   return run((userId) => reads.setRead(getDb(), userId, [field(form, "bookId")], []));
 }
@@ -662,6 +665,14 @@ export async function saveReview(form: FormData): Promise<Result> {
 
 export async function deleteReview(_: Result, form: FormData): Promise<Result> {
   return run((userId) => reads.deleteReview(getDb(), userId, field(form, "bookId")));
+}
+
+/** O link de senha nova, só para quem cuida do app. */
+export async function createResetLink(targetId: string): Promise<Result> {
+  return run(async (userId) => {
+    if (!(await isAdmin(getDb(), userId))) throw new lib.UserError("Só quem cuida do app cria este link.");
+    return { url: `${appUrl()}/senha?codigo=${await createResetToken(getDb(), String(targetId))}` };
+  });
 }
 
 // ---- Limpar o histórico ----
@@ -739,7 +750,12 @@ export async function setPlanPage(_: Result, form: FormData): Promise<Result> {
 }
 
 export async function finishPlanBook(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => plans.finishPlanBook(getDb(), userId, field(form, "itemId")));
+  let bookId: string | null = null;
+  const result = await run(async (userId) => {
+    bookId = await plans.finishPlanBook(getDb(), userId, field(form, "itemId"));
+  });
+  if (result.error || !bookId) return result;
+  redirect(`/livro/${bookId}/fim`);
 }
 
 export async function reopenPlanBook(_: Result, form: FormData): Promise<Result> {

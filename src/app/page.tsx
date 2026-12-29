@@ -19,7 +19,7 @@ import { PlansToday } from "@/components/plan-today";
 import { NextReads } from "@/components/next-reads";
 import { ReviewReel } from "@/components/review-reel";
 import { ChallengeInvites } from "@/components/challenge-invites";
-import { StreakCard } from "@/components/streak-card";
+import { TodayCard } from "@/components/today-card";
 import { ReadingNow } from "@/components/reading-now";
 import { ReadingRow } from "@/components/reading-row";
 import { Screen } from "@/components/screen";
@@ -83,7 +83,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (items.length === 0)
     return (
       <Screen block title={<Greeting name={user.name} />} tagline="Sua estante está vazia. Comece por uma foto dela, ou adicione um livro.">
-        <LoanNotices notices={loans} />
+        <LoanNotices notices={loans} me={user.id} />
         <Notices notices={notices} />
         <ChallengeInvites invites={challenges} />
         <BookChanges changes={changes} brief />
@@ -107,11 +107,18 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     );
 
   const works = groupCopies(items).length;
-  const away = items.filter((b) => b.withWhom);
+  const away = items.filter((b) => b.withWhom && !b.withMe);
   const recent = [...items].sort((a, b) => b.addedAt - a.addedAt);
   const showcase = groupCopies(recent.filter((b) => b.coverUrl)).slice(0, 9);
   // Os que ainda estão na fila da busca automática não entram.
   const bare = items.filter((b) => b.isMine && !b.coverUrl && !missing.some((m) => m.id === b.id));
+
+  // O último livro marcado vem na frente. Sem check-in, vale o que a pessoa começou por último.
+  const current = readingOf(readShelf)
+    .map(({ readingId, title, author, coverUrl }) => ({ id: readingId!, title, author, coverUrl }))
+    .sort((a, b) => Number(b.id === week.lastBook) - Number(a.id === week.lastBook));
+  // Só devolver um livro é urgente. O resto espera em Avisos.
+  const waiting = notices.count + loans.count + changes.length + challenges.length - Math.min(1, loans.returns.length);
 
   return (
     <Screen
@@ -124,10 +131,16 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       title={<Greeting name={user.name} />}
       tagline={`${works} ${works === 1 ? "livro" : "livros"}${away.length > 0 ? `, ${away.length} fora de casa` : ""}`}
     >
-      <LoanNotices notices={loans} />
-      <Notices notices={notices} />
-      <ChallengeInvites invites={challenges} />
-      <BookChanges changes={changes} brief />
+      <TodayCard me={user.id} week={week} books={current} goals={goals} />
+      <LoanNotices notices={{ ...loans, returns: loans.returns.slice(0, 1), turns: [], wanted: [] }} me={user.id} />
+      {waiting > 0 && (
+        <Link href="/avisos" className="card waiting">
+          <b>{waiting === 1 ? "1 aviso esperando você" : `${waiting} avisos esperando você`}</b>
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </Link>
+      )}
       <PlansToday plans={plans} />
       {taste.loved === null && <LovedInvite />}
       <NewsButton bible={bible} />
@@ -135,9 +148,8 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <Link href="/buscar" className="button main">
         Ver todos os livros
       </Link>
-      <StreakCard me={user.id} week={week} books={readingOf(readShelf).map(({ readingId, title }) => ({ id: readingId!, title }))} goals={goals} link />
       <InfoHunter missing={missing.length} isbns={unnumbered.length} />
-      <ReadingNow me={user.id} readers={readers} books={items} />
+      <ReadingNow me={user.id} readers={readers.filter((r) => r.userId !== user.id || r.bookId !== current[0]?.id)} books={items} />
       <ReviewReel books={toReview(readShelf)} />
       <NextReads books={nextReads(items, reads, taste)} />
       <ReadingRow books={items.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />

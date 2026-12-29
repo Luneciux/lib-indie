@@ -11,6 +11,8 @@ export type ShelfItem = {
   houseId: string | null;
   addedAt: number;
   withWhom: string | null;
+  /** Está comigo, então não conta como fora de casa. */
+  withMe: boolean;
   /** Está com alguém de fora da família. */
   outside: boolean;
   genre: string;
@@ -82,8 +84,8 @@ export function writeFilters(filters: Filters): string {
 
 const matchesStatus = (item: ShelfItem, status: Filters["status"]) =>
   status === "todos" ||
-  (status === "casa" && !item.withWhom) ||
-  (status === "fora" && item.withWhom !== null) ||
+  (status === "casa" && (!item.withWhom || item.withMe)) ||
+  (status === "fora" && item.withWhom !== null && !item.withMe) ||
   (status === "atrasados" && item.late);
 
 const byText = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" }).compare;

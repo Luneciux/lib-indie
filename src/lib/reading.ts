@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import type { Db } from "@/db";
 import { book, reading, readYear, review, reviewAudio, user } from "@/db/schema";
 import { audioProblem, audioType, MAX_AUDIO } from "./audio";
+import { forgetFinish } from "./finish";
 import { friendsOfMine } from "./friends";
 import { getBook, getShelf, householdIds, UserError, visibleTo } from "./library";
 import { cleanAnswers, cleanExtras, scoreFrom } from "./review-score";
@@ -38,6 +39,16 @@ const openReading = (userId: string, bookId: string) =>
 export async function finishReading(db: Db, userId: string, bookId: string) {
   await requireBook(db, userId, bookId);
   await db.update(reading).set({ finishedAt: new Date() }).where(openReading(userId, bookId));
+}
+
+/** O primeiro check-in de um livro que a pessoa nunca marcou põe ele em Estou lendo. Quem relê escolhe "Ler de novo". */
+export async function openOnCheckin(db: Db, userId: string, target: { id: string; title: string; author: string }) {
+  const ids = (await getCopies(db, userId, target)).map((c) => c.id);
+  const [readings, reviews] = await Promise.all([
+    db.select({ id: reading.id }).from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, ids))).limit(1),
+    db.select({ id: review.bookId }).from(review).where(and(eq(review.userId, userId), inArray(review.bookId, ids))).limit(1),
+  ]);
+  if (!readings.length && !reviews.length) await startReading(db, userId, target.id);
 }
 
 /** Largou o livro: a leitura não conta como terminada. */
@@ -125,6 +136,7 @@ export async function setRead(db: Db, userId: string, read: string[], unread: st
   };
   const [done, undone] = [copiesOf(read), copiesOf(unread)];
   const mine = (ids: string[]) => and(eq(reading.userId, userId), inArray(reading.bookId, ids));
+  if (undone.length) await forgetFinish(db, userId, await db.select().from(reading).where(mine(undone.flat())));
   await db.transaction(async (tx) => {
     if (undone.length) {
       await tx.delete(reading).where(and(mine(undone.flat()), isNotNull(reading.finishedAt)));
