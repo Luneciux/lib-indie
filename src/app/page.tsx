@@ -33,6 +33,7 @@ import { getLoanNotices } from "@/lib/lending";
 import { booksMissingInfo, booksMissingIsbn, getMyHouse, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine, recommendations } from "@/lib/friends";
+import { getRetroCard } from "@/lib/retro-books";
 import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { groupCopies, tally } from "@/lib/shelf-filter";
@@ -53,7 +54,7 @@ export default async function Home() {
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, retro] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -69,6 +70,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getChallengeInvites(getDb(), user.id),
     getGoals(getDb(), user.id),
     getRoadmaps(getDb(), user.id),
+    getRetroCard(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -103,7 +105,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       block
       hero={
         showcase.length >= 3 && (
-          <Showcase books={showcase.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
+          <Showcase retro={retro} books={showcase.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
         )
       }
       title={<Greeting name={user.name} />}
