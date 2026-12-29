@@ -44,6 +44,7 @@ async function AppMenu() {
         { label: "Histórico de empréstimos", href: "/emprestados/historico" },
         { label: "Importar por foto", href: "/foto" },
         ...(admin ? [{ label: "Painel de uso", hint: "Só você vê", href: "/painel" }] : []),
+        { label: "Meu perfil de leitor", hint: "Os gêneros e o jeito de ler que guiam as sugestões", href: "/leitor" },
         { label: "Aparência", hint: "Claro ou escuro", panel: <ThemePicker /> },
         { label: "Instalar app", hint: "Na tela inicial do celular", panel: <InstallSteps /> },
         {

@@ -331,6 +331,29 @@ export const profile = pgTable("profile", {
   updatedAt: now("updated_at"),
 });
 
+/** O que a pessoa contou sobre o seu jeito de ler. Sem linha, ela ainda não passou pelas perguntas; pular grava vazio. */
+export const readerProfile = pgTable("reader_profile", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  genres: text("genres")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  themes: text("themes")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  authors: text("authors")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  pace: text("pace").notNull().default(""),
+  size: text("size").notNull().default(""),
+  habit: text("habit").notNull().default(""),
+  updatedAt: now("updated_at"),
+});
+
 // ---- Livros ----
 
 export const book = pgTable(

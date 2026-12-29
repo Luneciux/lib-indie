@@ -18,6 +18,7 @@ export default function Privacidade() {
         <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
         <li>O que você quer ler, está lendo ou já leu, suas avaliações, com as perguntas que a IA fez para você, o áudio que você guarda nelas e as resenhas que você publica. Você pode trocar ou apagar tudo isso quando quiser.</li>
         <li>Seus check-ins de leitura: o dia, o livro, os minutos, as páginas, os capítulos e a frase que você escrever, e os desafios de que você participa. Guarda também as suas metas, com os capítulos do livro. Você pode apagar cada check-in e cada meta, e sair de um desafio.</li>
+        <li>As respostas do seu perfil de leitor: gêneros, assuntos, autores e jeito de ler. Só você vê, e o app usa para sugerir livros. Você pode mudar ou limpar quando quiser. Para buscar as sugestões, o Open Library recebe os gêneros e os autores, sem saber de quem são.</li>
         <li>A sua casa e as da família, com o endereço, se você preencher.</li>
         <li>As pessoas que você cadastra para emprestar: nome, se é da família, em qual casa mora e, se você preencher, contato e endereço. Avise a pessoa antes de anotar os dados dela.</li>
       </ul>

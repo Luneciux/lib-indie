@@ -32,9 +32,11 @@ import { getLoanNotices } from "@/lib/lending";
 import { booksMissingInfo, booksMissingIsbn, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine, recommendations } from "@/lib/friends";
+import { getRetroCard } from "@/lib/retro-books";
 import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { getSetup } from "@/lib/setup";
+import { getTaste } from "@/lib/taste";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
 import { getWishList } from "@/lib/wishes";
@@ -51,9 +53,11 @@ export default async function Home() {
 }
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
-  const setup = await getSetup(getDb(), user.id);
+  const [setup, taste] = await Promise.all([getSetup(getDb(), user.id), getTaste(getDb(), user.id)]);
   if (!setup.ready) redirect("/casa");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals] = await Promise.all([
+  // Uma vez para cada conta, também as que já existiam.
+  if (!taste) redirect("/leitor");
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, retro] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -68,6 +72,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getWeek(getDb(), user.id),
     getChallengeInvites(getDb(), user.id),
     getGoals(getDb(), user.id),
+    getRetroCard(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -91,6 +96,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
             Criar ou chamar a família
           </Link>
         )}
+        {taste.genres.length + taste.authors.length > 0 && <BuyReel />}
       </Screen>
     );
 
@@ -106,7 +112,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       block
       hero={
         showcase.length >= 3 && (
-          <Showcase books={showcase.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
+          <Showcase retro={retro} books={showcase.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
         )
       }
       title={<Greeting name={user.name} />}
@@ -125,7 +131,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <InfoHunter missing={missing.length} isbns={unnumbered.length} />
       <ReadingNow me={user.id} readers={readers} books={items} />
       <ReviewReel books={toReview(readShelf)} />
-      <NextReads books={nextReads(items, reads)} />
+      <NextReads books={nextReads(items, reads, taste)} />
       <ReadingRow books={items.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
       <BookRow title="Fora de casa" href="/buscar?status=fora" books={away} />
       <BookRow title="Adicionados por último" href="/buscar?sort=recentes" books={recent} />

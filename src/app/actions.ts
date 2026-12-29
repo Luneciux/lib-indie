@@ -24,6 +24,7 @@ import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 import * as setup from "@/lib/setup";
+import { saveTaste, type TasteInput } from "@/lib/taste";
 import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
@@ -334,6 +335,11 @@ export async function acceptFamilyRequest(_: Result, form: FormData): Promise<Re
 
 export async function declineFamilyRequest(_: Result, form: FormData): Promise<Result> {
   return run((userId) => setup.answerFamilyRequest(getDb(), userId, field(form, "fromId"), null));
+}
+
+/** Guarda as respostas sobre o jeito de ler. */
+export async function saveReader(input: TasteInput): Promise<Result> {
+  return run((userId) => saveTaste(getDb(), userId, input));
 }
 
 /** Liga ou desliga o uso só como catálogo. */
