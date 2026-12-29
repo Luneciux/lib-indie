@@ -40,13 +40,12 @@ export async function setChristian(db: Db, userId: string, christian: boolean) {
 }
 
 /** Só a etapa dos livros, para quem já tinha respondido o resto. Os gêneros dos livros novos entram junto. */
-export async function saveLoved(db: Db, userId: string, chosen: string[], christian?: boolean) {
+export async function saveLoved(db: Db, userId: string, chosen: string[]) {
   const before = await getTaste(db, userId);
   const loved = cleanLoved(chosen);
   const added = LOVED.filter((b) => loved.includes(b.id) && !before?.loved?.includes(b.id));
   const genres = GENRES.filter((g) => before?.genres.includes(g) || added.some((b) => b.genre === g));
-  const set = { loved, genres, ...(typeof christian === "boolean" && { christian }) };
-  await db.insert(readerProfile).values({ userId, ...set }).onConflictDoUpdate({ target: readerProfile.userId, set });
+  await db.insert(readerProfile).values({ userId, loved, genres }).onConflictDoUpdate({ target: readerProfile.userId, set: { loved, genres } });
 }
 
 const cleanLoved = (value: unknown) => LOVED.filter((b) => Array.isArray(value) && value.includes(b.id)).map((b) => b.id);

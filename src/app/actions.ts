@@ -348,8 +348,8 @@ export async function saveReader(input: TasteInput): Promise<Result> {
   return run((userId) => saveTaste(getDb(), userId, input));
 }
 
-export async function saveLovedBooks(loved: string[], christian?: boolean): Promise<Result> {
-  return run((userId) => saveLoved(getDb(), userId, loved, christian));
+export async function saveLovedBooks(loved: string[]): Promise<Result> {
+  return run((userId) => saveLoved(getDb(), userId, loved));
 }
 
 export async function switchBible(_: Result, form: FormData): Promise<Result> {

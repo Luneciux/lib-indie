@@ -5,8 +5,6 @@ import { requireUser } from "@/lib/session";
 import { tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
 import { getTaste, showsBible } from "@/lib/taste";
-import { switchBible } from "@/app/actions";
-import { ActionForm } from "@/components/action-form";
 
 export const metadata = { title: "Perfil de leitor" };
 
@@ -40,13 +38,6 @@ export default async function Leitor({ searchParams }: { searchParams: Promise<{
         </section>
       )}
       <ReaderQuiz first={!taste} onlyBooks={onlyBooks} initial={{ ...(taste ?? { genres: shelf, themes: [], authors: [], pace: "", size: "", habit: "", loved: null }), christian: bible }} guessed={!taste && shelf.length > 0} />
-      {taste && !onlyBooks && (
-        <section className="card">
-          <h2>Leitura bíblica</h2>
-          <p className="hint">{bible ? "Está ligada: a Bíblia aparece no menu, nos planos e no seu perfil. Desligar não apaga o que você marcou." : "Está desligada. Ligue para marcar capítulos e montar planos de leitura da Bíblia."}</p>
-          <ActionForm action={switchBible} submit={bible ? "Desligar" : "Ligar"} tone="quiet" hidden={bible ? {} : { on: "on" }} />
-        </section>
-      )}
     </main>
   );
 }
