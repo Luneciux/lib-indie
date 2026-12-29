@@ -1147,16 +1147,8 @@ progress.thick { height: .55rem; margin: 0; }
 }
 @keyframes beat { 50% { box-shadow: 0 0 0 .55rem color-mix(in srgb, var(--main) 12%, transparent); } }
 /* Novidades */
-.news { padding-block: .6rem; }
-.news > summary:not(.button) { min-height: 3rem; gap: .7rem; list-style: none; text-decoration: none; }
-.news > summary svg { width: 1.3rem; margin-left: auto; transition: rotate .2s; }
-.news[open] > summary svg { rotate: 180deg; }
-.news .pill { background: var(--main); color: var(--on-main); }
-.news ul { display: grid; gap: 1rem; padding-bottom: .7rem; }
-.news li { display: grid; gap: .1rem; line-height: 1.4; }
-.news li.fresh { padding-left: .8rem; border-left: 3px solid var(--main); }
-.news small { display: flex; align-items: center; gap: 1rem; }
-.news small a { padding: .5rem 0; color: var(--ink); }
+.news-button { display: flex; align-items: center; justify-content: center; gap: .7rem; }
+.news-button .pill { background: var(--main); color: var(--on-main); }
 
 /* Histórico do livro */
 .segments a { white-space: nowrap; }
