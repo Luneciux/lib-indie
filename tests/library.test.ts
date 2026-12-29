@@ -252,6 +252,20 @@ test("listas são pessoais, só aceitam livros visíveis e não apagam livros", 
   expect(await lib.getShelf(db, "ana")).toHaveLength(1);
 });
 
+test("lista conta a obra: dois exemplares aparecem uma vez e saem juntos", async () => {
+  const ids = (await lib.addBooks(db, "ana", [{ title: "O Peregrino", author: "John Bunyan" }, { title: "O peregrino" }, { title: "Helena" }])).map((x) => x.id);
+  const id = await lists.createList(db, "ana", "2026");
+  const now = async () => (await lists.getLists(db, "ana"))[0]!;
+  // Listas de antes podem ter os dois.
+  await db.insert(schema.listItem).values(ids.map((bookId) => ({ listId: id, bookId })));
+  expect((await now()).books).toHaveLength(2);
+  expect((await now()).bookIds.sort()).toEqual([...ids].sort());
+  await lists.setInList(db, "ana", id, [ids[1]!], false);
+  expect((await now()).books.map((b) => b.title)).toEqual(["Helena"]);
+  await lists.setInList(db, "ana", id, [ids[0]!, ids[1]!], true);
+  expect(await db.select().from(schema.listItem)).toHaveLength(2);
+});
+
 test("filtro por outra lista: vale a obra, sem a própria lista nem as que não têm nada para somar", async () => {
   const [a, copy, b] = (await lib.addBooks(db, "ana", [{ title: "Iracema" }, { title: "IRACEMA" }, { title: "Helena" }])).map((x) => x.id);
   const [from, to, empty] = [await lists.createList(db, "ana", "2025"), await lists.createList(db, "ana", "2026"), await lists.createList(db, "ana", "Vazia")];

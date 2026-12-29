@@ -118,7 +118,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       panel: (
         <ListToggles
           bookId={book.id}
-          lists={lists.map((l) => ({ id: l.id, name: l.name, has: l.books.some((b) => b.id === book.id) }))}
+          lists={lists.map((l) => ({ id: l.id, name: l.name, has: l.bookIds.includes(book.id) }))}
         />
       ),
     },

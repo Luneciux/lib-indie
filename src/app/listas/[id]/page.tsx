@@ -11,6 +11,7 @@ import { getShelf } from "@/lib/library";
 import { getSources } from "@/lib/list-sources";
 import { getLists } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
+import { groupWorks } from "@/lib/title";
 
 export default async function Lista({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,8 +19,11 @@ export default async function Lista({ params }: { params: Promise<{ id: string }
   const [lists, shelf] = await Promise.all([getLists(getDb(), user.id), getShelf(getDb(), user.id)]);
   const list = lists.find((l) => l.id === id);
   if (!list) notFound();
-  const inside = new Set(list.books.map((b) => b.id));
-  const others = shelf.filter((b) => !inside.has(b.id)).map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }));
+  const inside = new Set(list.bookIds);
+  const others = groupWorks(shelf.filter((b) => !inside.has(b.id))).map((copies) => {
+    const { id, title, author } = copies[0]!;
+    return { id, title, author, coverUrl: copies.find((c) => c.coverUrl)?.coverUrl ?? null };
+  });
   const sources = await getSources(getDb(), user.id, others, list.id);
 
   return (

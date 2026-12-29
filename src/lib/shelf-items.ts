@@ -53,7 +53,7 @@ export async function getShelfItems(db: Db, userId: string) {
     withWhom: b.loan?.borrowerName ?? null,
     outside: b.loan?.outside ?? false,
     late: isLate(b.loan?.dueOn ?? null),
-    lists: lists.filter((l) => l.books.some((x) => x.id === b.id)).map((l) => l.id),
+    lists: lists.filter((l) => l.bookIds.includes(b.id)).map((l) => l.id),
     score: scores.get(b.id) ?? null,
     set: setOf.get(b.id) ?? null,
   }));
