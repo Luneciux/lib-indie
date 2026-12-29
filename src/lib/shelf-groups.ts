@@ -66,15 +66,3 @@ function writer(works: ShelfWork[]) {
   const times = (name: string) => works.filter((w) => w.author === name).length - Number(name.includes(",")) / 2;
   return works.map((w) => w.author).reduce((best, name) => (times(name) > times(best) ? name : best));
 }
-
-/** Os primeiros grupos até chegar ao limite. Um box, uma série ou um autor não é cortado no meio; o resto é. */
-export function firstOf(groups: ShelfGroup[], limit: number) {
-  let left = limit;
-  return groups.flatMap((g) => {
-    if (left <= 0) return [];
-    const works = g.kind === "resto" ? g.works.slice(0, left) : g.works;
-    left -= works.length;
-    return [{ ...g, works, total: g.works.length }];
-  });
-}
-export const countBooks = (groups: { works: ShelfWork[] }[]) => groups.reduce((sum, g) => sum + g.works.length, 0);

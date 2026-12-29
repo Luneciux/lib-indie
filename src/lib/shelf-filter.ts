@@ -74,21 +74,6 @@ export function readFilters(params: URLSearchParams): Filters {
   };
 }
 
-/** Quantos livros cada casa mostra no começo, e quantos entram a cada "Ver mais". */
-export const FIRST = 12;
-export const MORE = 24;
-export type Opened = Record<string, number>;
-
-/** As casas em que a pessoa já pediu mais livros, no endereço: id.quantos, separados por vírgula. */
-export const readOpened = (params: URLSearchParams): Opened =>
-  Object.fromEntries(
-    (params.get("mais") ?? "").split(",").flatMap((part) => {
-      const [id, many] = part.split(".");
-      return Number(many) > FIRST ? [[id ?? "", Math.floor(Number(many))]] : [];
-    }),
-  );
-export const writeOpened = (opened: Opened) => Object.entries(opened).map(([id, many]) => `${id}.${many}`).join(",");
-
 /** Só o que foge do padrão vai para o endereço da página. */
 export function writeFilters(filters: Filters): string {
   const entries = Object.entries(filters).filter(([key, value]) => value !== NO_FILTERS[key as keyof Filters]);

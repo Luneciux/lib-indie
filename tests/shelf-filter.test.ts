@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { applyFilters, groupHouses, NO_FILTERS, readFilters, readOpened, writeFilters, writeOpened, type ShelfItem } from "@/lib/shelf-filter";
-import { firstOf, groupKin, sameWriter } from "@/lib/shelf-groups";
+import { applyFilters, groupHouses, NO_FILTERS, readFilters, writeFilters, type ShelfItem } from "@/lib/shelf-filter";
+import { groupKin, sameWriter } from "@/lib/shelf-groups";
 
 const item = (title: string, extra: Partial<ShelfItem> = {}): ShelfItem => ({
   id: title,
@@ -66,13 +66,6 @@ test("separa por casa na ordem das casas, com a obra repetida em cada uma", () =
   ]);
 });
 
-test("lembra no endereço quantos livros abrir em cada casa", () => {
-  const opened = { h1: 36, h2: 60 };
-  expect(readOpened(new URLSearchParams(`mais=${writeOpened(opened)}`))).toEqual(opened);
-  expect(readOpened(new URLSearchParams("mais=h1.x,h2,h3.-4"))).toEqual({});
-  expect(readOpened(new URLSearchParams())).toEqual({});
-});
-
 test("reconhece a mesma pessoa sem juntar xarás", () => {
   for (const [a, b] of [["C. H. Spurgeon", "Charles Spurgeon"], ["Assis, Machado de", "Machado de Assis"], ["Joaquim Maria Machado de Assis", "Machado de Assis"], ["C.S. Lewis", "C. S. Lewis"], ["Neil Gaiman, Terry Pratchett", "Neil Gaiman"]])
     expect(sameWriter(a!, b!), `${a} e ${b}`).toBe(true);
@@ -80,7 +73,7 @@ test("reconhece a mesma pessoa sem juntar xarás", () => {
     expect(sameWriter(a!, b!), `${a} e ${b}`).toBe(false);
 });
 
-test("agrupa conjuntos e autores, com o que não tem par no fim, sem cortar um grupo", () => {
+test("agrupa conjuntos e autores, com o que não tem par no fim", () => {
   const set = (position: number) => ({ id: "s", name: "Nárnia", kind: "serie" as const, position });
   const works = [
     item("A cadeira", { author: "C. S. Lewis", set: set(1) }),
@@ -98,6 +91,4 @@ test("agrupa conjuntos e autores, com o que não tem par no fim, sem cortar um g
     ["autor", "Machado de Assis", ["Dom Casmurro", "Helena"]],
     ["resto", "Demais livros", ["Sozinho", "Z"]],
   ]);
-  expect(firstOf(groups, 4).map((g) => g.works.length)).toEqual([2, 1, 2]);
-  expect(firstOf(groups, 6).map((g) => g.works.length)).toEqual([2, 1, 2, 1]);
 });
