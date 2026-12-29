@@ -56,9 +56,9 @@ export function ReaderQuiz({ initial, first, guessed }: { initial: Taste; first:
   if (step === STEPS) {
     const type = readerType(genres, ways.pace);
     return (
-      <div className="reader">
-        <div className="reader-step" role="status">
-          <div className="reader-type" style={{ "--tone": `var(--${type.tone})` } as CSSProperties}>
+      <div className="quiz">
+        <div className="quiz-step" role="status">
+          <div className="quiz-type" style={{ "--tone": `var(--${type.tone})` } as CSSProperties}>
             <small>Seu tipo de leitor</small>
             <b>{type.name}</b>
             <p>{type.text}</p>
@@ -73,9 +73,9 @@ export function ReaderQuiz({ initial, first, guessed }: { initial: Taste; first:
   }
 
   return (
-    <div className="reader">
+    <div className="quiz">
       <progress value={step + 1} max={STEPS} aria-label={`Pergunta ${step + 1} de ${STEPS}`} />
-      <div className="reader-step" key={step}>
+      <div className="quiz-step" key={step}>
         {step === 0 && (
           <>
             <h2>O que você gosta de ler?</h2>
@@ -115,13 +115,15 @@ export function ReaderQuiz({ initial, first, guessed }: { initial: Taste; first:
         <button type="button" className="link" disabled={pending} onClick={() => go(step - 1)}>
           Voltar
         </button>
-      ) : (
-        first && (
+      ) : first ? (
           <button type="button" className="link" disabled={pending} onClick={() => save(true)}>
             Pular por agora
           </button>
-        )
-      )}
+        ) : (
+          <Link href="/" className="link">
+            Voltar sem mudar
+          </Link>
+        )}
     </div>
   );
 }

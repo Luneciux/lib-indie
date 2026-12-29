@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ReaderQuiz } from "@/components/reader-quiz";
 import { getDb } from "@/db";
 import { getHousehold, getMyHouse } from "@/lib/library";
@@ -35,11 +34,6 @@ export default async function Leitor() {
         </section>
       )}
       <ReaderQuiz first={!taste} initial={taste ?? { genres: shelf, themes: [], authors: [], pace: "", size: "", habit: "" }} guessed={!taste && shelf.length > 0} />
-      {taste && (
-        <Link href="/" className="link">
-          Voltar sem mudar
-        </Link>
-      )}
     </main>
   );
 }

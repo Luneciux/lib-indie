@@ -1102,17 +1102,17 @@ a.card.notice small { color: var(--soft); }
 @media (prefers-reduced-motion: reduce) { .wrapped > i { animation: none; } }
 
 /* Perfil de leitor */
-.reader { display: grid; gap: 1.2rem; text-align: left; }
-.reader > progress { appearance: none; width: 100%; height: .4rem; border: 0; border-radius: 1rem; overflow: hidden; background: var(--line); }
-.reader > progress::-webkit-progress-bar { background: var(--line); }
-.reader > progress::-webkit-progress-value { background: var(--main); border-radius: 1rem; transition: width .4s; }
-.reader > progress::-moz-progress-bar { background: var(--main); }
-.reader-step { display: grid; gap: 1.1rem; animation: reader-in .35s ease-out; }
-.reader-step h2 { font-size: 1.5rem; text-wrap: balance; }
-.reader-step fieldset { display: grid; gap: .6rem; margin: 0; padding: 0; border: 0; }
-.reader-step legend { margin-bottom: .6rem; font-weight: 600; }
-.reader-type { padding: 2rem 1.4rem; border-radius: 1.5rem; background: color-mix(in srgb, var(--tone) 55%, var(--card)); text-align: center; }
-.reader-type b { display: block; font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; }
-.reader-type p { margin-top: .7rem; }
-@keyframes reader-in { from { opacity: 0; translate: 1.2rem 0; } }
-@media (prefers-reduced-motion: reduce) { .reader-step { animation: none; } }
+.quiz { display: grid; gap: 1.2rem; text-align: left; }
+.quiz > progress { appearance: none; width: 100%; height: .4rem; border: 0; border-radius: 1rem; overflow: hidden; background: var(--line); }
+.quiz > progress::-webkit-progress-bar { background: var(--line); }
+.quiz > progress::-webkit-progress-value { background: var(--main); border-radius: 1rem; transition: width .4s; }
+.quiz > progress::-moz-progress-bar { background: var(--main); }
+.quiz-step { display: grid; gap: 1.1rem; animation: quiz-in .35s ease-out; }
+.quiz-step h2 { font-size: 1.5rem; text-wrap: balance; }
+.quiz-step fieldset { display: grid; gap: .6rem; margin: 0; padding: 0; border: 0; }
+.quiz-step legend { margin-bottom: .6rem; font-weight: 600; }
+.quiz-type { padding: 2rem 1.4rem; border-radius: 1.5rem; background: color-mix(in srgb, var(--tone) 55%, var(--card)); text-align: center; }
+.quiz-type b { display: block; font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; }
+.quiz-type p { margin-top: .7rem; }
+@keyframes quiz-in { from { opacity: 0; translate: 1.2rem 0; } }
+@media (prefers-reduced-motion: reduce) { .quiz-step { animation: none; } }
