@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   applyFilters,
   FIRST,
@@ -21,6 +21,7 @@ import {
   type ShelfItem,
   type ShelfWork,
 } from "@/lib/shelf-filter";
+import { countBooks, firstOf, groupKin, type ShelfGroup } from "@/lib/shelf-groups";
 import { BookTile } from "./book-tile";
 
 type Named = { id: string; name: string };
@@ -36,6 +37,39 @@ const Tiles = ({ works }: { works: ShelfWork[] }) => (
   </ul>
 );
 
+const KINDS = { box: "Box", colecao: "Coleção", serie: "Série", autor: "Autor", resto: "" };
+const VIEWS = [
+  { sort: "grupos", label: "Por autor e série" },
+  { sort: "titulo", label: "Alfabético" },
+] as const;
+
+/** Os livros de uma casa, em grupos ou um atrás do outro, até o limite. */
+function Books({ works, grouped, limit, more }: { works: ShelfWork[]; grouped: boolean; limit: number; more?: (left: number) => ReactNode }) {
+  const kin: ShelfGroup[] = grouped ? groupKin(works) : [{ key: "resto", name: "", kind: "resto", works }];
+  const groups = firstOf(kin, limit);
+  const next = countBooks(firstOf(kin, limit + MORE)) - countBooks(groups);
+  return (
+    <>
+      {kin.length === 1 && kin[0]!.kind === "resto" ? (
+        <Tiles works={groups[0]!.works} />
+      ) : (
+        <div className="kins">
+          {groups.map((g) => (
+            <section key={g.key} className={g.works.length > 3 || g.kind === "resto" ? "kin wide" : g.works.length === 3 ? "kin three" : "kin"}>
+              <h3>
+                {g.name}{" "}
+                <small>{[KINDS[g.kind], `${g.total} ${g.total === 1 ? "livro" : "livros"}`].filter(Boolean).join(", ")}</small>
+              </h3>
+              <Tiles works={g.works} />
+            </section>
+          ))}
+        </div>
+      )}
+      {countBooks(groups) < works.length && more?.(next)}
+    </>
+  );
+}
+
 export function Shelf({ items, owners, houses, lists }: Props) {
   const params = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() => readFilters(new URLSearchParams(params)));
@@ -47,6 +81,7 @@ export function Shelf({ items, owners, houses, lists }: Props) {
   const extras =
     [filters.author, filters.owner, filters.house, filters.list].filter(Boolean).length + Number(filters.status !== "todos");
   const [open, setOpen] = useState(extras > 0);
+  const grouped = filters.sort === "grupos";
 
   const remember = (filters: Filters, opened: Opened) => {
     const query = [writeFilters(filters), Object.keys(opened).length > 0 && `mais=${writeOpened(opened)}`].filter(Boolean).join("&");
@@ -156,6 +191,13 @@ export function Shelf({ items, owners, houses, lists }: Props) {
           ))}
         </div>
       )}
+      <div className="chips" role="group" aria-label="Como ver os livros">
+        {VIEWS.map((v) => (
+          <button key={v.sort} type="button" aria-pressed={filters.sort === v.sort} onClick={() => change({ sort: v.sort })}>
+            {v.label}
+          </button>
+        ))}
+      </div>
       <p className="hint" role="status">
         {works.length} {works.length === 1 ? "livro" : "livros"}
         {shown.length > works.length && `, ${shown.length} exemplares`}
@@ -163,12 +205,12 @@ export function Shelf({ items, owners, houses, lists }: Props) {
       {shown.length === 0 ? (
         <div className="empty">
           <p>Nenhum livro com esses filtros.</p>
-          <button className="button quiet small" onClick={() => change(NO_FILTERS)}>
+          <button className="button quiet small" onClick={() => change({ ...NO_FILTERS, sort: filters.sort })}>
             Limpar filtros
           </button>
         </div>
       ) : !split ? (
-        <Tiles works={works} />
+        <Books works={works} grouped={grouped} limit={Infinity} />
       ) : (
         groupHouses(shown, houses).map((h) => (
           <details key={h.id} className="house-shelf" open>
@@ -181,12 +223,16 @@ export function Shelf({ items, owners, houses, lists }: Props) {
                 <path d="M6 9l6 6 6-6" />
               </svg>
             </summary>
-            <Tiles works={h.works.slice(0, opened[h.id] ?? FIRST)} />
-            {h.works.length > (opened[h.id] ?? FIRST) && (
-              <button type="button" className="button quiet small more" aria-label={`Ver mais livros de ${h.name}`} onClick={() => more(h.id)}>
-                Ver mais {Math.min(MORE, h.works.length - (opened[h.id] ?? FIRST))}
-              </button>
-            )}
+            <Books
+              works={h.works}
+              grouped={grouped}
+              limit={opened[h.id] ?? FIRST}
+              more={(next) => (
+                <button type="button" className="button quiet small more" aria-label={`Ver mais ${next} livros de ${h.name}`} onClick={() => more(h.id)}>
+                  Ver mais {next}
+                </button>
+              )}
+            />
           </details>
         ))
       )}

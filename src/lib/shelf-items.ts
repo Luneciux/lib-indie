@@ -1,4 +1,6 @@
+import { eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
+import { bookSet, bookSetItem } from "@/db/schema";
 import { isLate } from "./dates";
 import { getHousehold, getShelf } from "./library";
 import { getLists } from "./lists";
@@ -14,7 +16,18 @@ export async function getShelfItems(db: Db, userId: string) {
     getHousehold(db, userId),
     getLists(db, userId),
   ]);
-  const reviews = await reviewsOf(db, books.map((b) => b.id), members.map((m) => m.id));
+  const ids = books.map((b) => b.id);
+  const [reviews, sets] = await Promise.all([
+    reviewsOf(db, ids, members.map((m) => m.id)),
+    ids.length
+      ? db
+          .select({ bookId: bookSetItem.bookId, set: { id: bookSet.id, name: bookSet.name, kind: bookSet.kind, position: bookSetItem.position } })
+          .from(bookSetItem)
+          .innerJoin(bookSet, eq(bookSet.id, bookSetItem.setId))
+          .where(inArray(bookSetItem.bookId, ids))
+      : [],
+  ]);
+  const setOf = new Map(sets.map((s) => [s.bookId, s.set]));
   // A nota é da obra: vale para todos os exemplares.
   const scores = new Map(
     groupWorks(books).flatMap((copies) => {
@@ -42,6 +55,7 @@ export async function getShelfItems(db: Db, userId: string) {
     late: isLate(b.loan?.dueOn ?? null),
     lists: lists.filter((l) => l.books.some((x) => x.id === b.id)).map((l) => l.id),
     score: scores.get(b.id) ?? null,
+    set: setOf.get(b.id) ?? null,
   }));
   return { items, families, members, houses, lists };
 }

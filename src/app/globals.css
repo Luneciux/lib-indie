@@ -203,6 +203,10 @@ input.search { border-radius: 2rem; padding-inline: 1.25rem; }
 .house-shelf > summary small { flex: none; color: var(--soft); }
 .house-shelf > summary svg { width: 1.3rem; height: 1.3rem; flex: none; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 .house-shelf[open] > summary svg { transform: rotate(180deg); }
+.kin { padding-top: .6rem; }
+.kins { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.8rem; }
+.kin > h3 { margin-bottom: .9rem; }
+.kin > h3 small { margin-left: .3rem; color: var(--soft); font-size: .82rem; font-weight: 400; }
 .house-shelf > .shelf { margin-top: .5rem; }
 .house-shelf > .more { display: block; margin: 1.4rem auto .4rem; }
 .tile, .shelf li > span { position: relative; display: block; text-decoration: none; }
@@ -639,6 +643,13 @@ details.outside { width: 100%; text-align: left; }
   .showcase { --w: 10rem; --gap: 7rem; height: 17rem; }
   .head.block:has(.showcase)::before { bottom: 10rem; }
   .shelf { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 2.2rem 1.5rem; }
+  /* Grupos pequenos ficam lado a lado, na mesma grade dos livros. */
+  .kins { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 2.2rem 1.5rem; }
+  .kin { grid-column: span 2; }
+  .kin.three { grid-column: span 3; }
+  .kin.wide { grid-column: 1 / -1; }
+  .kin:not(.wide) > .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kin.three:not(.wide) > .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .caption { font-size: .92rem; }
   .reel > ul { gap: 1.4rem; margin-inline: -2.5rem; padding-inline: 2.5rem; scroll-padding: 2.5rem; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .reel > ul > li { width: 9.5rem; }

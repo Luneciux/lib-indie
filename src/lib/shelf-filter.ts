@@ -21,6 +21,8 @@ export type ShelfItem = {
   lists: string[];
   /** Média das avaliações da família, de 0 a 100. */
   score: number | null;
+  /** O box, a coleção ou a série em que está. */
+  set: { id: string; name: string; kind: "box" | "colecao" | "serie"; position: number } | null;
 };
 
 /** Uma obra na estante, com todos os exemplares dela. */
@@ -28,7 +30,7 @@ export type ShelfWork = ShelfItem & { copies: number };
 
 /** Um cartão por obra. Mostra o exemplar que está em casa, se houver. */
 export const groupCopies = (items: ShelfItem[]): ShelfWork[] =>
-  groupWorks(items).map((copies) => ({ ...(copies.find((c) => !c.withWhom) ?? copies[0]!), copies: copies.length }));
+  groupWorks(items).map((copies) => ({ ...(copies.find((c) => !c.withWhom) ?? copies[0]!), set: copies.find((c) => c.set)?.set ?? null, copies: copies.length }));
 
 /** As obras de cada casa, na ordem das casas. Obra que existe em duas casas aparece nas duas. Casa sem livro não entra. */
 export function groupHouses(items: ShelfItem[], houses: { id: string; name: string }[]) {
@@ -39,7 +41,7 @@ export function groupHouses(items: ShelfItem[], houses: { id: string; name: stri
   ].flatMap(({ books, ...h }) => (books.length ? [{ ...h, works: groupCopies(books) }] : []));
 }
 
-export const SORTS = { titulo: "Título", autor: "Autor", recentes: "Adicionados por último", nota: "Nota da família" } as const;
+export const SORTS = { grupos: "Autor, série e box", titulo: "Título", autor: "Autor", recentes: "Adicionados por último", nota: "Nota da família" } as const;
 export const STATUSES = { todos: "Todos", casa: "Em casa", fora: "Emprestados", atrasados: "Atrasados" } as const;
 
 export type Filters = {
@@ -54,7 +56,7 @@ export type Filters = {
   list: string;
 };
 
-export const NO_FILTERS: Filters = { q: "", status: "todos", sort: "titulo", author: "", genre: "", theme: "", owner: "", house: "", list: "" };
+export const NO_FILTERS: Filters = { q: "", status: "todos", sort: "grupos", author: "", genre: "", theme: "", owner: "", house: "", list: "" };
 
 export function readFilters(params: URLSearchParams): Filters {
   const pick = <T extends object>(options: T, value: string | null, fallback: keyof T) =>
@@ -62,7 +64,7 @@ export function readFilters(params: URLSearchParams): Filters {
   return {
     q: params.get("q") ?? "",
     status: pick(STATUSES, params.get("status"), "todos"),
-    sort: pick(SORTS, params.get("sort"), "titulo"),
+    sort: pick(SORTS, params.get("sort"), "grupos"),
     author: params.get("author") ?? "",
     genre: params.get("genre") ?? "",
     theme: params.get("theme") ?? "",

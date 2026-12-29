@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { applyFilters, groupHouses, NO_FILTERS, readFilters, readOpened, writeFilters, writeOpened, type ShelfItem } from "@/lib/shelf-filter";
+import { firstOf, groupKin, sameWriter } from "@/lib/shelf-groups";
 
 const item = (title: string, extra: Partial<ShelfItem> = {}): ShelfItem => ({
   id: title,
@@ -16,7 +17,9 @@ const item = (title: string, extra: Partial<ShelfItem> = {}): ShelfItem => ({
   themes: [],
   privacy: "aberto",
   late: false,
-  lists: [], score: null,
+  lists: [],
+  score: null,
+  set: null,
   ...extra,
 });
 const items = [
@@ -68,4 +71,33 @@ test("lembra no endereço quantos livros abrir em cada casa", () => {
   expect(readOpened(new URLSearchParams(`mais=${writeOpened(opened)}`))).toEqual(opened);
   expect(readOpened(new URLSearchParams("mais=h1.x,h2,h3.-4"))).toEqual({});
   expect(readOpened(new URLSearchParams())).toEqual({});
+});
+
+test("reconhece a mesma pessoa sem juntar xarás", () => {
+  for (const [a, b] of [["C. H. Spurgeon", "Charles Spurgeon"], ["Assis, Machado de", "Machado de Assis"], ["Joaquim Maria Machado de Assis", "Machado de Assis"], ["C.S. Lewis", "C. S. Lewis"], ["Neil Gaiman, Terry Pratchett", "Neil Gaiman"]])
+    expect(sameWriter(a!, b!), `${a} e ${b}`).toBe(true);
+  for (const [a, b] of [["José de Alencar", "José Saramago"], ["Clarice Lispector", "Elisa Lispector"], ["", ""], ["Vários autores", "Vários autores"]])
+    expect(sameWriter(a!, b!), `${a} e ${b}`).toBe(false);
+});
+
+test("agrupa conjuntos e autores, com o que não tem par no fim, sem cortar um grupo", () => {
+  const set = (position: number) => ({ id: "s", name: "Nárnia", kind: "serie" as const, position });
+  const works = [
+    item("A cadeira", { author: "C. S. Lewis", set: set(1) }),
+    item("Dom Casmurro", { author: "Assis, Machado de" }),
+    item("Helena", { author: "Machado de Assis" }),
+    item("Milagres", { author: "C. S. Lewis" }),
+    item("O leão", { author: "C. S. Lewis", set: set(0) }),
+    item("Sozinho", { author: "Zé" }),
+    item("Z", {}),
+  ].map((w) => ({ ...w, copies: 1 }));
+  const groups = groupKin(works);
+  expect(groups.map((g) => [g.kind, g.name, g.works.map((w) => w.title)])).toEqual([
+    ["serie", "Nárnia", ["O leão", "A cadeira"]],
+    ["autor", "C. S. Lewis", ["Milagres"]],
+    ["autor", "Machado de Assis", ["Dom Casmurro", "Helena"]],
+    ["resto", "Demais livros", ["Sozinho", "Z"]],
+  ]);
+  expect(firstOf(groups, 4).map((g) => g.works.length)).toEqual([2, 1, 2]);
+  expect(firstOf(groups, 6).map((g) => g.works.length)).toEqual([2, 1, 2, 1]);
 });
