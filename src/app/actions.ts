@@ -21,6 +21,7 @@ import type { Won } from "@/lib/badges";
 import * as checkins from "@/lib/checkins";
 import * as goals from "@/lib/goals";
 import * as quizzes from "@/lib/quiz";
+import * as retro from "@/lib/retro-books";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
@@ -620,6 +621,11 @@ export async function markRead(_: Result, form: FormData): Promise<Result> {
 /** Marca vários como lidos de uma vez, e desmarca os que saíram. */
 export async function setRead(read: string[], unread: string[]): Promise<Result> {
   return run((userId) => reads.setRead(getDb(), userId, read.map(String), unread.map(String)));
+}
+
+/** O que a pessoa leu em um ano, para a retrospectiva. */
+export async function saveYear(year: number, picked: string[]): Promise<Result> {
+  return run((userId) => retro.saveYear(getDb(), userId, Number(year), picked.map(String)));
 }
 
 export async function saveReview(form: FormData): Promise<Result> {

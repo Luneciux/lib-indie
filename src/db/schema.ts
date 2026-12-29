@@ -560,6 +560,22 @@ export const reading = pgTable(
   ],
 );
 
+/** O que a pessoa disse sobre ter lido o livro em um ano. Vale mais que a data da leitura, que em livro marcado depois é a do dia da marcação. */
+export const readYear = pgTable(
+  "read_year",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    wasRead: boolean("was_read").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.bookId, t.year] }), index("read_year_book_idx").on(t.bookId)],
+);
+
 /** A opinião de uma pessoa sobre um livro. */
 export const review = pgTable(
   "review",
