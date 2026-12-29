@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent } from "react";
 import { saveProfile } from "@/app/actions";
-import { CHARACTERS, characterUrl, isCharacter } from "@/lib/characters";
+import { CHARACTER_GROUPS, characterUrl, isCharacter } from "@/lib/characters";
 import { openPhoto } from "@/lib/photo";
 import { Avatar } from "./avatar";
 import { useCloseSheet } from "./sheet";
@@ -161,28 +161,6 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
         </button>
       )}
       {removed && !character && !photo && <p className="hint">{ownPhoto ? "Ao salvar, volta a foto da conta Google, se houver, ou a inicial do nome." : "Ao salvar, aparece a inicial do nome."}</p>}
-      <fieldset className="characters">
-        <legend>Ou escolha um personagem</legend>
-        {CHARACTERS.map((c) => {
-          const url = characterUrl(c.id);
-          const on = !photo && (character ? character === c.id : !removed && image === url);
-          return (
-            <button
-              key={c.id}
-              type="button"
-              aria-label={c.name}
-              aria-pressed={on}
-              onClick={() => {
-                setPhoto(null);
-                setRemoved(false);
-                setCharacter(image === url ? "" : c.id);
-              }}
-            >
-              <img src={url} alt="" loading="lazy" />
-            </button>
-          );
-        })}
-      </fieldset>
       <label>
         Nome
         <input name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
@@ -191,12 +169,39 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
         Sobre mim
         <textarea name="about" defaultValue={about} rows={3} maxLength={200} placeholder="O que gosta de ler, o livro da vida…" />
       </label>
+      <fieldset className="characters">
+        <legend>Ou um personagem no lugar da foto</legend>
+        {CHARACTER_GROUPS.map((g) => (
+          <div key={g.name} role="group" aria-label={g.name}>
+            <h3>{g.name}</h3>
+            {g.items.map((c) => {
+              const url = characterUrl(c.id);
+              const on = !photo && (character ? character === c.id : !removed && image === url);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-label={c.name}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setPhoto(null);
+                    setRemoved(false);
+                    setCharacter(image === url ? "" : c.id);
+                  }}
+                >
+                  <img src={url} alt="" loading="lazy" />
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </fieldset>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <button type="submit" className="button main" disabled={saving}>
+      <button type="submit" className="button main sheet-save" disabled={saving}>
         {saving ? "Salvando…" : "Salvar"}
       </button>
     </form>
