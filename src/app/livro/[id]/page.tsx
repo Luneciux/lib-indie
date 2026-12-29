@@ -103,6 +103,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   // Na página fica só o que se usa sempre. O resto mora aqui.
   const items: SheetItem[] = [
     { label: "Modo concentração", hint: "Timer para ler este livro", href: `/leitura/foco?livro=${myReading?.bookId ?? book.id}` },
+    ...(iRead ? [{ label: "Quiz do livro", hint: "Cinco perguntas para ver o que ficou", href: `/leitura/quiz/${book.id}` }] : []),
     { label: "Meta de leitura", hint: "Capítulos, minutos ou páginas por dia", href: `/leitura/meta/${myReading?.bookId ?? book.id}` },
     ...(myReading
       ? [
@@ -391,9 +392,17 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             <ActionForm action={startReading} submit={iRead ? "Ler de novo" : "Estou lendo"} pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
           )}
           <PdfLink bookId={book.id} />
-          {(iWant || (!iRead && !myReading)) && (
-            <WishButton round book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={iWant} />
-          )}
+          <div className="tools">
+            <Link href={`/leitura/foco?livro=${myReading?.bookId ?? book.id}`} className="round" aria-label="Modo concentração" title="Modo concentração">
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <circle cx="12" cy="13.5" r="7.5" />
+                <path d="M12 9.5v4l2.5 2M9.5 2.8h5" />
+              </svg>
+            </Link>
+            {(iWant || (!iRead && !myReading)) && (
+              <WishButton round book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={iWant} />
+            )}
+          </div>
         </div>
       </section>
 

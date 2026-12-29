@@ -20,6 +20,7 @@ import * as profiles from "@/lib/profile";
 import type { Won } from "@/lib/badges";
 import * as checkins from "@/lib/checkins";
 import * as goals from "@/lib/goals";
+import * as quizzes from "@/lib/quiz";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
@@ -739,7 +740,7 @@ export async function deleteEssay(_: Result, form: FormData): Promise<Result> {
   redirect(`/livro/${bookId}/resenhas`);
 }
 
-// ---- Check-ins e desafios de leitura ----
+// ---- Check-ins e disputas de leitura ----
 
 export type CheckinResult = Result & { streak?: number; badges?: Won[]; points?: number; goalMet?: boolean };
 
@@ -766,7 +767,7 @@ export async function deleteCheckin(_: Result, form: FormData): Promise<Result> 
 
 const challengeFrom = (form: FormData): checkins.ChallengeInput => ({
   name: field(form, "name"),
-  metric: field(form, "metric"),
+  rules: Object.fromEntries(form.getAll("rule").map((id) => [String(id), Number(field(form, `points-${id}`))])),
   startsOn: field(form, "startsOn"),
   endsOn: field(form, "endsOn"),
   people: form.getAll("people").map(String),
@@ -819,4 +820,12 @@ export async function saveGoal(_: Result, form: FormData): Promise<Result> {
 
 export async function removeGoal(_: Result, form: FormData): Promise<Result> {
   return run((userId) => goals.removeGoal(getDb(), userId, field(form, "bookId")));
+}
+
+export async function answerQuiz(bookId: string, answers: number[]): Promise<Result> {
+  return run((userId) => quizzes.answerQuiz(getDb(), userId, String(bookId), Array.isArray(answers) ? answers.map(Number) : []));
+}
+
+export async function voidQuestion(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => quizzes.voidQuestion(getDb(), userId, field(form, "bookId"), Number(field(form, "question"))));
 }

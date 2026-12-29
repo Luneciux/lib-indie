@@ -1,20 +1,20 @@
 import { createChallenge, updateChallenge } from "@/app/actions";
-import { METRICS } from "@/lib/checkins";
 import { addDays, today } from "@/lib/dates";
+import { DEFAULT_RULES, RULES, type Rules } from "@/lib/rules";
 import { ActionForm } from "./action-form";
 
 type Props = {
   /** Quem ainda dá para chamar. */
   people: { id: string; name: string }[];
-  current?: { id: string; name: string; metric: string; startsOn: string; endsOn: string };
+  current?: { id: string; name: string; rules: Rules; startsOn: string; endsOn: string };
 };
 
-/** Cria um desafio ou muda o que já existe. */
+/** Cria uma disputa ou muda a que já existe. */
 export function ChallengeForm({ people, current }: Props) {
   return (
     <ActionForm
       action={current ? updateChallenge : createChallenge}
-      submit={current ? "Salvar" : "Criar desafio"}
+      submit={current ? "Salvar" : "Criar disputa"}
       pendingLabel={current ? undefined : "Criando…"}
       hidden={current && { challengeId: current.id }}
     >
@@ -22,16 +22,24 @@ export function ChallengeForm({ people, current }: Props) {
         Nome
         <input name="name" defaultValue={current?.name} placeholder="Férias de leitura" required maxLength={60} autoComplete="off" />
       </label>
-      <label>
-        O que vale ponto
-        <select name="metric" defaultValue={current?.metric ?? "pontos"}>
-          {METRICS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}: {m.about.toLowerCase()}
-            </option>
-          ))}
-        </select>
-      </label>
+      <fieldset className="invitees rule-list">
+        <legend>O que vale ponto, e quanto</legend>
+        {RULES.map((r) => {
+          const points = (current?.rules ?? DEFAULT_RULES)[r.id];
+          return (
+            <div key={r.id}>
+              <label className="check">
+                <input type="checkbox" name="rule" value={r.id} defaultChecked={points !== undefined} />
+                <span>
+                  {r.label}
+                  {r.about && <small>{r.about}</small>}
+                </span>
+              </label>
+              <input name={`points-${r.id}`} type="number" inputMode="numeric" min={1} max={1000} defaultValue={points ?? r.points} aria-label={`Pontos: ${r.label}`} />
+            </div>
+          );
+        })}
+      </fieldset>
       <div className="answers">
         <label>
           Começa

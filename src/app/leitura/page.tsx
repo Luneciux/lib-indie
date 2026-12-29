@@ -19,12 +19,13 @@ import { getChallengeInvites, getChallenges, getCircle, getFeed, getMonthRanking
 import { addDays, formatDay, formatMonth, today } from "@/lib/dates";
 import { getGoals } from "@/lib/goals";
 import { rank } from "@/lib/ranking";
+import { rulesOf, unitOf } from "@/lib/rules";
 import { getReadShelf, readingOf } from "@/lib/reading";
 import { requireUser } from "@/lib/session";
 
 const when = (day: string) => (day === today() ? "hoje" : day === addDays(today(), -1) ? "ontem" : `em ${new Date(`${day}T12:00:00Z`).toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" })}`);
 
-/** Leitura em grupo: check-in, ranking, desafios e badges. */
+/** Leitura em grupo: check-in, ranking, disputas e badges. */
 export default async function Leitura() {
   const user = await requireUser("/leitura");
   const db = getDb();
@@ -75,14 +76,14 @@ export default async function Leitura() {
         )}
       </section>
 
-      <section className="group">
-        <h2>Desafios</h2>
-        {challenges.length === 0 && <p className="hint">Escolha um período, o que vale ponto e quem participa.</p>}
+      <section className="group" id="disputas">
+        <h2>Disputas</h2>
+        {challenges.length === 0 && <p className="hint">Crie um grupo, defina as regras e chame a família e os amigos.</p>}
         {challenges.length > 0 && (
           <ul className="challenges">
             {challenges.map((c) => {
-              const mine = rank(c.scores, c.metric).find((s) => s.id === user.id);
-              const metric = METRICS.find((m) => m.id === c.metric)!;
+              const mine = rank(c.scores, "pontos").find((s) => s.id === user.id);
+              const unit = unitOf(rulesOf(c));
               const now = today();
               return (
                 <li key={c.id}>
@@ -93,7 +94,7 @@ export default async function Leitura() {
                     </span>
                     {mine && mine.points > 0 && (
                       <span className="pill">
-                        {mine.place}º, {mine.points.toLocaleString("pt-BR")} {mine.points === 1 ? metric.one : metric.many}
+                        {mine.place}º, {mine.points.toLocaleString("pt-BR")} {mine.points === 1 ? unit.one : unit.many}
                       </span>
                     )}
                   </Link>
@@ -102,7 +103,7 @@ export default async function Leitura() {
             })}
           </ul>
         )}
-        <Sheet title="Novo desafio" trigger="Criar desafio" triggerClass="button quiet">
+        <Sheet title="Nova disputa" trigger="Criar disputa" triggerClass="button quiet">
           <ChallengeForm people={circle.filter((p) => p.id !== user.id)} />
         </Sheet>
       </section>

@@ -797,7 +797,7 @@ export const checkin = pgTable(
   ],
 );
 
-/** Um desafio de leitura entre família e amigos, com começo, fim e o que vale ponto. */
+/** Um grupo de disputa de leitura (na tela, "disputa"), com começo, fim e regras. */
 export const challenge = pgTable(
   "challenge",
   {
@@ -806,6 +806,8 @@ export const challenge = pgTable(
     metric: text("metric", { enum: ["pontos", "dias", "minutos", "paginas", "livros"] })
       .notNull()
       .default("pontos"),
+    /** Quantos pontos vale cada coisa. O que não está aqui não conta. Vazio nas antigas, que seguem metric. */
+    rules: jsonb("rules").$type<Partial<Record<string, number>>>(),
     startsOn: date("starts_on", { mode: "string" }).notNull(),
     endsOn: date("ends_on", { mode: "string" }).notNull(),
     /** Só quem criou edita, chama gente e apaga. */
@@ -856,4 +858,31 @@ export const readingGoal = pgTable(
     createdAt: now("created_at"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.bookId] }), check("reading_goal_amounts", sql`${t.perDay} > 0 and ${t.chapters} >= 0`)],
+);
+
+// ---- Quiz do livro ----
+
+/** As perguntas de uma obra, feitas uma vez pela IA e iguais para todo mundo. Sem perguntas: a IA não conhece o livro. */
+export const bookQuiz = pgTable("book_quiz", {
+  key: text("key").primaryKey(),
+  questions: jsonb("questions").$type<QuizQuestion[]>().notNull(),
+  createdAt: now("created_at"),
+});
+export type QuizQuestion = { text: string; options: string[]; answer: number; /** Alguém avisou que está errada: não conta para ninguém. */ voided?: boolean };
+
+/** As respostas de uma pessoa. Só dá para responder uma vez. */
+export const quizResult = pgTable(
+  "quiz_result",
+  {
+    key: text("key")
+      .notNull()
+      .references(() => bookQuiz.key, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    answers: integer("answers").array().notNull(),
+    /** Dia de São Paulo. */
+    day: date("day", { mode: "string" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.userId] }), index("quiz_result_user_idx").on(t.userId)],
 );

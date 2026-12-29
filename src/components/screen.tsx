@@ -37,7 +37,8 @@ async function AppMenu() {
       trigger={<Dots />}
       triggerLabel="Menu"
       items={[
-        { label: "Leitura em grupo", hint: "Check-in, ranking, desafios e badges", href: "/leitura" },
+        { label: "Leitura em grupo", hint: "Check-in, ranking, disputas e badges", href: "/leitura" },
+        { label: "Pomodoro", hint: "Só o cronômetro", href: "/pomodoro" },
         { label: "Amigos", hint: "O que eles leram, querem ler e têm", href: "/amigos" },
         ...(solo ? [{ label: "Família e casa", hint: "Dividir a estante com quem mora com você ou é da família", href: "/familia" }] : [{ label: "Minhas listas", href: "/listas" }]),
         { label: "Planos de leitura", hint: "Quantas páginas e capítulos ler por dia", href: "/planos" },

@@ -22,7 +22,7 @@ export default async function Avisos() {
       <ChallengeInvites invites={challenges} />
       <BookChanges changes={changes} />
       {notices.count + loans.count + changes.length + challenges.length === 0 && (
-        <p className="empty">Nada por aqui. Convites, desafios de leitura, pedidos de amizade, livros para devolver, mudanças nos seus livros e a sua vez na fila aparecem nesta tela.</p>
+        <p className="empty">Nada por aqui. Convites, disputas de leitura, pedidos de amizade, livros para devolver, mudanças nos seus livros e a sua vez na fila aparecem nesta tela.</p>
       )}
     </Screen>
   );

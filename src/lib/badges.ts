@@ -19,7 +19,7 @@ export type ReadingStats = {
   /** Dias em que alguma meta foi batida. */
   goals: number;
   chapters: number;
-  /** Desafios encerrados em que ficou em primeiro. */
+  /** Disputas encerradas em que ficou em primeiro. */
   wins: number;
   points: number;
 };
@@ -118,13 +118,13 @@ export const BADGES: Kind[] = [
     tiers: [[1, "Só mais um capítulo"], [10, "Coruja"], [30, "Dono da noite"]],
   },
   {
-    id: "desafios", label: "Desafios", about: "Participe de desafios de leitura", tone: "leaf", one: "desafio", many: "desafios",
+    id: "desafios", label: "Disputas", about: "Participe de disputas de leitura", tone: "leaf", one: "disputa", many: "disputas",
     icon: "M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.5c0 3 1.5 4.5 3.5 4.5M16 5h3.5c0 3-1.5 4.5-3.5 4.5M12 13v4M8.5 20h7M12 17v3",
     value: (s) => s.challenges,
     tiers: [[1, "Topei"], [5, "Competidor"], [10, "Veterano"]],
   },
   {
-    id: "vitorias", label: "Vitórias", about: "Termine um desafio em primeiro", tone: "yellow", one: "vitória", many: "vitórias",
+    id: "vitorias", label: "Vitórias", about: "Termine uma disputa em primeiro", tone: "yellow", one: "vitória", many: "vitórias",
     icon: "M4 8l4 4 4-7 4 7 4-4-2 11H6z",
     value: (s) => s.wins,
     tiers: [[1, "Campeão"], [3, "Tricampeão"], [10, "Realeza"]],

@@ -152,3 +152,27 @@ body:has(.focus) { background: #0f0f11; }
 .streak .answers .button { padding-inline: .6rem; white-space: nowrap; }
 /* Fechado, a grade do cartão ainda reservava o espaço da lista. */
 .news:not([open]) { display: block; }
+
+/* Disputas, quiz e pomodoro */
+.rule-list > div { display: grid; grid-template-columns: minmax(0, 1fr) 5.2rem; align-items: center; gap: .8rem; padding: .3rem 0; }
+.rule-list .check span { display: grid; line-height: 1.3; }
+.rule-list input[type=number] { text-align: center; }
+.rule-list > div:not(:has(:checked)) input[type=number] { visibility: hidden; }
+.rules { display: grid; gap: .8rem; }
+.rules li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.rules li > span:first-child { display: grid; line-height: 1.3; }
+.rules .pill { flex: none; }
+.quiz-review { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.quiz-review .card ul { display: grid; gap: .5rem; }
+.quiz-review .card li { --mark: transparent; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem 1rem; border-radius: 1rem; background: color-mix(in srgb, var(--mark) 30%, var(--wash)); }
+.quiz-review .card .right { --mark: var(--leaf); }
+.quiz-review .card .wrong { --mark: var(--red); }
+.quiz-review li small { flex: none; color: inherit; }
+.quiz-review .link { justify-self: start; }
+.pomodoro .chips { justify-content: center; }
+.pomodoro .dial { width: min(84vw, 21rem, 50dvh); }
+.pomodoro .focus-time { font-size: clamp(3rem, 16vw, 4.6rem); }
+.focus > a.link { justify-self: center; color: var(--soft); }
+/* Os ícones do livro descem juntos quando não cabem ao lado dos botões. */
+.actions .tools { display: flex; gap: .6rem; margin-inline: auto; }
+@media (min-width: 56rem) { .actions .tools { margin-inline: 0; } }

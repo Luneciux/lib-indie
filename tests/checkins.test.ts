@@ -13,6 +13,9 @@ import { getGoal, getGoals, saveGoal } from "@/lib/goals";
 import * as lib from "@/lib/library";
 import { rank } from "@/lib/ranking";
 import { strength, yearWeeks } from "@/lib/squares";
+import { getQuiz, answerQuiz, keepQuiz, quizKey, voidQuestion } from "@/lib/quiz";
+import { questionsIn } from "@/lib/quiz-score";
+import { cleanRules, detailOf, rulesOf, scoreBy, unitOf } from "@/lib/rules";
 import * as reads from "@/lib/reading";
 
 let db: Db;
@@ -20,7 +23,7 @@ const add = async (owner: string, title: string) => (await lib.addBooks(db, owne
 const check = (who: string, more: Partial<c.CheckinInput> = {}) =>
   c.saveCheckin(db, who, { id: crypto.randomUUID(), bookId: "", minutes: 0, pages: 0, chapters: 0, note: "", yesterday: false, blocks: 0, ...more });
 const goal = { unit: "capitulos", perDay: 2, chapters: 10, names: "", done: 0 };
-const plan = { name: "Férias", metric: "minutos", startsOn: today(), endsOn: addDays(today(), 7) };
+const plan = { name: "Férias", rules: { minuto: 1 }, startsOn: today(), endsOn: addDays(today(), 7) };
 
 /** Ana e bia são da mesma família. O caio é amigo da ana. A duda não conhece ninguém. */
 beforeEach(async () => {
@@ -112,7 +115,7 @@ test("o livro do check-in só aparece para quem pode ver", async () => {
   expect(await c.getFeed(db, "duda")).toEqual([]);
 });
 
-test("desafio: só entra quem foi chamado e aceitou", async () => {
+test("disputa: só entra quem foi chamado e aceitou", async () => {
   const id = await c.createChallenge(db, "ana", { ...plan, people: ["bia", "caio", "duda"] });
   expect(await c.getChallengeInvites(db, "duda")).toEqual([]);
   await expect(c.answerChallenge(db, "duda", id, true)).rejects.toThrow("não vale");
@@ -164,4 +167,56 @@ test("os quadradinhos vão até hoje e ficam mais fortes com mais leitura", () =
   expect([weeks.length, weeks[0]![0], weeks.at(-1)]).toEqual([53, "2025-12-28", ["2026-12-27", "2026-12-28", "2026-12-29"]]);
   const none = { minutes: 0, pages: 0, chapters: 0, goalMet: false };
   expect([undefined, none, { ...none, chapters: 1 }, { ...none, goalMet: true }, { ...none, minutes: 60 }].map(strength)).toEqual([0, 1, 2, 3, 4]);
+});
+
+test("as regras da disputa dizem o que conta e quanto vale", async () => {
+  await expect(c.createChallenge(db, "ana", { ...plan, rules: {}, people: [] })).rejects.toThrow("Escolha o que vale");
+  expect([cleanRules({ pagina: 0 }), cleanRules({ pagina: 1.5 }), cleanRules({ pagina: Number.NaN }), cleanRules({ outra: 5 })]).toEqual([null, null, null, null]);
+  await check("ana", { minutes: 40, pages: 30, chapters: 2 });
+  const id = await c.createChallenge(db, "ana", { ...plan, rules: { pagina: 2, dia: 10 }, people: [] });
+  const [ana] = (await c.getChallenge(db, "ana", id))!.scores;
+  expect(ana!.pontos).toBe(70);
+  expect(detailOf({ pagina: 2, dia: 10 }, ana!)).toBe("30 páginas, 1 dia");
+  // As disputas criadas antes das regras seguem a medida que guardavam.
+  expect(scoreBy(rulesOf({ metric: "minutos", rules: null }), ana!)).toBe(40);
+  expect([unitOf({ pagina: 1 }).many, unitOf({ pagina: 2 }).many]).toEqual(["páginas", "pontos"]);
+});
+
+test("quiz: só quem leu responde, uma vez, e vale na disputa", async () => {
+  const work = { title: "Dom Casmurro", author: "Machado de Assis" };
+  const [{ id: bookId }] = (await lib.addBooks(db, "ana", [work])) as [{ id: string }];
+  const questions = [0, 1, 2].map((n) => ({ text: `P${n}`, options: ["a", "b", "c", "d"], answer: n }));
+  await expect(answerQuiz(db, "ana", bookId, [0, 1, 2])).rejects.toThrow("marcar o livro como lido");
+  await reads.startReading(db, "ana", bookId);
+  await reads.finishReading(db, "ana", bookId);
+  expect(await getQuiz(db, "ana", work)).toEqual({ state: "new" });
+  await keepQuiz(db, work, []);
+  expect(await getQuiz(db, "ana", work)).toEqual({ state: "unknown" });
+  await keepQuiz(db, work, questions);
+  await keepQuiz(db, work, []);
+  const open = await getQuiz(db, "ana", work);
+  expect(open).toMatchObject({ state: "open" });
+  expect(JSON.stringify(open)).not.toContain("answer");
+  await expect(answerQuiz(db, "ana", bookId, [0, 1])).rejects.toThrow("Responda todas");
+  await expect(voidQuestion(db, "ana", bookId, 0)).rejects.toThrow("Responda ao quiz");
+  await answerQuiz(db, "ana", bookId, [0, 1, 3]);
+  await answerQuiz(db, "ana", bookId, [0, 1, 2]);
+  expect(await getQuiz(db, "ana", work)).toMatchObject({ state: "done", right: 2, total: 3 });
+  const id = await c.createChallenge(db, "ana", { ...plan, rules: { quiz: 10 }, people: [] });
+  const points = async () => (await c.getChallenge(db, "ana", id))!.scores[0]!.pontos;
+  expect(await points()).toBe(20);
+  await voidQuestion(db, "ana", bookId, 0);
+  expect(await points()).toBe(10);
+  // Livro terminado fora do período não soma.
+  await db.update(schema.reading).set({ startedAt: new Date("2020-01-01"), finishedAt: new Date("2020-01-02") });
+  expect(await points()).toBe(0);
+  expect(quizKey({ title: "Dom Casmurro ", author: "Assis, Machado de" })).toBe(quizKey(work));
+});
+
+test("lê as perguntas da IA e recusa as incompletas", () => {
+  const good = (n: number) => ({ pergunta: `P${n}`, certa: "sim", erradas: ["a", "b", "c"] });
+  const read = questionsIn(JSON.stringify({ perguntas: [good(1), good(2), { ...good(3), erradas: ["a", "a", "b"] }, good(4)] }));
+  expect(read.map((q) => q.text)).toEqual(["P1", "P2", "P4"]);
+  expect(read.every((q) => q.options[q.answer] === "sim")).toBe(true);
+  expect([questionsIn(JSON.stringify({ perguntas: [good(1)] })), questionsIn("não sei")]).toEqual([[], []]);
 });
