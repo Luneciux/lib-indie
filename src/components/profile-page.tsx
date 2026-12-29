@@ -170,25 +170,6 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
         </section>
       )}
 
-      {[
-        ...(p.reading.length ? [{ key: "reading", label: "Lendo agora", books: p.reading }] : []),
-        ...KINDS.map(({ key, label }) => ({ key, label: p.isMe ? { read: "Já li", wants: "Quero ler", has: "Meus livros" }[key] : label, books: p.books[key] })),
-      ].map(({ key, label, books }) => (
-        <section key={key} className="reel">
-          <h2>{label}</h2>
-          {books.length === 0 ? (
-            <p className="hint">{EMPTY[key as keyof typeof EMPTY]}</p>
-          ) : (
-            <MoreList label={`${label} ${p.id}`} step={12}>
-              {books.map((b) => (
-                <li key={b.key}>
-                  <BookOf book={b} mine={!p.isFriend} />
-                </li>
-              ))}
-            </MoreList>
-          )}
-        </section>
-      ))}
       {p.email && (
         <section className="card">
           <h2>Conta</h2>
@@ -201,6 +182,26 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
           <SignOut />
         </section>
       )}
+
+      {[
+        ...(p.reading.length ? [{ key: "reading", label: "Lendo agora", books: p.reading }] : []),
+        ...KINDS.map(({ key, label }) => ({ key, label: p.isMe ? { read: "Já li", wants: "Quero ler", has: "Meus livros" }[key] : label, books: p.books[key] })),
+      ].map(({ key, label, books }) => (
+        <section key={key} className="group">
+          <h2>{label}</h2>
+          {books.length === 0 ? (
+            <p className="hint">{EMPTY[key as keyof typeof EMPTY]}</p>
+          ) : (
+            <MoreList label={`${label} ${p.id}`} step={key === "has" ? 24 : 12} className="shelf tight" endless={key === "has"}>
+              {books.map((b) => (
+                <li key={b.key}>
+                  <BookOf book={b} mine={!p.isFriend} />
+                </li>
+              ))}
+            </MoreList>
+          )}
+        </section>
+      ))}
     </Screen>
   );
 }
