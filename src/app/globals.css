@@ -297,7 +297,8 @@ details[open] { display: grid; gap: .9rem; }
 .fan .cover { width: 3rem; border-radius: .4rem; box-shadow: 0 0 0 2px var(--card), 0 .1rem .6rem #14141626; }
 .fan .cover + .cover { margin-left: -1.7rem; }
 .fan:empty { border: 1px dashed var(--field); border-radius: .4rem; }
-.chooser { display: grid; gap: 1rem; }
+.chooser { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.rows > .divider { padding-top: .4rem; color: var(--soft); font-size: .9rem; }
 
 .finder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; margin-bottom: 1rem; }
 .finder .button { width: auto; }

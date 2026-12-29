@@ -7,6 +7,7 @@ import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
 import { formatDate } from "@/lib/dates";
+import { getSources } from "@/lib/list-sources";
 import { getReadShelf, readingOf } from "@/lib/reading";
 import { requireUser } from "@/lib/session";
 
@@ -16,6 +17,7 @@ export default async function EstouLendo() {
   const shelf = await getReadShelf(getDb(), user.id);
   const books = readingOf(shelf);
   const others = shelf.filter((b) => !b.reading).map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }));
+  const sources = await getSources(getDb(), user.id, others, "estou-lendo");
   return (
     <Screen block back="/listas" title="Estou lendo" tagline={`${books.length} ${books.length === 1 ? "livro" : "livros"}`}>
       {books.length > 0 && (
@@ -48,7 +50,7 @@ export default async function EstouLendo() {
           Adicionar um livro
         </Link>
       ) : (
-        <ListPicker add={startMany} startOpen={books.length === 0} books={others} />
+        <ListPicker add={startMany} startOpen={books.length === 0} books={others} sources={sources} />
       )}
     </Screen>
   );

@@ -7,7 +7,9 @@ import * as schema from "@/db/schema";
 import { friendsOfMine } from "@/lib/friends";
 import * as owners from "@/lib/house-owner";
 import * as lib from "@/lib/library";
+import { getSources } from "@/lib/list-sources";
 import * as lists from "@/lib/lists";
+import { setRead } from "@/lib/reading";
 import { titleKey } from "@/lib/title";
 
 let db: Db;
@@ -248,6 +250,19 @@ test("listas são pessoais, só aceitam livros visíveis e não apagam livros", 
   expect(await names()).toEqual([]);
   await lists.deleteList(db, "ana", list);
   expect(await lib.getShelf(db, "ana")).toHaveLength(1);
+});
+
+test("filtro por outra lista: vale a obra, sem a própria lista nem as que não têm nada para somar", async () => {
+  const [a, copy, b] = (await lib.addBooks(db, "ana", [{ title: "Iracema" }, { title: "IRACEMA" }, { title: "Helena" }])).map((x) => x.id);
+  const [from, to, empty] = [await lists.createList(db, "ana", "2025"), await lists.createList(db, "ana", "2026"), await lists.createList(db, "ana", "Vazia")];
+  await lists.setInList(db, "ana", from, [a!], true);
+  await lists.setInList(db, "ana", to, [b!], true);
+  await setRead(db, "ana", [b!], []);
+  const books = await lib.getShelf(db, "ana");
+  const found = await getSources(db, "ana", books, to);
+  expect(found.map((s) => [s.name, [...s.bookIds].sort()])).toEqual([["Já li", [b]], ["2025", [a!, copy!].sort()]]);
+  expect(found.some((s) => s.id === empty)).toBe(false);
+  expect(await getSources(db, "bia", books, "")).toEqual([]);
 });
 
 test("capa e gênero: procurados uma vez, sem trocar o que a pessoa escolheu", async () => {

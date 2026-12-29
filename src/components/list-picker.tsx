@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import type { Source } from "@/lib/list-sources";
 import { titleKey } from "@/lib/title";
 import { Cover } from "./cover";
 
@@ -8,15 +9,20 @@ type Item = { id: string; title: string; author: string; coverUrl: string | null
 
 type Props = {
   books: Item[];
+  /** As minhas outras listas que têm algum destes livros. */
+  sources: Source[];
   startOpen: boolean;
   /** Põe os escolhidos na lista. */
   add: (bookIds: string[]) => Promise<{ error?: string }>;
 };
 
 /** Escolhe vários livros da estante para pôr na lista de uma vez. */
-export function ListPicker({ books, startOpen, add }: Props) {
+export function ListPicker({ books, sources, startOpen, add }: Props) {
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
+  /** Vazio: a estante toda. */
+  const [view, setView] = useState("");
+  /** Na ordem em que foram escolhidos. */
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -30,18 +36,48 @@ export function ListPicker({ books, startOpen, add }: Props) {
     );
 
   const wanted = titleKey(query);
-  const shown = books.filter((b) => titleKey(b.title + b.author).includes(wanted));
+  const views = [
+    { id: "", name: "Toda a estante", bookIds: books.map((b) => b.id) },
+    ...(chosen.size ? [{ id: "selecionados", name: "Selecionados", bookIds: [...chosen] }] : []),
+    ...sources,
+  ];
+  const current = views.find((v) => v.id === view) ?? views[0]!;
+  const inView = new Set(current.bookIds);
+  const matches = (b: Item) => inView.has(b.id) && titleKey(b.title + b.author).includes(wanted);
+  // Os escolhidos vêm primeiro.
+  const picked = [...chosen].flatMap((id) => books.find((b) => b.id === id && matches(b)) ?? []);
+  const rest = books.filter((b) => !chosen.has(b.id) && matches(b));
+  const fromList = current.id !== "" && current.id !== "selecionados";
   const toggle = (id: string) => {
     const next = new Set(chosen);
     if (!next.delete(id)) next.add(id);
     setChosen(next);
   };
+  const toggleAll = () => {
+    const next = new Set(chosen);
+    if (rest.length) for (const b of rest) next.add(b.id);
+    else for (const b of picked) next.delete(b.id);
+    setChosen(next);
+  };
+  const row = (b: Item) => (
+    <li key={b.id}>
+      <label className="row">
+        <Cover title={b.title} author={b.author} url={b.coverUrl} />
+        <span>
+          <b>{b.title}</b>
+          <small>{b.author}</small>
+        </span>
+        <input type="checkbox" checked={chosen.has(b.id)} onChange={() => toggle(b.id)} />
+      </label>
+    </li>
+  );
   const save = () =>
     start(async () => {
       const result = await add([...chosen]);
       if (result.error) return setError(result.error);
       setChosen(new Set());
       setQuery("");
+      setView("");
       setOpen(false);
     });
 
@@ -55,20 +91,26 @@ export function ListPicker({ books, startOpen, add }: Props) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {shown.length === 0 && <p className="empty">Nenhum livro com esse nome.</p>}
+      {views.length > 1 && (
+        <div className="chips" role="group" aria-label="De qual lista">
+          {views.map((v) => (
+            <button key={v.id} type="button" aria-pressed={v.id === current.id} onClick={() => setView(v.id)}>
+              {v.name} <small>{v.bookIds.length}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {picked.length + rest.length === 0 && <p className="empty">Nenhum livro com esse nome{current.id && " aqui"}.</p>}
+      {fromList && picked.length + rest.length > 1 && (
+        <button type="button" className="button quiet toggle-all" onClick={toggleAll}>
+          {rest.length ? "Marcar todos" : "Desmarcar todos"} desta lista
+        </button>
+      )}
       <ul className="rows">
-        {shown.map((b) => (
-          <li key={b.id}>
-            <label className="row">
-              <Cover title={b.title} author={b.author} url={b.coverUrl} />
-              <span>
-                <b>{b.title}</b>
-                <small>{b.author}</small>
-              </span>
-              <input type="checkbox" checked={chosen.has(b.id)} onChange={() => toggle(b.id)} />
-            </label>
-          </li>
-        ))}
+        {picked.length > 0 && rest.length > 0 && <li className="divider">Selecionados</li>}
+        {picked.map(row)}
+        {picked.length > 0 && rest.length > 0 && <li className="divider">{current.name}</li>}
+        {rest.map(row)}
       </ul>
       {error && (
         <p className="error" role="alert">

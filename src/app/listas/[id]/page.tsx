@@ -8,6 +8,7 @@ import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
 import { getShelf } from "@/lib/library";
+import { getSources } from "@/lib/list-sources";
 import { getLists } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 
@@ -18,6 +19,8 @@ export default async function Lista({ params }: { params: Promise<{ id: string }
   const list = lists.find((l) => l.id === id);
   if (!list) notFound();
   const inside = new Set(list.books.map((b) => b.id));
+  const others = shelf.filter((b) => !inside.has(b.id)).map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }));
+  const sources = await getSources(getDb(), user.id, others, list.id);
 
   return (
     <Screen
@@ -72,9 +75,8 @@ export default async function Lista({ params }: { params: Promise<{ id: string }
         <ListPicker
           add={addToList.bind(null, list.id)}
           startOpen={list.books.length === 0}
-          books={shelf
-            .filter((b) => !inside.has(b.id))
-            .map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))}
+          books={others}
+          sources={sources}
         />
       )}
       {list.books.length > 0 && <p className="hint">Para tirar um livro, abra ele e toque em Listas no menu.</p>}
