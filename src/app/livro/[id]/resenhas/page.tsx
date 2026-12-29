@@ -70,11 +70,13 @@ export default async function Resenhas({ params }: { params: Promise<{ id: strin
       {people.map(({ userId, name, image, essay, review }) => (
         <section key={userId} className="card reviews opinion">
           <header>
-            <Avatar name={name} image={image} />
-            <span>
-              <b>{userId === user.id ? "Você" : name}</b>
-              <small>{formatDate((essay ?? review)!.updatedAt)}</small>
-            </span>
+            <Link href={`/perfil/${userId}`} className="who">
+              <Avatar name={name} image={image} />
+              <span>
+                <b>{userId === user.id ? "Você" : name}</b>
+                <small>{formatDate((essay ?? review)!.updatedAt)}</small>
+              </span>
+            </Link>
             {review && <b className="score">{formatScore(review.score)}</b>}
           </header>
           {essay && (

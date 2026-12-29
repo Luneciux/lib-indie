@@ -199,6 +199,9 @@ export function FriendMap({ planets }: { planets: Planet[] }) {
                           </>
                         }
                       >
+                        <Link href={`/perfil/${person.id}`} className="link">
+                          Ver perfil
+                        </Link>
                         <BooksOf person={person} mine={p.kind === "minha"} />
                       </Sheet>
                     </div>

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, loan, reading, review, user } from "@/db/schema";
-import { getFamilies, getFriends, getShelf } from "./library";
+import { getFamilies, getFriends, getShelf, type ShelfBook } from "./library";
 import { essaysOf } from "./essays";
 import { reviewsOf } from "./reading";
 import { average } from "./review-score";
@@ -95,20 +95,20 @@ export async function recommendations(db: Db, userId: string, friends: Friend[])
 
 // ---- Leu, quer ler e tem ----
 
-export type PersonBook = { key: string; title: string; author: string; coverUrl: string | null; href: string | null; score: number | null; reading: boolean; /** Já temos na nossa estante. */ owned: boolean };
+export type PersonBook = { key: string; title: string; author: string; coverUrl: string | null; href: string | null; score: number | null; reading: boolean; genre: string; /** Já temos na nossa estante. */ owned: boolean };
 export type PersonBooks = { id: string; name: string; image: string | null; read: PersonBook[]; wants: PersonBook[]; has: PersonBook[] };
 const MOST = 40;
 
 type Wish = Awaited<ReturnType<typeof getWishes>>[number];
 /** O que a pessoa quer ler e ainda não leu. */
-const wantsOf = (id: string, wishes: Wish[], read: PersonBook[], owned: Set<string>, find: (key: string) => string | null): PersonBook[] =>
+const wantsOf = (id: string, wishes: Wish[], read: PersonBook[], owned: Set<string>, find: (key: string) => string | null, most: number): PersonBook[] =>
   wishes
     .filter((w) => w.userId === id && !read.some((r) => r.key === w.key))
-    .slice(0, MOST)
-    .map(({ key, title, author, coverUrl }) => ({ key, title, author, coverUrl, href: find(key), score: null, reading: false, owned: owned.has(key) }));
+    .slice(0, most)
+    .map(({ key, title, author, coverUrl }) => ({ key, title, author, coverUrl, href: find(key), score: null, reading: false, genre: "", owned: owned.has(key) }));
 
-export async function getFriendBooks(db: Db, userId: string): Promise<PersonBooks[]> {
-  const friends = await friendsOfMine(db, userId);
+export async function getFriendBooks(db: Db, userId: string, most = MOST, only?: string): Promise<PersonBooks[]> {
+  const friends = (await friendsOfMine(db, userId)).filter((f) => !only || f.id === only);
   const [shelves, wishes, mine] = await Promise.all([
     Promise.all(friends.map((f) => friendShelf(db, userId, f))),
     getWishes(db, friends.map((f) => f.id)),
@@ -126,9 +126,10 @@ export async function getFriendBooks(db: Db, userId: string): Promise<PersonBook
       href: href(b.id),
       score: b.score,
       reading: b.reading,
+      genre: b.genre,
       owned: b.owned,
     });
-    const read = shelf.filter((b) => b.read).slice(0, MOST).map(show);
+    const read = shelf.filter((b) => b.read).slice(0, most).map(show);
     return {
       id,
       name,
@@ -137,28 +138,21 @@ export async function getFriendBooks(db: Db, userId: string): Promise<PersonBook
       wants: wantsOf(id, wishes, read, owned, (key) => {
         const here = shelf.find((b) => titleKey(b.title) === key);
         return here ? href(here.id) : null;
-      }),
+      }, most),
       // O que ainda não temos vem primeiro.
       has: shelf
         .filter((b) => b.copyId)
         .sort((a, b) => Number(a.owned) - Number(b.owned))
-        .slice(0, MOST)
+        .slice(0, most)
         .map(show),
     };
   });
 }
 
-// ---- Mapa ----
-
-export type Planet = { kind: "minha" | "amigo"; id: string; name: string; people: PersonBooks[] };
-
-/** A minha primeira família no meio, e em volta os amigos que não são dela. */
-export async function getFriendMap(db: Db, userId: string, friends: PersonBooks[]): Promise<Planet[]> {
-  const [families, shelf] = await Promise.all([getFamilies(db, userId), getShelf(db, userId)]);
-  const mine = families[0] ?? null;
-  const ids = mine?.members.map((m) => m.id) ?? [userId];
-  const sharing = mine ? mine.members.filter((m) => m.sharesBooks || m.id === userId).map((m) => m.id) : ids;
-  const books = shelf.filter((b) => sharing.includes(b.ownerId));
+/** O que estas pessoas da minha família, ou eu, leram, querem ler e têm. Só entram os livros de `books`. */
+export async function getFamilyBooks(db: Db, userId: string, ids: string[], books?: ShelfBook[], most = MOST): Promise<PersonBooks[]> {
+  const shelf = await getShelf(db, userId);
+  books ??= shelf;
   const [accounts, reviews, readings, wishes] = await Promise.all([
     db.select({ id: user.id, name: user.name, image: user.image }).from(user).where(inArray(user.id, ids)).orderBy(user.name),
     db.select({ userId: review.userId, bookId: review.bookId, score: review.score }).from(review).where(inArray(review.userId, ids)).orderBy(desc(review.score)),
@@ -179,12 +173,13 @@ export async function getFriendMap(db: Db, userId: string, friends: PersonBooks[
     href: `/livro/${b.id}`,
     score: null,
     reading: false,
+    genre: b.genre,
     owned: true,
     ...extra,
   });
   // A mesma obra em dois exemplares aparece uma vez.
-  const once = (all: PersonBook[]) => groupWorks(all).map((same) => same[0]!).slice(0, MOST);
-  const people = accounts.map((a): PersonBooks => {
+  const once = (all: PersonBook[]) => groupWorks(all).map((same) => same[0]!).slice(0, most);
+  return accounts.map((a): PersonBooks => {
     const read = once(
       [
         ...readings.filter((r) => r.userId === a.id && !r.finishedAt).map((r) => ({ bookId: r.bookId, extra: { reading: true } })),
@@ -201,10 +196,24 @@ export async function getFriendMap(db: Db, userId: string, friends: PersonBooks[
       wants: wantsOf(a.id, wishes, read, owned, (key) => {
         const here = books.find((b) => titleKey(b.title) === key);
         return here ? `/livro/${here.id}` : null;
-      }),
+      }, most),
       has: once(books.filter((b) => b.ownerId === a.id).map((b) => show(b))),
     };
   });
+}
+
+// ---- Mapa ----
+
+export type Planet = { kind: "minha" | "amigo"; id: string; name: string; people: PersonBooks[] };
+
+/** A minha primeira família no meio, e em volta os amigos que não são dela. */
+export async function getFriendMap(db: Db, userId: string, friends: PersonBooks[]): Promise<Planet[]> {
+  const [families, shelf] = await Promise.all([getFamilies(db, userId), getShelf(db, userId)]);
+  const mine = families[0] ?? null;
+  const ids = mine?.members.map((m) => m.id) ?? [userId];
+  const sharing = mine ? mine.members.filter((m) => m.sharesBooks || m.id === userId).map((m) => m.id) : ids;
+  const books = shelf.filter((b) => sharing.includes(b.ownerId));
+  const people = await getFamilyBooks(db, userId, ids, books);
   return [
     { kind: "minha", id: mine?.id ?? "eu", name: mine?.name ?? "Você", people },
     ...friends.filter((f) => !ids.includes(f.id)).map((f): Planet => ({ kind: "amigo", id: f.id, name: f.name, people: [f] })),

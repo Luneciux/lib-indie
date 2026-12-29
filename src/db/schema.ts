@@ -299,6 +299,22 @@ export const person = pgTable(
   (t) => [index("person_owner_idx").on(t.ownerId)],
 );
 
+// ---- Perfil ----
+
+/** O que a pessoa conta dela. O nome e o endereço da foto ficam em user, onde todas as telas já leem. */
+export const profile = pgTable("profile", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  about: text("about").notNull().default(""),
+  /** O id é sorteado a cada foto: quem não vê a pessoa não descobre o endereço. */
+  photoId: uuid("photo_id").unique(),
+  photo: bytes("photo"),
+  /** A foto que veio da conta Google, para poder voltar a ela. */
+  accountImage: text("account_image"),
+  updatedAt: now("updated_at"),
+});
+
 // ---- Livros ----
 
 export const book = pgTable(

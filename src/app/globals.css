@@ -1008,6 +1008,34 @@ a.card.notice small { color: var(--soft); }
 .story-side { position: absolute; inset: 0 60% 0 0; padding: 0; border: 0; border-radius: 1.4rem; background: none; cursor: pointer; }
 .story-side.next { inset: 0 0 0 40%; }
 .story-side:disabled { cursor: default; }
+/* O contorno do teclado na metade da imagem parecia um defeito: no lugar dele, acende a seta. */
+.story-side:focus-visible { outline: none; }
+.story-side::after { content: "‹"; position: absolute; top: 50%; left: .7rem; translate: 0 -50%; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding-bottom: .25rem; border-radius: 50%; background: #17171a99; color: #fff; font-size: 1.7rem; line-height: 1; opacity: 0; transition: opacity .25s; }
+.story-side.next::after { content: "›"; left: auto; right: .7rem; }
+.story-side:not(:disabled):focus-visible::after { opacity: 1; }
+@media (hover: hover) { .story-side:not(:disabled):hover::after { opacity: 1; } }
+
+/* Tela cheia: a cor da imagem cobre tudo, e em tela larga as capas passam dos lados. */
+.full-stage { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; overflow: hidden; transition: background .6s; }
+.full-stage:focus { outline: none; }
+.full-stage::backdrop { background: #0f0f11; }
+.full-stage .story { grid-column: 2; width: min(100vw, calc(100dvh * 9 / 16)); }
+.full-stage .story canvas { border-radius: 0; box-shadow: none; }
+.full-stage > .round { position: absolute; top: 1rem; right: 1rem; z-index: 2; background: #17171a99; color: #fff; }
+.full-stage :is(.story-steps, .round, .story-side::after) { transition: opacity .4s; }
+.full-stage[data-idle] { cursor: none; }
+.full-stage[data-idle] .story-side { cursor: none; }
+.full-stage[data-idle] :is(.story-steps, .round:not(:focus-visible)), .full-stage[data-idle] .story-side::after { opacity: 0; }
+.cover-drift { display: none; }
+@media (min-aspect-ratio: 1 / 1) {
+  .cover-drift { grid-row: 1; grid-column: 1; align-self: stretch; display: flex; justify-content: flex-end; gap: 1.6vw; min-height: 0; height: 100dvh; padding: 0 2vw; overflow: hidden; opacity: .5; -webkit-mask: linear-gradient(to left, transparent, #000 45%); mask: linear-gradient(to left, transparent, #000 45%); }
+  .cover-drift.right { grid-column: 3; justify-content: flex-start; -webkit-mask-image: linear-gradient(to right, transparent, #000 45%); mask-image: linear-gradient(to right, transparent, #000 45%); }
+  .cover-drift > div { flex: none; width: 9vw; height: max-content; animation: cover-drift var(--time) linear infinite; }
+  .cover-drift > div:nth-child(even) { animation-direction: reverse; }
+  .cover-drift .cover { margin-bottom: 1.6vw; }
+}
+@keyframes cover-drift { to { transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) { .cover-drift > div { animation: none; } }
 .retro-send { display: grid; gap: .6rem; justify-items: center; width: min(100%, 22rem); text-align: center; }
 
 /* Planos de leitura e Bíblia */
@@ -1118,3 +1146,21 @@ progress.thick { height: .55rem; margin: 0; }
 .news li.fresh { padding-left: .8rem; border-left: 3px solid var(--main); }
 .news small { display: flex; align-items: center; gap: 1rem; }
 .news small a { padding: .5rem 0; color: var(--ink); }
+
+/* Perfil */
+.profile { display: grid; justify-items: center; gap: .6rem; text-align: center; }
+.profile .avatar, .crop-now .avatar { width: 7.5rem; height: 7.5rem; font-size: 2.8rem; }
+.head > .profile { padding-bottom: 1.6rem; }
+.profile h1 { font-size: 2.1rem; overflow-wrap: anywhere; }
+.profile .about-me { max-width: 34rem; white-space: pre-line; overflow-wrap: anywhere; }
+.profile .chips { justify-content: center; }
+.profile .chips > * { min-height: 2.2rem; display: flex; align-items: center; padding: .1rem .9rem; border: 1px solid var(--glass-line); border-radius: 2rem; background: var(--glass); font-size: .88rem; }
+.profile-link { justify-self: center; }
+.who { flex: 1; display: flex; align-items: center; gap: .8rem; text-decoration: none; }
+.who > span { display: grid; line-height: 1.3; }
+.crop-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; }
+.crop { position: relative; width: min(16rem, 100%); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; background: var(--wash); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.crop img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+/* Seis abas em tela estreita. */
+@media (max-width: 380px) { .tabs a:not([aria-current]) { min-width: 2.5rem; } }
+@media (max-width: 420px) { .tabs { gap: 0; padding: .3rem; } .tabs a { min-width: 2.75rem; padding: 0 .4rem; gap: .35rem; font-size: .85rem; } .tabs a[aria-current] { padding: 0 .75rem; } }
