@@ -1,3 +1,4 @@
+import { Mark } from "./mark";
 import { Nav } from "./nav";
 
 /** Aparece no toque, enquanto a tela de verdade não chega. */
@@ -8,7 +9,9 @@ export function LoadingScreen() {
         <div className="head block">
           <header className="top">
             <span className="ghost" />
-            <span className="mark">estante</span>
+            <span className="mark">
+              <Mark />
+            </span>
             <span className="ghost" />
           </header>
           <div className="headline">

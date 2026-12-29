@@ -8,6 +8,7 @@ import { showsBible } from "@/lib/taste";
 import { isAdmin, recordVisit } from "@/lib/usage";
 import { Bell } from "./bell";
 import { InstallSteps } from "./install-app";
+import { Mark } from "./mark";
 import { Nav } from "./nav";
 import { Dots, Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
@@ -90,7 +91,7 @@ export async function Screen({ block, title, tagline, back, hero, menu, children
               <Bell />
             )}
             <Link href="/" className="mark">
-              estante
+              <Mark />
             </Link>
             {menu ?? <AppMenu />}
           </header>

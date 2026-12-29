@@ -5,6 +5,7 @@ import { cancelFamilyRequest, cancelHouseRequest, setSolo } from "@/app/actions"
 import { ActionForm } from "@/components/action-form";
 import { HouseForm } from "@/components/house-form";
 import { JoinForm } from "@/components/join-form";
+import { Mark } from "@/components/mark";
 import { Notices } from "@/components/notices";
 import { getDb } from "@/db";
 import { getHousehold, getNotices } from "@/lib/library";
@@ -76,7 +77,9 @@ export default async function Casa({ searchParams }: Props) {
 
   const page = (title: string, content: ReactNode, back: string | null) => (
     <main className="welcome start">
-      <span className="mark">estante</span>
+      <span className="mark">
+        <Mark />
+      </span>
       <h1>{title}</h1>
       {content}
       {back && (

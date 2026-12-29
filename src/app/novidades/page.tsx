@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { FeatureGroups } from "@/components/feature-groups";
+import { Mark } from "@/components/mark";
 import { Screen } from "@/components/screen";
 import { formatDay } from "@/lib/dates";
 import { getDb } from "@/db";
@@ -60,7 +61,7 @@ const Visitor = ({ children }: { children: ReactNode }) => (
     <div className="head block">
       <header className="landing-top">
         <Link href="/" className="mark">
-          estante
+          <Mark />
         </Link>
         <Link href="/entrar" className="button quiet small">
           Entrar
