@@ -4,6 +4,7 @@ import { classify } from "./genres";
 import { formatScore } from "./review-score";
 import type { ShelfItem } from "./shelf-filter";
 import { sameWriter } from "./shelf-groups";
+import type { Taste } from "./taste";
 import { groupWorks } from "./title";
 
 /** O que já li ou estou lendo. A nota é a minha, se avaliei. */
@@ -35,7 +36,7 @@ function countEach(names: string[]) {
  * Livros que já estão nas casas da família e ainda não li, dos que mais combinam com a gente aos mais novos.
  * Contam as minhas notas, as da família e o que mais tem nas estantes.
  */
-export function nextReads(items: Item[], reads: MyRead[]): NextRead[] {
+export function nextReads(items: Item[], reads: MyRead[], taste: Taste | null = null): NextRead[] {
   const mine = new Map(reads.map((r) => [r.bookId, r.score]));
   const works = groupWorks(items);
   const liked = works.flatMap((copies) => {
@@ -63,6 +64,12 @@ export function nextReads(items: Item[], reads: MyRead[]): NextRead[] {
       if (others) reasons.push({ points: Math.min(others, 5) * 0.4, why: `A família tem ${others + 1} livros de ${book.author}` });
       const share = book.genre ? genres.get(book.genre)! / works.length : 0;
       if (share >= 0.1) reasons.push({ points: share * 1.5, why: `${book.genre}, que a família tem bastante` });
+      // O que a pessoa contou no perfil de leitor.
+      const loved = taste?.authors.find((a) => sameWriter(a, book.author));
+      if (loved) reasons.push({ points: 3, why: `De ${book.author}, que você ama` });
+      if (taste?.genres.includes(book.genre)) reasons.push({ points: 1.2, why: `${book.genre}, que você gosta de ler` });
+      const theme = book.themes.filter((t) => taste?.themes.includes(t));
+      if (theme.length) reasons.push({ points: theme.length * 0.6, why: `Fala de ${theme[0]!.toLowerCase()}, como você gosta` });
       const best = reasons.reduce((a, b) => (b.points > a.points ? b : a), { points: 0, why: "Esperando você na estante" });
       const sum = reasons.reduce((total, r) => total + r.points, 0);
       // O que a família não gostou vai para o fim.
@@ -127,6 +134,13 @@ function favorites(works: Item[][], reads: MyRead[], name: (book: Item) => strin
   return found.sort((a, b) => b.weight - a.weight);
 }
 
+/** Põe na frente o que a pessoa disse que gosta, mesmo que ainda não tenha nenhum livro assim. */
+function withTaste(found: ReturnType<typeof favorites>, chosen: string[], same: (a: string, b: string) => boolean) {
+  const all = found.map((f) => ({ ...f, said: chosen.some((c) => same(c, f.name)) }));
+  const missing = chosen.filter((c) => !found.some((f) => same(c, f.name))).map((name) => ({ name, weight: 0, best: "", top: 0, said: true }));
+  return [...all, ...missing].map((f) => (f.said ? { ...f, weight: f.weight + 4 } : f)).sort((a, b) => b.weight - a.weight);
+}
+
 export type ToBuy = { title: string; author: string; coverUrl: string; why: string };
 
 /** Só edições em português e com capa, com o título delas. */
@@ -147,10 +161,10 @@ const PAGES = 8;
  * Livros que ninguém da família tem: dos autores e gêneros de que ela mais gosta, os mais procurados em português.
  * Cada página soma os próximos autores e gêneros. A conta é a mesma desde a primeira, então nada se repete.
  */
-export async function toBuy(items: Item[], reads: MyRead[], page = 0, day = Math.floor(Date.now() / 86_400_000)): Promise<{ books: ToBuy[]; more: boolean }> {
+export async function toBuy(items: Item[], reads: MyRead[], page = 0, day = Math.floor(Date.now() / 86_400_000), taste: Taste | null = null): Promise<{ books: ToBuy[]; more: boolean }> {
   const works = groupWorks(items);
-  const authors = favorites(works, reads, (b) => b.author.split(",")[0]!.trim(), sameWriter);
-  const genres = favorites(works, reads, (b) => (SUBJECTS[b.genre] ? b.genre : ""), (a, b) => a === b);
+  const authors = withTaste(favorites(works, reads, (b) => b.author.split(",")[0]!.trim(), sameWriter), taste?.authors ?? [], sameWriter);
+  const genres = withTaste(favorites(works, reads, (b) => (SUBJECTS[b.genre] ? b.genre : ""), (a, b) => a === b), (taste?.genres ?? []).filter((g) => SUBJECTS[g]), (a, b) => a === b);
   const quoted = (text: string) => `"${text.replace(/["\\]/g, " ")}"`;
   const turn = <T>(all: T[]) => all.map((_, i) => all[(i + day) % all.length]!);
   const fresh = (docs: OpenLibraryDoc[]) => inPortuguese(docs).filter((b) => !items.some((x) => sameBook(x, b)));
@@ -158,18 +172,18 @@ export async function toBuy(items: Item[], reads: MyRead[], page = 0, day = Math
   const rounds = Math.min(PAGES, Math.max(Math.ceil(authors.length / AUTHORS), Math.ceil(genres.length / GENRES)));
   const ask = (round: number) =>
     Promise.allSettled([
-      ...authors.slice(round * AUTHORS, (round + 1) * AUTHORS).map(async ({ name, best }) =>
+      ...authors.slice(round * AUTHORS, (round + 1) * AUTHORS).map(async ({ name, best, said }) =>
         fresh(await olSearch(`author:${quoted(name)} language:por`, 12))
           .filter((b) => sameWriter(name, b.author))
           .slice(0, 6)
-          .map((b) => ({ ...b, why: `Do mesmo autor de ${best}` })),
+          .map((b) => ({ ...b, why: said ? `De ${b.author}, que você ama` : `Do mesmo autor de ${best}` })),
       ),
-      ...genres.slice(round * GENRES, (round + 1) * GENRES).map(async ({ name }) =>
+      ...genres.slice(round * GENRES, (round + 1) * GENRES).map(async ({ name, said }) =>
         // Muda a ordem todo dia, para não mostrar sempre os mesmos.
         // "fiction" pega quase tudo no catálogo: em Romance, só vale o que o app também chamaria assim.
         turn(fresh((await olSearch(`subject:${quoted(SUBJECTS[name]!)} language:por`, 60)).filter((d) => name !== "Romance" || classify(d.subject ?? []).genre === name))).map((b) => ({
           ...b,
-          why: `${name}, como os da família`,
+          why: said ? `${name}, que você gosta de ler` : `${name}, como os da família`,
         })),
       ),
     ]);

@@ -13,6 +13,7 @@ import { getBook, householdIds } from "@/lib/library";
 import { getCopies, reviewsOf } from "@/lib/reading";
 import { answeredIn, average, formatScore } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
+import { isSolo } from "@/lib/setup";
 
 /** O que cada pessoa da família achou do livro: a avaliação e a resenha dela. */
 export default async function Resenhas({ params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +22,7 @@ export default async function Resenhas({ params }: { params: Promise<{ id: strin
   const db = getDb();
   const book = await getBook(db, user.id, id);
   if (!book) notFound();
-  const [copies, family] = await Promise.all([getCopies(db, user.id, book), householdIds(db, user.id)]);
+  const [copies, family, solo] = await Promise.all([getCopies(db, user.id, book), householdIds(db, user.id), isSolo(db, user.id)]);
   const ids = copies.map((c) => c.id);
   const [reviews, essays] = await Promise.all([reviewsOf(db, ids, family), essaysOf(db, ids, family)]);
   const people = [...new Map([...essays, ...reviews].map((x) => [x.userId, x])).values()]
@@ -47,7 +48,7 @@ export default async function Resenhas({ params }: { params: Promise<{ id: strin
           {book.author && <p>{book.author}</p>}
           {score !== null && (
             <p>
-              <b className="score">{formatScore(score)}</b> <small>Nota da família</small>
+              <b className="score">{formatScore(score)}</b> <small>{solo ? "Sua nota" : "Nota da família"}</small>
             </p>
           )}
         </div>
@@ -66,7 +67,7 @@ export default async function Resenhas({ params }: { params: Promise<{ id: strin
           )}
         </div>
       )}
-      {people.length === 0 && <p className="empty">Ninguém da família falou deste livro ainda. Dá para contar por áudio, e a IA escreve a resenha.</p>}
+      {people.length === 0 && <p className="empty">{solo ? "Você ainda não falou deste livro." : "Ninguém da família falou deste livro ainda."} Dá para contar por áudio, e a IA escreve a resenha.</p>}
       {people.map(({ userId, name, image, essay, review }) => (
         <section key={userId} className="card reviews opinion">
           <header>

@@ -23,6 +23,8 @@ import * as goals from "@/lib/goals";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
+import * as setup from "@/lib/setup";
+import { saveTaste, type TasteInput } from "@/lib/taste";
 import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
@@ -321,6 +323,35 @@ export async function addHouse(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.addHouse(getDb(), userId, field(form, "familyId"), houseFrom(form)));
 }
 
+/** Pedido de quem não tem convite: morar com a pessoa, ou só entrar na família dela. */
+export async function askToJoin(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => setup.askToJoin(getDb(), userId, field(form, "personId"), field(form, "where") === "junto"));
+}
+
+export async function cancelFamilyRequest(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => setup.cancelFamilyRequest(getDb(), userId, field(form, "toId")));
+}
+
+export async function acceptFamilyRequest(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => setup.answerFamilyRequest(getDb(), userId, field(form, "fromId"), field(form, "familyId")));
+}
+
+export async function declineFamilyRequest(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => setup.answerFamilyRequest(getDb(), userId, field(form, "fromId"), null));
+}
+
+/** Guarda as respostas sobre o jeito de ler. */
+export async function saveReader(input: TasteInput): Promise<Result> {
+  return run((userId) => saveTaste(getDb(), userId, input));
+}
+
+/** Liga ou desliga o uso só como catálogo. */
+export async function setSolo(_: Result, form: FormData): Promise<Result> {
+  const result = await run((userId) => setup.setSolo(getDb(), userId, form.has("solo")));
+  if (result.error) return result;
+  redirect(safePath(field(form, "next")));
+}
+
 export async function setMyHouse(_: Result, form: FormData): Promise<Result> {
   const result = await run(async (userId) => {
     const owner = await lib.setMyHouse(getDb(), userId, field(form, "houseId"), houseFrom(form));
@@ -509,7 +540,7 @@ export async function acceptInvite(_: Result, form: FormData): Promise<Result> {
     });
   });
   if (result.error) return result;
-  redirect(familyPage(id));
+  redirect(id ? familyPage(id) : "/amigos");
 }
 
 /** Entra na casa de quem mandou o link, e nas famílias dela. */

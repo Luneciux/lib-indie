@@ -27,7 +27,7 @@ export default async function QueroLer() {
               </li>
             ))}
           </ul>
-          <p className="hint">Para tirar um livro, abra ele e toque no marcador de novo. Sua família e seus amigos também veem esta lista.</p>
+          <p className="hint">Para tirar um livro, abra ele e toque no marcador de novo. Quem é da sua família ou seu amigo no app também vê esta lista.</p>
         </>
       )}
     </Screen>

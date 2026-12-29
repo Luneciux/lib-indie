@@ -4,6 +4,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 export const NEWS: News[] = [
   { day: "2026-12-29", title: "Personagens", text: "Uma coruja, uma capivara, um astronauta: escolha um dos vinte no lugar da foto, em Editar perfil.", href: "/perfil" },
   { day: "2026-12-29", title: "Sua leitura no perfil", text: "Nível, sequência, badges, resenhas e os quadradinhos do ano, com a leitura bíblica à parte.", href: "/perfil" },
+  { day: "2026-12-29", title: "Seu perfil de leitor", text: "Conte os gêneros, os autores e o jeito que você lê. As sugestões do início passam a seguir o seu gosto.", href: "/leitor" },
+  { day: "2026-12-29", title: "Só o seu catálogo", text: "Dá para usar o app sem casa nem família: as listas entram no lugar da aba Família. Quem já tem casa liga no fim da tela Família." },
   { day: "2026-12-29", title: "Plano da Bíblia", text: "Cada capítulo é um quadradinho que acende quando você lê. Marque o que já leu e crie um plano só com o que falta.", href: "/biblia" },
   { day: "2026-12-29", title: "Planos de leitura", text: "Escolha um ritmo, como um livro por semana. O app olha as páginas, monta o seu roadmap e diz quanto ler por dia.", href: "/planos" },
   { day: "2026-12-29", title: "Perfil", text: "A sua página, com nome, foto e uma frase que você edita, e a de cada pessoa da família e amigo.", href: "/perfil" },

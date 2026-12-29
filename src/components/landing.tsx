@@ -69,7 +69,7 @@ export function Landing() {
       <section className="feature">
         <div>
           <h2>Três casas, uma biblioteca só</h2>
-          <p>Cada casa da família leva os livros dela. Tem dois exemplares do mesmo? O app mostra em qual casa está cada um.</p>
+          <p>Cada casa da família leva os livros dela. Tem dois exemplares do mesmo? O app mostra em qual casa está cada um. E, se você quiser só o seu catálogo, nem precisa de casa.</p>
         </div>
         <svg className="art art-family" viewBox="0 0 320 200" aria-hidden>
           {[50, 160, 270].map((x, i) => (
