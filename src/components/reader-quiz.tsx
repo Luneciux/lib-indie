@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition, type CSSProperties } from "react";
-import { saveLovedBooks, saveReader } from "@/app/actions";
+import { saveReader } from "@/app/actions";
 import { GENRES, THEMES } from "@/lib/genres";
 import { HABITS, PACES, readerType, SIZES, type Answer } from "@/lib/reader-type";
 import { LOVED } from "@/lib/loved-books";
@@ -10,11 +10,13 @@ import type { Taste } from "@/lib/taste";
 import { Cover } from "./cover";
 
 const STEPS = 4;
+const CHRISTIAN = "Cristianismo";
+const STYLES = GENRES.filter((g) => g !== "Outros").flatMap((g) => (g === "Religião" ? [g, CHRISTIAN] : [g]));
 /** Quantas capas aparecem no começo, e quantas entram a cada toque em mostrar mais. */
 const BATCH = 12;
 
 /** Perguntas curtas, de tocar. Dá para pular, e no fim aparece o tipo de leitor. */
-export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { initial: Taste; first: boolean; /** Só a etapa das capas, para quem já respondeu o resto. */ onlyBooks?: boolean; /** Os gêneros vieram da estante. */ guessed: boolean }) {
+export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { initial: Taste; first: boolean; /** Só as capas e os gêneros, para quem já respondeu o resto. */ onlyBooks?: boolean; /** Os gêneros vieram da estante. */ guessed: boolean }) {
   const [step, setStep] = useState(0);
   const [genres, setGenres] = useState(initial.genres);
   const [themes, setThemes] = useState(initial.themes);
@@ -47,18 +49,11 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
     const rest = LOVED.filter((b) => !shown.includes(b.id)).sort((a, b) => near(b) - near(a));
     setShown([...shown, ...rest.slice(0, BATCH).map((b) => b.id)]);
   };
-  const saveBooks = () =>
-    start(async () => {
-      const result = await saveLovedBooks(loved, christian);
-      if (result.error) setError(result.error);
-      else window.location.assign("/");
-    });
-
   const save = (skip: boolean) =>
     start(async () => {
       const result = await saveReader(skip ? { genres: [], themes: [], authors: "", pace: "", size: "", habit: "", loved: [], christian: null } : { genres, themes, authors, ...ways, loved, christian });
       if (result.error) return setError(result.error);
-      if (skip) window.location.assign("/");
+      if (skip || onlyBooks) window.location.assign("/");
       else go(STEPS);
     });
 
@@ -111,16 +106,19 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
     </>
   );
 
-  const faith = (
-    <fieldset>
-      <legend>Leitura de fé</legend>
-      <div className="chips wrap">
-        <button type="button" aria-pressed={christian} onClick={() => setChristian(!christian)}>
-          Cristianismo
-        </button>
-      </div>
-      <p className="hint">Marque para acompanhar a leitura da Bíblia no app. Só você vê esta resposta.</p>
-    </fieldset>
+  /** Cristianismo é uma opção como as outras, mas fica guardado à parte: ele abre a leitura bíblica. */
+  const styles = (
+    <>
+      {many("Gêneros", STYLES, christian ? [...genres, CHRISTIAN] : genres, (next) => {
+        setChristian(next.includes(CHRISTIAN));
+        setGenres(next.filter((g) => g !== CHRISTIAN));
+      })}
+      {christian && (
+        <p className="hint" role="status">
+          Com Cristianismo marcado, a leitura da Bíblia aparece no app.
+        </p>
+      )}
+    </>
   );
 
   if (onlyBooks)
@@ -128,15 +126,16 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
       <div className="quiz">
         <div className="quiz-step">
           {covers}
-          {faith}
+          <h2>O que você gosta de ler?</h2>
+          {styles}
         </div>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        <button type="button" className="button main" disabled={pending} onClick={() => saveBooks()}>
-          {pending ? "Salvando…" : loved.length ? `Salvar ${loved.length} ${loved.length === 1 ? "livro" : "livros"}` : "Salvar"}
+        <button type="button" className="button main" disabled={pending} onClick={() => save(false)}>
+          {pending ? "Salvando…" : "Salvar"}
         </button>
         <Link href="/" className="link">
           Voltar sem mudar
@@ -172,7 +171,7 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
           <>
             <h2>O que você gosta de ler?</h2>
             <p className="hint">{loved.length ? "Já marcamos os gêneros dos livros que você tocou. Mude como quiser." : guessed ? "Já marcamos os que mais aparecem nos seus livros. Mude como quiser." : "Marque quantos quiser."}</p>
-            {many("Gêneros", GENRES.filter((g) => g !== "Outros"), genres, setGenres)}
+            {styles}
           </>
         )}
         {step === 2 && (
@@ -192,7 +191,6 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
             {one("pace", "Seu ritmo", PACES)}
             {one("size", "Tamanho do livro", SIZES)}
             {one("habit", "Seu jeito", HABITS)}
-            {faith}
           </>
         )}
       </div>

@@ -20,7 +20,7 @@ export default async function Biblia() {
       <Screen block back="/" title="Bíblia">
         <section className="card">
           <h2>A leitura bíblica está desligada</h2>
-          <p className="hint">Ligue para marcar capítulos e montar planos. Dá para desligar depois em Meu perfil de leitor.</p>
+          <p className="hint">Ligue para marcar capítulos e montar planos. É o mesmo que marcar Cristianismo em Meu perfil de leitor, e lá dá para desmarcar.</p>
           <ActionForm action={switchBible} submit="Ligar a leitura bíblica" pendingLabel="Ligando…" hidden={{ on: "on" }} />
         </section>
       </Screen>
