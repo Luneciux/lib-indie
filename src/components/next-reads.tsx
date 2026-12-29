@@ -1,14 +1,15 @@
 import Link from "next/link";
 import type { NextRead } from "@/lib/suggestions";
 import { Cover } from "./cover";
+import { MoreList } from "./more-list";
 
-/** O que já está em casa e combina com o que gostei. */
+/** O que já está nas casas da família e combina com o que gostamos. */
 export function NextReads({ books }: { books: NextRead[] }) {
   if (!books.length) return null;
   return (
     <section className="reel">
       <h2>Para ler agora</h2>
-      <ul className="now">
+      <MoreList label="Para ler agora" step={8} className="now">
         {books.map((b) => (
           <li key={b.id}>
             <Link href={`/livro/${b.id}`} className="card now-card">
@@ -21,7 +22,7 @@ export function NextReads({ books }: { books: NextRead[] }) {
             </Link>
           </li>
         ))}
-      </ul>
+      </MoreList>
       <Link href="/listas/ja-li?ver=falta" className="more">
         Já leu algum? Marque vários de uma vez
       </Link>

@@ -558,6 +558,10 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; text-align: 
 
 /* Leitura e avaliações */
 .reel > .now > li { width: min(17rem, 80vw); }
+.reel > .now > .load { width: 7.4rem; }
+.load > button { display: grid; place-content: center; justify-items: center; gap: .5rem; width: 100%; aspect-ratio: 2 / 3; padding: .5rem; border: 1.5px dashed var(--line); border-radius: .7rem; background: none; color: var(--soft); font-size: .88rem; cursor: pointer; }
+.now > .load > button { height: 100%; aspect-ratio: auto; border-radius: 1.4rem; }
+.load svg { width: 1.5rem; height: 1.5rem; }
 .now-card { grid-template-columns: 3.6rem minmax(0, 1fr); align-items: center; gap: .9rem; height: 100%; padding: .8rem; }
 .now-card.me { border-color: var(--blue); }
 .now-card > span:last-child { display: grid; line-height: 1.3; overflow-wrap: anywhere; }

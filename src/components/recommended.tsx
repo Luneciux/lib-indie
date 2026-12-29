@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Recommendation } from "@/lib/friends";
 import { formatScore } from "@/lib/review-score";
 import { Cover } from "./cover";
+import { MoreList } from "./more-list";
 
 /** Livros bem avaliados por amigos, que ainda não temos. */
 export function Recommended({ books }: { books: Recommendation[] }) {
@@ -14,8 +15,8 @@ export function Recommended({ books }: { books: Recommendation[] }) {
           <path d="M9 5l7 7-7 7" />
         </svg>
       </Link>
-      <ul>
-        {books.slice(0, 20).map((b) => (
+      <MoreList label="Recomendados por amigos" step={12}>
+        {books.map((b) => (
           <li key={b.id}>
             <Link href={`/amigos/${b.from.id}#${b.id}`} className="tile" aria-label={`${b.title}, nota ${formatScore(b.score!)}, de ${b.from.name}`}>
               <Cover title={b.title} author={b.author} url={b.coverUrl} />
@@ -25,7 +26,7 @@ export function Recommended({ books }: { books: Recommendation[] }) {
             </Link>
           </li>
         ))}
-      </ul>
+      </MoreList>
     </section>
   );
 }

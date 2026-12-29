@@ -5,13 +5,14 @@ import { getShelfItems } from "@/lib/shelf-items";
 import { toBuy } from "@/lib/suggestions";
 
 /** Livros para comprar. Vem à parte porque o catálogo pode demorar, e a tela inicial não espera. */
-export async function GET() {
+export async function GET(request: Request) {
   const user = await currentUser();
-  if (!user) return Response.json({ books: [] }, { status: 401 });
+  if (!user) return Response.json({ books: [], more: false }, { status: 401 });
+  const page = Math.min(99, Math.max(0, Math.floor(Number(new URL(request.url).searchParams.get("pagina"))) || 0));
   const [{ items }, reads] = await Promise.all([getShelfItems(getDb(), user.id), getMyReads(getDb(), user.id)]);
   try {
-    return Response.json({ books: await toBuy(items, reads) }, { headers: { "Cache-Control": "private, max-age=3600" } });
+    return Response.json(await toBuy(items, reads, page), { headers: { "Cache-Control": "private, max-age=600" } });
   } catch {
-    return Response.json({ books: [] }, { status: 502 });
+    return Response.json({ books: [], more: false }, { status: 502 });
   }
 }
