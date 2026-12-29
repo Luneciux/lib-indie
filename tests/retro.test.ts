@@ -8,7 +8,7 @@ import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
 import * as reads from "@/lib/reading";
 import { booksIn, firstPeriod, periodName, periodsOf, summarize, type RetroBook } from "@/lib/retro";
-import { getRetroBooks } from "@/lib/retro-books";
+import { getRetroBooks, getRetroCard } from "@/lib/retro-books";
 
 const book = (title: string, months: string[], more: Partial<RetroBook> = {}): RetroBook => ({
   id: title, title, author: "", coverUrl: null, genre: "", score: null, months, hidden: false, ...more,
@@ -58,6 +58,13 @@ test("livros lidos: uma vez por obra, no mês de São Paulo, sem o que ainda lei
   await reads.saveReview(db, "ana", rated!.id, { answers: { geral: 5 }, comment: "" });
 
   const books = await getRetroBooks(db, "ana");
+  // O cartão do início nunca mostra livro escondido.
+  expect((await getRetroCard(db, "bia"))).toBeNull();
+  await db.update(schema.book).set({ coverUrl: "/capa/1" });
+  const card = await getRetroCard(db, "ana");
+  expect(card!.books.map((b) => b.title)).not.toContain("Diário");
+  expect(card!.books.length).toBeGreaterThan(0);
+
   expect(books.map((b) => b.title).sort()).toEqual(["Diário", "Duna", "Vidas Secas"]);
   expect(books.find((b) => b.title === "Duna")!.months.sort()).toEqual(["2025-12", "2026-05"]);
   expect(books.find((b) => b.title === "Diário")!.hidden).toBe(true);

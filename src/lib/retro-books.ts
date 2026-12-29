@@ -2,7 +2,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { reading, review } from "@/db/schema";
 import { getShelf } from "./library";
-import type { RetroBook } from "./retro";
+import { booksIn, firstPeriod, periodsOf, type RetroBook } from "./retro";
 import { groupWorks } from "./title";
 
 const monthOf = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
@@ -35,4 +35,13 @@ export async function getRetroBooks(db: Db, userId: string): Promise<RetroBook[]
       hidden: copies.some((c) => c.privacy === "escondido" || c.houseOnly),
     };
   });
+}
+
+/** O ano em que a retrospectiva abre e três capas dele, as de nota maior primeiro. Os escondidos não contam. */
+export async function getRetroCard(db: Db, userId: string) {
+  const books = (await getRetroBooks(db, userId)).filter((b) => !b.hidden);
+  const year = firstPeriod(periodsOf(books, thisMonth()), thisMonth());
+  if (!year) return null;
+  const best = booksIn(books, year).filter((b) => b.coverUrl).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  return { year, books: best.slice(0, 3).map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl })) };
 }

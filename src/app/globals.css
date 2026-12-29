@@ -1067,3 +1067,18 @@ a.card.notice small { color: var(--soft); }
 /* Seis abas em tela estreita. */
 @media (max-width: 380px) { .tabs a:not([aria-current]) { min-width: 2.5rem; } }
 @media (max-width: 420px) { .tabs { gap: 0; padding: .3rem; } .tabs a { min-width: 2.75rem; padding: 0 .4rem; gap: .35rem; font-size: .85rem; } .tabs a[aria-current] { padding: 0 .75rem; } }
+
+/* O cartão da retrospectiva na roda de capas do início. */
+.wrapped { container-type: inline-size; position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: .7rem; background: #ff5a36; color: #17171a; box-shadow: var(--lift); }
+.wrapped > i { position: absolute; left: 50%; top: 78%; width: 260cqw; height: 260cqw; margin: -130cqw; border-radius: 50%; background: repeating-radial-gradient(ellipse 60% 50%, #ff5a36 0 9cqw, #ffc629 9cqw 18cqw, #ff9ec4 18cqw 27cqw, #c9a2ff 27cqw 36cqw); animation: wrapped-turn 24s linear infinite; }
+.wrapped > span:not(.wrapped-fan) { position: absolute; inset: 0 0 auto; display: grid; padding: 8cqw 9cqw 7cqw; background: #17171a; color: #fff; line-height: 1; border-radius: 0 0 9cqw 9cqw; }
+.wrapped small { font-size: 12.5cqw; font-weight: 650; color: inherit; letter-spacing: -.02em; }
+.wrapped > span > b { margin: 1cqw 0 2cqw -.04em; font-size: 36cqw; font-weight: 800; letter-spacing: -.05em; color: #ffc629; }
+.wrapped-fan { position: absolute; inset: auto 0 9cqw; display: flex; justify-content: center; }
+.wrapped-fan .cover { flex: none; width: 34cqw; border-radius: 2.5cqw; box-shadow: 0 2cqw 5cqw #0006; }
+.wrapped-fan .cover + .cover { margin-left: -9cqw; }
+.wrapped-fan .cover:first-child:not(:only-child) { rotate: -9deg; }
+.wrapped-fan .cover:nth-child(2) { z-index: 1; translate: 0 -4cqw; }
+.wrapped-fan .cover:nth-child(3) { rotate: 9deg; }
+@keyframes wrapped-turn { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .wrapped > i { animation: none; } }
