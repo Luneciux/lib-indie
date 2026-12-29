@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { appUrl } from "@/lib/auth";
 import { lookUp } from "@/lib/book-search";
+import * as essays from "@/lib/essays";
 import { findIsbn } from "@/lib/find-isbn";
 import { createDemo, deleteDemo } from "@/lib/demo";
 import * as roles from "@/lib/family-roles";
@@ -569,23 +570,43 @@ export async function saveReview(form: FormData): Promise<Result> {
   const bookId = field(form, "bookId");
   const result = await run(async (userId) => {
     const file = form.get("audio");
-    let answers: unknown = {};
+    let [answers, questions]: unknown[] = [];
     try {
       answers = JSON.parse(field(form, "answers"));
+      questions = JSON.parse(field(form, "questions") || "[]");
     } catch {
       // Sem respostas legíveis, vale a mesma regra de quem não respondeu.
     }
     await reads.saveReview(getDb(), userId, bookId, {
       answers,
+      questions,
       score: field(form, "score") ? Number(field(form, "score")) : null,
       comment: field(form, "comment"),
       audio: file instanceof File && file.size > 0 ? await reads.readAudio(file) : form.has("dropAudio") ? null : undefined,
     });
   });
   if (result.error) return result;
-  redirect(`/livro/${bookId}`);
+  redirect(`/livro/${bookId}/resenhas`);
 }
 
 export async function deleteReview(_: Result, form: FormData): Promise<Result> {
   return run((userId) => reads.deleteReview(getDb(), userId, field(form, "bookId")));
+}
+
+export async function saveEssay(_: Result, form: FormData): Promise<Result> {
+  const bookId = field(form, "bookId");
+  let author = "";
+  const result = await run(async (userId) => {
+    author = userId;
+    await essays.saveEssay(getDb(), userId, bookId, { title: field(form, "title"), body: field(form, "body") });
+  });
+  if (result.error) return result;
+  redirect(`/livro/${bookId}/resenhas/${encodeURIComponent(author)}`);
+}
+
+export async function deleteEssay(_: Result, form: FormData): Promise<Result> {
+  const bookId = field(form, "bookId");
+  const result = await run((userId) => essays.deleteEssay(getDb(), userId, bookId));
+  if (result.error) return result;
+  redirect(`/livro/${bookId}/resenhas`);
 }

@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, loan, reading, review, user } from "@/db/schema";
 import { getFamilies, getFriends, getShelf } from "./library";
+import { essaysOf } from "./essays";
 import { reviewsOf } from "./reading";
 import { average } from "./review-score";
 import { groupWorks, sameWork, titleKey } from "./title";
@@ -52,7 +53,8 @@ type Friend = Awaited<ReturnType<typeof friendsOfMine>>[number];
 
 /** Os livros de um amigo com um cartão por obra: o que está lendo, depois as melhores notas dele. */
 export async function friendShelf(db: Db, userId: string, friend: Friend) {
-  const [reviews, mine] = await Promise.all([reviewsOf(db, friend.books.map((b) => b.id), [friend.id]), getShelf(db, userId)]);
+  const ids = friend.books.map((b) => b.id);
+  const [reviews, essays, mine] = await Promise.all([reviewsOf(db, ids, [friend.id]), essaysOf(db, ids, [friend.id]), getShelf(db, userId)]);
   return groupWorks(friend.books)
     .map((copies) => {
       const { id, title, author, genre } = copies[0]!;
@@ -70,6 +72,7 @@ export async function friendShelf(db: Db, userId: string, friend: Friend) {
         copyId: (own.find((c) => !c.lent) ?? own[0])?.id ?? null,
         lent: own.length > 0 && own.every((c) => c.lent),
         reviews: opinions,
+        essay: essays.find((e) => copies.some((c) => c.id === e.bookId)) ?? null,
         score: average(opinions.map((r) => r.score)),
         owned: mine.some((b) => sameWork(b, copies[0]!)),
       };

@@ -515,6 +515,8 @@ export const review = pgTable(
       .references(() => book.id, { onDelete: "cascade" }),
     /** Respostas de 1 a 5, por pergunta. */
     answers: jsonb("answers").$type<Record<string, number>>().notNull(),
+    /** Perguntas que a IA fez pelo que a pessoa falou. As respostas delas também ficam em answers. */
+    questions: jsonb("questions").$type<ReviewQuestion[]>().notNull().default([]),
     /** Nota de 0 a 100, mostrada como 0 a 10. */
     score: integer("score").notNull(),
     comment: text("comment").notNull().default(""),
@@ -526,7 +528,25 @@ export const review = pgTable(
     check("review_score", sql`${t.score} between 0 and 100`),
   ],
 );
+export type ReviewQuestion = { id: string; text: string; about: string };
 
+/** A resenha de uma pessoa sobre um livro, com título e texto, como em um blog. */
+export const essay = pgTable(
+  "essay",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    createdAt: now("created_at"),
+    updatedAt: now("updated_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.bookId] }), index("essay_book_idx").on(t.bookId)],
+);
 
 /** O áudio da avaliação, à parte para as listas não o carregarem. */
 export const reviewAudio = pgTable(
