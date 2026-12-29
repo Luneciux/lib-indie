@@ -28,6 +28,7 @@ import {
 import { ActionForm } from "@/components/action-form";
 import { FamilyGraph, HouseIcon } from "@/components/family-graph";
 import { FamilyTabs } from "@/components/family-tabs";
+import { HouseFinder } from "@/components/house-finder";
 import { HouseJoiner } from "@/components/house-joiner";
 import { InviteButton } from "@/components/invite-button";
 import { Notices } from "@/components/notices";
@@ -470,9 +471,15 @@ export default async function Familia({ searchParams }: Props) {
     </ActionForm>
   );
   const housePanel = family && (
-    <ActionForm action={addHouse} submit="Salvar casa" hidden={{ familyId: family.id }}>
-      <HouseFields />
-    </ActionForm>
+    <>
+      <HouseFinder familyId={family.id} />
+      <details>
+        <summary>Ninguém dela tem conta? Criar a casa</summary>
+        <ActionForm action={addHouse} submit="Salvar casa" hidden={{ familyId: family.id }}>
+          <HouseFields />
+        </ActionForm>
+      </details>
+    </>
   );
   const inviter = family && admin && (
     <PeopleInviter family={{ id: family.id, members: family.members.map((m) => m.id), invited: sent.map((i) => i.toId) }} />

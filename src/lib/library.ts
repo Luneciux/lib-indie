@@ -903,6 +903,39 @@ export async function searchUsers(db: Db, userId: string, query: string): Promis
   }));
 }
 
+export type FoundHouse = { id: string; name: string; ownerName: string; ownerEmail: string; status: "dentro" | "convidada" | null };
+
+/** Casas do app por parte do nome dela ou do responsável, ou pelo e-mail completo dele. Nunca mostra o endereço. Só para quem pode convidar. */
+export async function searchHouses(db: Db, userId: string, familyId: string, query: string): Promise<FoundHouse[]> {
+  const fam = await requireAdmin(db, userId, familyId);
+  const text = clean(query, 254).toLowerCase();
+  if (text.length < 2) return [];
+  const name = text.normalize("NFD").replace(/\p{M}/gu, "");
+  const rows = await db
+    .select({ id: house.id, name: house.name, ownerId: user.id, ownerName: user.name, ownerEmail: user.email, inside: familyHouse.houseId, invited: familyInvite.id })
+    .from(house)
+    .innerJoin(resident, and(eq(resident.houseId, house.id), eq(resident.isOwner, true)))
+    .innerJoin(user, eq(user.id, resident.userId))
+    .leftJoin(familyHouse, and(eq(familyHouse.houseId, house.id), eq(familyHouse.familyId, fam.id)))
+    .leftJoin(familyInvite, and(eq(familyInvite.toUserId, user.id), eq(familyInvite.familyId, fam.id)))
+    .where(
+      and(
+        ne(user.id, userId),
+        notExists(db.select().from(demoAccount).where(and(eq(demoAccount.userId, user.id), ne(demoAccount.forUserId, userId)))),
+        text.includes("@")
+          ? eq(sql`lower(${user.email})`, text)
+          : or(sql`strpos(${plain(house.name)}, ${name}) > 0`, sql`strpos(${plain(user.name)}, ${name}) > 0`),
+      ),
+    )
+    .orderBy(asc(house.name), asc(house.id))
+    .limit(8);
+  return rows.map(({ ownerId, inside, invited, ...h }) => ({
+    ...h,
+    ownerEmail: maskEmail(h.ownerEmail),
+    status: inside || fam.members.some((m) => m.id === ownerId) ? "dentro" : invited ? "convidada" : null,
+  }));
+}
+
 async function requireUser(db: Db, id: string) {
   const [found] = await db.select({ id: user.id }).from(user).where(eq(user.id, id));
   if (!found) throw new UserError("Essa conta não existe mais.");
@@ -921,6 +954,16 @@ export async function inviteToFamily(db: Db, userId: string, familyId: string, t
     .onConflictDoNothing()
     .returning({ id: familyInvite.id });
   if (!sent.length) throw new UserError("Essa pessoa já tem um convite desta família esperando resposta.");
+}
+
+/** Chama uma casa inteira: quem responde é o responsável por ela, e a casa entra quando ele aceita. */
+export async function inviteHouse(db: Db, userId: string, familyId: string, houseId: string) {
+  await requireAdmin(db, userId, familyId);
+  const [owner] = isUuid(houseId)
+    ? await db.select({ id: resident.userId }).from(resident).where(and(eq(resident.houseId, houseId), eq(resident.isOwner, true)))
+    : [];
+  if (!owner) throw new UserError("Essa casa não tem mais um responsável com conta.");
+  await inviteToFamily(db, userId, familyId, owner.id);
 }
 
 /** Convites que a minha família mandou e ninguém respondeu ainda. */

@@ -7,5 +7,5 @@ export async function GET(request: Request) {
   const user = await currentUser();
   if (!user) return Response.json({ error: "Entre na sua conta." }, { status: 401 });
   const query = new URL(request.url).searchParams.get("q") ?? "";
-  return Response.json({ people: await searchUsers(getDb(), user.id, query) });
+  return Response.json({ found: await searchUsers(getDb(), user.id, query) });
 }

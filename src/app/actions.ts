@@ -335,6 +335,10 @@ export async function joinHouses(_: Result, form: FormData): Promise<Result> {
   });
 }
 
+export async function inviteHouse(familyId: string, houseId: string): Promise<Result> {
+  return run((userId) => lib.inviteHouse(getDb(), userId, String(familyId), String(houseId)));
+}
+
 export async function inviteToFamily(familyId: string, toUserId: string): Promise<Result> {
   return run((userId) => lib.inviteToFamily(getDb(), userId, String(familyId), String(toUserId)));
 }

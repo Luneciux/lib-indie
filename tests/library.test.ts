@@ -432,6 +432,34 @@ test("convite para a família: avisa a pessoa certa, que aceita ou recusa", asyn
   expect((await lib.getNotices(db, "caio")).families).toEqual([]);
 });
 
+test("procura uma casa e chama o responsável: a casa entra, e quem mora nela é convidado", async () => {
+  await live("ana", "Casa da Ana");
+  await live("bia", "Chácara Áurea", "Rua Secreta, 1");
+  await lib.acceptHouseLink(db, "duda", await lib.createInvite(db, "bia", "casa"));
+  const fam = await lib.createFamily(db, "ana", "Silva");
+  const { id } = (await lib.getMyHouse(db, "bia"))!;
+  const find = (q: string) => lib.searchHouses(db, "ana", fam, q);
+  expect(await find("aurea")).toEqual([{ id, name: "Chácara Áurea", ownerName: "bia", ownerEmail: "b•••@example.com", status: null }]);
+  expect(await find("bia@example.com")).toHaveLength(1);
+  expect(await find("bia@exam")).toEqual([]);
+  // Quem não é o responsável não serve de atalho, nem a minha própria casa.
+  expect(await find("duda")).toEqual([]);
+  expect(await find("casa da ana")).toEqual([]);
+  await expect(lib.searchHouses(db, "caio", fam, "aurea")).rejects.toThrow("não está nessa");
+  await expect(lib.inviteHouse(db, "caio", fam, id)).rejects.toThrow("não está nessa");
+  await expect(lib.inviteHouse(db, "ana", fam, "x")).rejects.toThrow("responsável");
+
+  await lib.inviteHouse(db, "ana", fam, id);
+  expect((await find("aurea"))[0]!.status).toBe("convidada");
+  await expect(lib.inviteHouse(db, "ana", fam, id)).rejects.toThrow("esperando resposta");
+  expect((await familyOf("ana")).houses).toHaveLength(1);
+  const invites = (await lib.getNotices(db, "bia")).families;
+  await lib.answerFamilyInvite(db, "bia", invites[0]!.id, true);
+  expect((await familyOf("ana")).houses.map((h) => h.name)).toEqual(["Casa da Ana", "Chácara Áurea"]);
+  expect((await find("aurea"))[0]!.status).toBe("dentro");
+  expect((await lib.getNotices(db, "duda")).families).toHaveLength(1);
+});
+
 test("pedido de amizade: só vale depois do aceite, e dois pedidos cruzados viram amizade", async () => {
   await lib.askFriend(db, "ana", "bia");
   await lib.askFriend(db, "ana", "bia");
