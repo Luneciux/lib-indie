@@ -52,7 +52,7 @@ Testes: `npm test`. Tipos: `npm run typecheck`. Depois de mudar `src/db/schema.t
 
 ## Vercel
 
-O build aplica as migrações sozinho.
+O build aplica as migrações sozinho. Só a branch de produção gera deploy (`vercel.json`): o plano grátis tem limite por dia, e a prévia de outra branch migraria o mesmo banco. Se a branch de produção mudar na Vercel, troque também ali.
 
 1. **Banco**: em Storage, crie um Neon no plano Free e conecte ao projeto (preenche `DATABASE_URL`).
 2. **Sessão**: `BETTER_AUTH_SECRET` com um texto aleatório (`openssl rand -base64 32`).
@@ -61,4 +61,4 @@ O build aplica as migrações sozinho.
 
 ## Limitações
 
-- Quem cria conta com e-mail e senha ainda não consegue recuperar a senha, porque o app não envia e-mails.
+- Quem cria conta com e-mail e senha não recupera a senha sem ajuda, porque o app não envia e-mails: o administrador cria um link de senha nova em `/painel`.
