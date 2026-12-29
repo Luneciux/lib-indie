@@ -6,7 +6,6 @@ import { MAX_AUDIO } from "@/lib/audio";
 import { ANSWERS, formatScore, questionsFor, scoreFrom, type Answers, type Extra } from "@/lib/review-score";
 import { parseReview, reviewPrompt } from "@/lib/review-import";
 import { AudioButtons, DownloadAudio, useAudioInput } from "./audio-input";
-import { Cover } from "./cover";
 import { AiPaused, Assistants, CopyPrompt, useAiPause } from "./outside-ai";
 
 const LIMIT = 120;
@@ -15,7 +14,7 @@ const ENOUGH = 40;
 
 type Props = {
   book: { id: string; title: string; author: string; coverUrl: string | null };
-  before?: { answers: Answers; questions: Extra[]; score: number; comment: string; hasAudio: boolean };
+  before?: { answers: Answers; questions: Extra[]; score: number | null; comment: string; hasAudio: boolean };
   /** Com IA, o que a pessoa conta vira perguntas sobre o que ela contou. */
   ai: boolean;
   /** Até quando ela está parada pelo limite grátis. */
@@ -23,14 +22,14 @@ type Props = {
 };
 
 export function ReviewForm({ book, before, ai, paused }: Props) {
-  /** 0 é falar ou escrever, depois uma tela por pergunta, e no fim a nota. */
+  /** 0 é a tela em que dá para avaliar e salvar de uma vez. As perguntas são opcionais: uma tela cada, e no fim a nota. */
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(before?.answers ?? {});
   const [extras, setExtras] = useState<Extra[]>(before?.questions ?? []);
   /** A ordem fica parada enquanto a pessoa responde. */
   const [asked, setAsked] = useState(() => questionsFor(before?.answers ?? {}, before?.questions ?? []));
   const [adjusted, setAdjusted] = useState<number | null>(
-    before && scoreFrom(before.answers, before.questions) !== before.score ? before.score : null,
+    before && before.score !== null && scoreFrom(before.answers, before.questions) !== before.score ? before.score : null,
   );
   const [comment, setComment] = useState(before?.comment ?? "");
   const [keepOld, setKeepOld] = useState(before?.hasAudio ?? false);
@@ -47,6 +46,7 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
   const listens = ai && !until && !recording && (audio !== null || comment.trim().length >= ENOUGH);
   const last = asked.length + 1;
   const score = adjusted ?? scoreFrom(answers, extras);
+  const nothing = score === null && !comment.trim() && !audio && !keepOld;
 
   /** Preenche com o que uma IA entendeu e pula para a primeira pergunta sem resposta. */
   const fill = (text: string, given: Answers, questions: Extra[]) => {
@@ -103,12 +103,12 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
       const form = new FormData();
       form.set("bookId", book.id);
       form.set("answers", JSON.stringify(answers));
-    form.set("questions", JSON.stringify(extras));
+      form.set("questions", JSON.stringify(extras));
       if (adjusted !== null) form.set("score", String(adjusted));
       form.set("comment", comment);
       if (audio) form.set("audio", audio);
       else if (before?.hasAudio && !keepOld) form.set("dropAudio", "1");
-      const result = await saveReview(form).catch(() => ({ error: "Não deu para guardar. Confira a internet e tente de novo." }));
+      const result = await saveReview(form).catch(() => ({ error: "Não deu para salvar. Confira a internet e tente de novo." }));
       if (result?.error) setError(result.error);
     });
 
@@ -118,19 +118,66 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
     </p>
   );
   const question = asked[step - 1];
+  const slider = (
+    <input
+      type="range"
+      min={0}
+      max={100}
+      step={5}
+      value={score ?? 50}
+      className={score === null ? "unset" : undefined}
+      aria-label="A sua nota"
+      aria-valuetext={score === null ? "Sem nota" : formatScore(score)}
+      onChange={(e) => setAdjusted(Number(e.target.value))}
+      // Tocar bem onde a bolinha já está não conta como mudança, mas é uma nota.
+      onClick={(e) => setAdjusted(Number(e.currentTarget.value))}
+    />
+  );
+  const saveButton = (
+    <button type="button" className="button main" onClick={save} disabled={pending || recording || listening || nothing}>
+      {pending ? "Salvando…" : "Salvar avaliação"}
+    </button>
+  );
 
   return (
     <section className="reviewer">
-      <progress max={last} value={step} aria-label="Andamento da avaliação" />
+      {step > 0 && <progress max={last} value={step} aria-label="Andamento das perguntas" />}
       {step === 0 && (
         <div className="ask" key="fala">
-          <Cover title={book.title} author={book.author} url={book.coverUrl} />
-          <h2>Conte como se fosse para um amigo</h2>
-          <ul className="guide">
-            <li>Sobre o que é, sem contar o final</li>
-            <li>Do que você mais gostou, e do que não gostou</li>
-            <li>Para quem você indicaria</li>
-          </ul>
+          <h2>A sua nota</h2>
+          <output className="big-score small">{score === null ? "–" : formatScore(score)}</output>
+          {slider}
+          {score === null ? (
+            <p className="hint">Arraste para dar a nota, ou deixe sem.</p>
+          ) : (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setAdjusted(null);
+                setAnswers({});
+                setExtras([]);
+                setAsked(questionsFor({}, []));
+              }}
+            >
+              Tirar a nota
+            </button>
+          )}
+          <textarea
+            rows={5}
+            maxLength={4000}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Escreva o que você achou, do seu jeito"
+            aria-label="O que você achou"
+          />
+          {!reply && problem}
+          {saveButton}
+        </div>
+      )}
+      {step === 0 && (
+        <div className="ask extra" key="ajuda">
+          <h2>Se quiser, fale ou responda perguntas</h2>
           <AudioButtons input={input} again={Boolean(audio) || keepOld} disabled={listening} />
           {!audio && keepOld && <p className="hint">O áudio que você já mandou continua.</p>}
           {(audio || keepOld) && !recording && (
@@ -145,23 +192,23 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
               Tirar o áudio
             </button>
           )}
-          {ai && until && <AiPaused until={until}>Você pode responder às perguntas à mão ou usar a sua própria IA.</AiPaused>}
+          {audio && !recording && <p className="hint">O áudio vai junto quando você salvar.</p>}
+          {ai && until && <AiPaused until={until}>Você pode avaliar à mão ou usar a sua própria IA.</AiPaused>}
           {listens && (
-            <button type="button" className="button main" onClick={listen} disabled={listening}>
+            <button type="button" className="button quiet" onClick={listen} disabled={listening}>
               {listening ? (audio ? "Ouvindo…" : "Lendo…") : `Gerar perguntas pelo ${audio ? "áudio" : "texto"}`}
             </button>
           )}
-          <textarea
-            rows={4}
-            maxLength={4000}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Ou escreva aqui"
-            aria-label="O que você achou"
-          />
-          {!reply && problem}
-          <button type="button" className={`button ${listens ? "quiet" : "main"}`} disabled={recording || listening} onClick={() => setStep(1)}>
-            {listens ? "Seguir sem a IA" : audio || keepOld || comment.trim() ? "Continuar" : "Pular para as perguntas"}
+          <button
+            type="button"
+            className="button quiet"
+            disabled={recording || listening}
+            onClick={() => {
+              setHeard(false);
+              setStep(1);
+            }}
+          >
+            Responder perguntas para chegar na nota
           </button>
           <details className="outside" open={outside} onToggle={(e) => setOutside(e.currentTarget.open)}>
             <summary>Gerar as perguntas com outra IA</summary>
@@ -213,28 +260,32 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
             <button type="button" className="link" onClick={() => answer(question.id, undefined)}>
               Não se aplica
             </button>
+            <button type="button" className="link" onClick={() => setStep(0)}>
+              Sair das perguntas
+            </button>
           </div>
         </div>
       )}
       {step === last && (
         <div className="ask" key="nota">
-          <h2>{score === null ? "Responda pelo menos uma pergunta" : "A sua nota"}</h2>
+          <h2>{score === null ? "Sem respostas, sem nota" : "A sua nota"}</h2>
           {score !== null && (
             <>
               <output className="big-score">{formatScore(score)}</output>
-              <input type="range" min={0} max={100} step={5} value={score} aria-label="Ajustar a nota" onChange={(e) => setAdjusted(Number(e.target.value))} />
+              {slider}
               <p className="hint">Ela saiu das suas respostas. Arraste se quiser ajustar.</p>
             </>
           )}
           {problem}
-          {score !== null && (
-            <button type="button" className="button main" onClick={save} disabled={pending}>
-              {pending ? "Guardando…" : "Guardar avaliação"}
+          {score !== null && saveButton}
+          <div className="pair">
+            <button type="button" className="link" onClick={() => setStep(last - 1)}>
+              Voltar
             </button>
-          )}
-          <button type="button" className="link" onClick={() => setStep(score === null ? 1 : last - 1)}>
-            Voltar
-          </button>
+            <button type="button" className="link" onClick={() => setStep(0)}>
+              Mudar o texto
+            </button>
+          </div>
         </div>
       )}
     </section>

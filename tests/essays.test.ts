@@ -9,6 +9,7 @@ import { friendShelf, friendsOfMine } from "@/lib/friends";
 import * as lib from "@/lib/library";
 import { dropCopy } from "@/lib/merge";
 import { reviewsOf, saveReview } from "@/lib/reading";
+import { average } from "@/lib/review-score";
 
 let db: Db;
 let hers = "";
@@ -60,6 +61,21 @@ test("as perguntas da IA ficam na avaliação e saem quando a pessoa refaz sem e
   expect(await reviewsOf(db, [hers], ["ana"])).toMatchObject([{ score: 88, answers: { geral: 5, ia1: 3 }, questions: [{ id: "ia1", about: "final" }] }]);
   await saveReview(db, "ana", hers, { answers: { geral: 5, ia1: 3 }, comment: "" });
   expect((await reviewsOf(db, [hers], ["ana"]))[0]).toMatchObject({ score: 100, answers: { geral: 5 }, questions: [] });
+});
+
+test("dá para salvar só texto, só nota ou só áudio, e nada não vale", async () => {
+  const mine = async () => (await reviewsOf(db, [hers], ["ana"]))[0];
+  await expect(saveReview(db, "ana", hers, { answers: {}, comment: " " })).rejects.toThrow("Dê uma nota");
+  await saveReview(db, "ana", hers, { answers: {}, comment: "Gostei" });
+  expect(await mine()).toMatchObject({ score: null, comment: "Gostei" });
+  await saveReview(db, "ana", hers, { answers: {}, score: 0, comment: "", audio: { type: "audio/webm", data: new Uint8Array([1]) } });
+  expect(await mine()).toMatchObject({ score: 0, comment: "", hasAudio: true });
+  await saveReview(db, "ana", hers, { answers: {}, comment: "" });
+  expect(await mine()).toMatchObject({ score: null, hasAudio: true });
+  await expect(saveReview(db, "ana", hers, { answers: {}, comment: "", audio: null })).rejects.toThrow("Dê uma nota");
+  await expect(saveReview(db, "ana", hers, { answers: {}, score: 101, comment: "" })).rejects.toThrow("inválida");
+  expect(average([null, 80, null])).toBe(80);
+  expect(average([null])).toBeNull();
 });
 
 test("começo e tempo de leitura", () => {

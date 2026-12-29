@@ -65,7 +65,7 @@ export default async function Resenha({ params }: { params: Promise<{ id: string
               {formatDate(essay.createdAt)}, {readingMinutes(essay.body)} min de leitura
             </small>
           </span>
-          {review && <b className="score">{formatScore(review.score)}</b>}
+          {review && review.score !== null && <b className="score">{formatScore(review.score)}</b>}
         </div>
         <EssayText body={essay.body} />
         <Link href={`/livro/${book.id}`} className="card about-book">

@@ -1,0 +1,1 @@
+ALTER TABLE "review" ALTER COLUMN "score" DROP NOT NULL;

@@ -54,7 +54,7 @@ export default async function Amigo({ params }: { params: Promise<{ id: string }
               <article>
                 <header>
                   <b>O que {first} achou</b>
-                  <b className="score">{formatScore(r.score)}</b>
+                  {r.score !== null && <b className="score">{formatScore(r.score)}</b>}
                 </header>
                 {r.comment && <p className="notes">{r.comment}</p>}
                 {r.hasAudio && <AudioPlayer src={`/api/avaliacao/audio?livro=${r.bookId}&de=${encodeURIComponent(r.userId)}&v=${r.updatedAt.getTime()}`} />}

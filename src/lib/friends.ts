@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, loan, reading, review, user } from "@/db/schema";
 import { getFamilies, getFriends, getShelf, type ShelfBook } from "./library";
@@ -155,7 +155,7 @@ export async function getFamilyBooks(db: Db, userId: string, ids: string[], book
   books ??= shelf;
   const [accounts, reviews, readings, wishes] = await Promise.all([
     db.select({ id: user.id, name: user.name, image: user.image }).from(user).where(inArray(user.id, ids)).orderBy(user.name),
-    db.select({ userId: review.userId, bookId: review.bookId, score: review.score }).from(review).where(inArray(review.userId, ids)).orderBy(desc(review.score)),
+    db.select({ userId: review.userId, bookId: review.bookId, score: review.score }).from(review).where(inArray(review.userId, ids)).orderBy(sql`${review.score} desc nulls last`),
     db
       .select({ userId: reading.userId, bookId: reading.bookId, finishedAt: reading.finishedAt })
       .from(reading)

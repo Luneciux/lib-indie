@@ -131,7 +131,7 @@ export async function getClearable(db: Db, userId: string, { onlyToday = false, 
       };
     }),
     ...years.map(({ row: y, book: b }) => ({ id: `ano ${y.bookId} ${y.year}`, part: "lidos" as const, day: null, today: false, title: y.wasRead ? `Lido em ${y.year}` : `Não lido em ${y.year}`, book: b.title })),
-    ...reviews.map(({ row: r, book: b }) => ({ id: `nota ${r.bookId}`, part: "avaliacoes" as const, day: dayOf(r.updatedAt), today: dayOf(r.updatedAt) === now, title: `Nota ${formatScore(r.score)}`, book: b.title })),
+    ...reviews.map(({ row: r, book: b }) => ({ id: `nota ${r.bookId}`, part: "avaliacoes" as const, day: dayOf(r.updatedAt), today: dayOf(r.updatedAt) === now, title: r.score === null ? "Opinião" : `Nota ${formatScore(r.score)}`, book: b.title })),
     ...essays.map(({ row: e, book: b }) => ({ id: `resenha ${e.bookId}`, part: "resenhas" as const, day: dayOf(e.updatedAt), today: dayOf(e.updatedAt) === now, title: e.title, book: b.title })),
   ];
   return items
