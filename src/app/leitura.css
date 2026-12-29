@@ -51,7 +51,7 @@
 /* Modo concentração: sempre escuro, para não iluminar o quarto. */
 body:has(.focus) { background: #0f0f11; }
 .focus {
-  color-scheme: dark; --bg: #0f0f11; --card: #1b1b1e; --ink: #f5f5f6; --on-ink: #0f0f11; --soft: #a5a5ad; --line: #2e2e33; --field: #74747d; --wash: #26262a; --red: #ff8a73; --glass: #1d1d21a6; --glass-line: #ffffff24; --main: #ff7350; --on-main: #0f0f11;
+  color-scheme: dark; --bg: #0f0f11; --card: #1b1b1e; --ink: #f5f5f6; --on-ink: #0f0f11; --soft: #a5a5ad; --line: #2e2e33; --field: #74747d; --wash: #26262a; --red: #ff8a73; --glass: #1d1d21a6; --glass-line: #ffffff24; --main: #ff6a3d; --on-main: #17171a;
   max-width: 28rem; min-height: 100dvh; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
   display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 1.25rem; color: var(--ink); text-align: center;
 }
