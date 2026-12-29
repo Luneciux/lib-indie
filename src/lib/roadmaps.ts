@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { bookSet, bookSetItem, reading, roadmap, roadmapBook } from "@/db/schema";
 import { bibleBook, bibleToday } from "./bible";
@@ -195,11 +195,17 @@ export async function setPlanPage(db: Db, userId: string, itemId: string, page: 
   const pageFrom = Math.min(from, page);
   await db.update(roadmapBook).set({ page, pageOn: day, pageFrom }).where(eq(roadmapBook.id, item.id));
   if (page > 0 && copies.length && !open.length) await startReading(db, userId, item.bookId && copies.includes(item.bookId) ? item.bookId : copies[0]!);
-  await tellPages(db, userId, item.id, copies[0] ?? null, page - pageFrom);
+  await tellPages(db, userId, item, copies, page - pageFrom);
 }
 
-/** As páginas de hoje entram na sequência e nos pontos do dia. */
-const tellPages = (db: Db, userId: string, itemId: string, bookId: string | null, pages: number) => setDayCheckin(db, userId, { source: `plano:${itemId}`, day: now(), pages, bookId });
+/** As páginas de hoje entram na sequência, nos pontos e na meta do livro. Vale o exemplar que a pessoa está lendo, que é onde a meta fica. */
+async function tellPages(db: Db, userId: string, item: typeof roadmapBook.$inferSelect, copies: string[], pages: number) {
+  const [last] = copies.length
+    ? await db.select({ bookId: reading.bookId }).from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, copies))).orderBy(desc(reading.startedAt)).limit(1)
+    : [];
+  const bookId = last?.bookId ?? copies.find((id) => id === item.bookId) ?? copies[0] ?? null;
+  await setDayCheckin(db, userId, { source: `plano:${item.id}`, day: now(), pages, bookId });
+}
 
 export async function finishPlanBook(db: Db, userId: string, itemId: string) {
   const { item } = await requireItem(db, userId, itemId);
@@ -207,7 +213,7 @@ export async function finishPlanBook(db: Db, userId: string, itemId: string) {
   if (copies.length) await setRead(db, userId, [copies[0]!], []);
   await db.update(roadmapBook).set({ doneOn: now() }).where(eq(roadmapBook.id, item.id));
   // Sem página anotada não dá para saber quanto foi lido hoje.
-  if (item.page > 0 && item.pages) await tellPages(db, userId, item.id, copies[0] ?? null, item.pages - (item.pageOn === now() ? item.pageFrom : item.page));
+  if (item.page > 0 && item.pages) await tellPages(db, userId, item, copies, item.pages - (item.pageOn === now() ? item.pageFrom : item.page));
 }
 
 /** Terminou por engano. A leitura que acabou hoje volta a ficar aberta, e a que nasceu pronta some. */
@@ -222,7 +228,7 @@ export async function reopenPlanBook(db: Db, userId: string, itemId: string) {
     }
   }
   await db.update(roadmapBook).set({ doneOn: null }).where(eq(roadmapBook.id, item.id));
-  if (item.doneOn === now()) await tellPages(db, userId, item.id, copies[0] ?? null, item.pageOn === now() ? item.page - item.pageFrom : 0);
+  if (item.doneOn === now()) await tellPages(db, userId, item, copies, item.pageOn === now() ? item.page - item.pageFrom : 0);
 }
 
 const PER_RUN = 4;

@@ -6,6 +6,7 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { getBibleReads, markChapters, setBibleBooks } from "@/lib/bible-reads";
 import { today } from "@/lib/dates";
+import { saveGoal } from "@/lib/goals";
 import * as lib from "@/lib/library";
 import { addDays, EVERY_DAY } from "@/lib/plan-days";
 import { finishReading, getReadShelf, setRead } from "@/lib/reading";
@@ -127,4 +128,16 @@ test("capítulos e páginas de hoje entram no check-in, e somem quando a pessoa 
   expect((await logs()).map((l) => [l.bookId, l.pages]).sort((x, y) => Number(x[1]) - Number(y[1]))).toEqual([[b!.id, 20], [a!.id, 30]]);
   await plans.setPlanPage(db, "ana", await item("Novo"), 0);
   expect(await logs()).toHaveLength(1);
+});
+
+test("a página anotada no plano bate a meta do livro, e voltar atrás desfaz", async () => {
+  const [a] = await lib.addBooks(db, "ana", [{ title: "Com meta" }]);
+  await saveGoal(db, "ana", a!.id, { unit: "paginas", perDay: 20, chapters: 0, names: "", done: 0 });
+  const id = await plans.createRoadmap(db, "ana", { ...base(), pace: 4 }, [{ ...outside(""), bookId: a!.id }]);
+  const item = (await plans.getRoadmap(db, "ana", id))!.items[0]!.id;
+  const met = async (page: number) => {
+    await plans.setPlanPage(db, "ana", item, page);
+    return (await db.select().from(schema.checkin)).map((c) => c.goalMet);
+  };
+  expect([await met(19), await met(20), await met(10)]).toEqual([[false], [true], [false]]);
 });

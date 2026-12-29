@@ -79,6 +79,10 @@ export async function setDayCheckin(
   if (chapters <= 0 && pages <= 0) return deleteCheckin(db, userId, id);
   const values = { chapters: Math.max(0, Math.round(chapters)), pages: Math.min(MAX_PAGES, Math.max(0, Math.round(pages))), bookId, note: clean(note, 200) };
   await db.insert(checkin).values({ id, userId, day, ...values }).onConflictDoUpdate({ target: checkin.id, set: values });
+  if (!bookId) return;
+  // Estas páginas também contam na meta do livro, e diminuir a página pode desfazer a meta.
+  const goal = await goalToday(db, userId, bookId, day);
+  await db.update(checkin).set({ goalMet: goal !== null && goal.today >= goal.perDay }).where(eq(checkin.id, id));
 }
 
 export async function deleteCheckin(db: Db, userId: string, id: string) {
