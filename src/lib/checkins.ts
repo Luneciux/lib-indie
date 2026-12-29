@@ -100,7 +100,7 @@ export async function deleteCheckin(db: Db, userId: string, id: string) {
 
 // ---- Meus números ----
 
-export const getStats = async (db: Db, userId: string, without?: string[]) => (await statsOf(db, [userId], without)).get(userId)!;
+export const getStats = async (db: Db, userId: string) => (await statsOf(db, [userId])).get(userId)!;
 
 /** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. */
 const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
@@ -108,23 +108,21 @@ const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
 /** Uma linha só não é resenha: vale a partir de ESSAY_MIN letras. */
 const fullEssay = sql`char_length(${essay.body}) >= ${ESSAY_MIN}`;
 
-const outside = (column: typeof checkin.bookId | typeof reading.bookId | typeof review.bookId | typeof essay.bookId, books?: string[]) => (books?.length ? or(isNull(column), notInArray(column, books)) : undefined);
-
-/** Os números de cada pessoa desde sempre, de onde saem as badges e o nível. Com `without`, como seriam sem esses livros. */
-export async function statsOf(db: Db, ids: string[], without?: string[]): Promise<Map<string, ReadingStats>> {
-  const [logs, finished, reviews, all, essays, joined] = await Promise.all([
+/** Os números de cada pessoa desde sempre, de onde saem as badges e o nível. */
+export async function statsOf(db: Db, ids: string[]): Promise<Map<string, ReadingStats>> {
+  const [logs, finished, reviews, answered, essays, joined] = await Promise.all([
     db
       .select({ userId: checkin.userId, day: checkin.day, minutes: checkin.minutes, pages: checkin.pages, chapters: checkin.chapters, blocks: checkin.blocks, goalMet: checkin.goalMet, createdAt: checkin.createdAt })
       .from(checkin)
-      .where(and(inArray(checkin.userId, ids), outside(checkin.bookId, without))),
+      .where(and(inArray(checkin.userId, ids))),
     db
       .select({ userId: reading.userId, title: book.title, genre: book.genre, real: reallyRead })
       .from(reading)
       .innerJoin(book, eq(book.id, reading.bookId))
-      .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt), outside(reading.bookId, without))),
-    db.select({ userId: review.userId, title: book.title, genre: book.genre }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids), outside(review.bookId, without))),
+      .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt))),
+    db.select({ userId: review.userId, title: book.title, genre: book.genre }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids))),
     answeredBy(db, ids),
-    db.select({ userId: essay.userId, title: book.title }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay, outside(essay.bookId, without))),
+    db.select({ userId: essay.userId, title: book.title }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay)),
     db
       .select({ userId: challengeMember.userId, challenge })
       .from(challengeMember)
@@ -137,8 +135,6 @@ export async function statsOf(db: Db, ids: string[], without?: string[]): Promis
     const placed = rank(c.scores, "pontos").filter((s) => s.points > 0);
     return placed.length > 1 ? placed.filter((s) => s.place === 1).map((s) => s.id) : [];
   });
-  const gone = without?.length ? (await db.select({ title: book.title, author: book.author }).from(book).where(inArray(book.id, without))).map(quizKey) : [];
-  const answered = all.filter((a) => !gone.some((work) => a.key === work || a.key.startsWith(`${work}:`)));
   const platinum = await platinums(db, answered, (id) => new Set([...finished, ...reviews].filter((r) => r.userId === id).map((r) => titleKey(r.title))));
   return new Map(
     ids.map((id) => {

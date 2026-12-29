@@ -107,6 +107,9 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
             <Link href="/retrospectiva" className="button quiet">
               Minha retrospectiva
             </Link>
+            <Link href="/perfil/limpar" className="button quiet">
+              Limpar histórico
+            </Link>
           </div>
         )}
       </section>

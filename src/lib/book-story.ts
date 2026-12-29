@@ -1,15 +1,14 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, bookQuiz, checkin, essay, loan, quizResult, reading, readingGoal, readYear, review } from "@/db/schema";
-import { badgesOf, bestBadges, wonByKey, type Won } from "./badges";
-import { getStats } from "./checkins";
-import { planBooksOf } from "./clear-history";
+import { book, bookQuiz, checkin, essay, loan, quizResult, reading, readingGoal, readYear, review, roadmap, roadmapBook } from "@/db/schema";
+import { wonByKey, type Won } from "./badges";
 import { dayOf } from "./dates";
 import { UNITS } from "./goals";
 import { chapterOf, ofWork } from "./quiz";
 import { rightOf } from "./quiz-score";
 import { getCopies } from "./reading";
 import { formatScore } from "./review-score";
+import { sameWork } from "./title";
 
 /** O que aconteceu entre mim e um livro. Só eu vejo. */
 export type StoryItem = { key: string; day: string; at: number; icon: keyof typeof STORY_ICONS; title: string; detail?: string; note?: string; won?: Won[]; href?: string };
@@ -40,7 +39,12 @@ export async function getBookStory(db: Db, userId: string, target: { id: string;
     db.select({ bookId: review.bookId, score: review.score, at: review.updatedAt }).from(review).where(and(eq(review.userId, userId), inArray(review.bookId, ids))),
     db.select({ bookId: essay.bookId, title: essay.title, at: essay.createdAt }).from(essay).where(and(eq(essay.userId, userId), inArray(essay.bookId, ids))),
     db.select({ key: quizResult.key, day: quizResult.day, answers: quizResult.answers, questions: bookQuiz.questions }).from(quizResult).innerJoin(bookQuiz, eq(bookQuiz.key, quizResult.key)).where(and(eq(quizResult.userId, userId), ofWork(target))),
-    planBooksOf(db, userId, target, ids),
+    db
+      .select({ id: roadmapBook.id, bookId: roadmapBook.bookId, title: roadmapBook.title, author: roadmapBook.author, page: roadmapBook.page, pageOn: roadmapBook.pageOn, doneOn: roadmapBook.doneOn, plan: roadmap.name, planId: roadmap.id })
+      .from(roadmapBook)
+      .innerJoin(roadmap, eq(roadmap.id, roadmapBook.roadmapId))
+      .where(eq(roadmap.userId, userId))
+      .then((rows) => rows.filter((b) => (b.bookId && ids.includes(b.bookId)) || sameWork(b, target))),
     db.select({ id: loan.id, lentAt: loan.lentAt, returnedAt: loan.returnedAt }).from(loan).where(and(eq(loan.borrowerId, userId), inArray(loan.bookId, ids))),
     db.selectDistinct({ year: readYear.year, wasRead: readYear.wasRead }).from(readYear).where(and(eq(readYear.userId, userId), inArray(readYear.bookId, ids))).orderBy(asc(readYear.year)),
   ]);
@@ -100,15 +104,6 @@ export async function getBookStory(db: Db, userId: string, target: { id: string;
 
   const sum = (key: "minutes" | "pages" | "chapters") => logs.reduce((n, c) => n + c[key], 0);
   const readIn = years.filter((y) => y.wasRead).map((y) => y.year);
-  const planned = plans.filter((p) => p.page > 0 || p.doneOn).length;
-  const clearable = readings.length + logs.length + goals.length + reviews.length + essays.length + quizzes.length + years.length + planned > 0;
-  let lost: { points: number; badges: Won[] } = { points: 0, badges: [] };
-  if (clearable) {
-    // Como a conta fica sem este livro.
-    const [now, then] = await Promise.all([getStats(db, userId), getStats(db, userId, ids)]);
-    const kept = new Set(bestBadges(badgesOf(then)).map((b) => b.key));
-    lost = { points: now.points - then.points, badges: bestBadges(badgesOf(now)).filter((b) => !kept.has(b.key)) };
-  }
   return {
     items,
     totals: [
@@ -118,21 +113,6 @@ export async function getBookStory(db: Db, userId: string, target: { id: string;
       ...some(sum("pages"), "página", "páginas"),
       ...some(sum("chapters"), "capítulo", "capítulos"),
     ],
-    clear: clearable
-      ? {
-          list: [
-            ...some(readings.length, "leitura marcada", "leituras marcadas"),
-            ...some(logs.length, "check-in", "check-ins"),
-            ...some(goals.length, "meta", "metas"),
-            ...some(quizzes.length, "quiz respondido", "quizzes respondidos"),
-            ...(years.length ? ["o que você disse sobre o ano em que leu"] : []),
-            ...some(planned, "progresso em plano", "progressos em planos"),
-          ],
-          review: reviews.length > 0,
-          essay: essays.length > 0,
-          ...lost,
-        }
-      : null,
   };
 }
 export type BookStory = Awaited<ReturnType<typeof getBookStory>>;

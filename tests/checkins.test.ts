@@ -7,7 +7,7 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { levelOf, streaks } from "@/lib/badges";
 import * as c from "@/lib/checkins";
-import { clearBookHistory } from "@/lib/clear-history";
+import { clearHistory, getClearable } from "@/lib/clear-history";
 import { addDays, today } from "@/lib/dates";
 import { nextBlock, pause, readSoFar, resume, startClock, tick } from "@/lib/focus-clock";
 import { getGoal, getGoals, saveGoal } from "@/lib/goals";
@@ -291,7 +291,6 @@ test("avaliação e resenha valem uma vez por livro, badge e pontos na disputa",
   await db.update(schema.essay).set({ body });
   expect(await points()).toBe(40);
   expect(await c.getStats(db, "ana")).toMatchObject({ reviews: 1, essays: 1 });
-  expect(await c.getStats(db, "ana", [one])).toMatchObject({ reviews: 0, essays: 0 });
   // Mudar hoje uma avaliação antiga não soma, e apagar a resenha tira os pontos.
   await db.update(schema.review).set({ createdAt: new Date("2020-01-01") });
   expect(await points()).toBe(30);
@@ -307,7 +306,8 @@ test("limpar o histórico do livro leva o quiz do livro e o dos capítulos", asy
     await keepQuiz(db, k, [{ text: "?", options: ["a", "b", "c", "d"], answer: 0 }]);
     await db.insert(schema.quizResult).values({ key: k, userId: "ana", answers: [0], day: today() });
   }
-  expect((await c.getStats(db, "ana", [bookId])).right).toBe(1);
-  await clearBookHistory(db, "ana", bookId, { review: false, essay: false });
+  const ids = (await getClearable(db, "ana", { bookId })).map((i) => i.id);
+  expect(ids).toHaveLength(2);
+  await clearHistory(db, "ana", { ids, onlyToday: false });
   expect((await db.select().from(schema.quizResult)).map((r) => r.key)).toEqual(["marte:prado:1de3:"]);
 });

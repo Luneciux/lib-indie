@@ -78,17 +78,22 @@ test("editar nome, frase e foto, e voltar para a foto da conta", async () => {
 
 test("personagem vira a foto, e tirar devolve a da conta", async () => {
   const save = (input: { photo?: Uint8Array | null; character?: string }) => saveProfile(db, "ana", { name: "Ana", about: "", ...input });
+  // Quem escolheu um dos primeiros desenhos continua com ele.
+  await db.update(schema.user).set({ image: "/personagens/capivara.svg" }).where(eq(schema.user.id, "ana"));
+  await save({});
+  expect([await image("ana"), existsSync("public/personagens/capivara.svg")]).toEqual(["/personagens/capivara.svg", true]);
+  await db.update(schema.user).set({ image: "https://lh3.googleusercontent.com/a" }).where(eq(schema.user.id, "ana"));
   await expect(save({ character: "../x" })).rejects.toThrow("personagem");
   const photo = (await save({ photo: jpeg(1) })).image!;
-  expect((await save({ character: "coruja" })).image).toBe("/personagens/coruja.svg");
+  expect((await save({ character: "doido-coruja" })).image).toBe("/personagens/doido-coruja.svg");
   expect(await getProfilePhoto(db, photo.split("/").pop()!)).toBeNull();
-  expect(await getProfile(db, "bia", "ana")).toMatchObject({ image: "/personagens/coruja.svg", ownPhoto: true });
+  expect(await getProfile(db, "bia", "ana")).toMatchObject({ image: "/personagens/doido-coruja.svg", ownPhoto: true });
   await save({});
-  expect(await image("ana")).toBe("/personagens/coruja.svg");
-  expect((await save({ character: "gato" })).image).toBe("/personagens/gato.svg");
+  expect(await image("ana")).toBe("/personagens/doido-coruja.svg");
+  expect((await save({ character: "doido-gato" })).image).toBe("/personagens/doido-gato.svg");
   expect((await save({ photo: null })).image).toBe("https://lh3.googleusercontent.com/a");
   // Direto do Google para o personagem, e daí para uma foto.
-  await save({ character: "sapo" });
+  await save({ character: "doido-pato" });
   await save({ photo: jpeg(2) });
   expect((await save({ photo: null })).image).toBe("https://lh3.googleusercontent.com/a");
   for (const c of CHARACTERS) expect(existsSync(`public${characterUrl(c.id)}`), c.id).toBe(true);

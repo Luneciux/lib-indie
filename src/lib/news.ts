@@ -2,6 +2,7 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas na tela inicial e em /novidades. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-29", title: "Limpe só o que quiser", text: "Marque item por item o que sai do seu histórico e veja antes o que você perde. Os livros continuam na estante.", href: "/perfil/limpar" },
   { day: "2026-12-29", title: "Resenha vale badge e pontos", text: "Escreva sobre o que leu para subir de nível. Na disputa, avaliações e resenhas também podem contar.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Platine o livro", text: "Na trilha de capítulos, leia tudo e passe nos quizzes para ganhar a platina.", href: "/leitura" },
   { day: "2026-12-29", title: "Quiz por capítulo", text: "Até cinco perguntas a cada capítulo da trilha, ou tudo no final. Se a IA não conhece o livro, quem já leu escreve as perguntas.", href: "/leitura" },
@@ -11,7 +12,7 @@ export const NEWS: News[] = [
   { day: "2026-12-29", title: "Disputas com as suas regras", text: "Crie um grupo, chame as pessoas e escolha o que vale ponto: páginas, livros, metas, capítulos ou quiz.", href: "/leitura#disputas" },
   { day: "2026-12-29", title: "Quiz do livro", text: "Terminou um livro? Responda cinco perguntas sobre ele. Na disputa, cada acerto pode valer pontos.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Pomodoro", text: "Só o cronômetro, sem escolher livro nem anotar nada.", href: "/pomodoro" },
-  { day: "2026-12-29", title: "Personagens", text: "Uma coruja, uma capivara, um astronauta: escolha um dos vinte no lugar da foto, em Editar perfil.", href: "/perfil" },
+  { day: "2026-12-29", title: "Personagens", text: "Uma caveira, uma torrada, um cérebro no vidro: escolha um dos vinte desenhos doidos no lugar da foto, em Editar perfil.", href: "/perfil" },
   { day: "2026-12-29", title: "Sua leitura no perfil", text: "Nível, sequência, badges, resenhas e os quadradinhos do ano, com a leitura bíblica à parte.", href: "/perfil" },
   { day: "2026-12-29", title: "Seu perfil de leitor", text: "Conte os gêneros, os autores e o jeito que você lê. As sugestões do início passam a seguir o seu gosto.", href: "/leitor" },
   { day: "2026-12-29", title: "Só o seu catálogo", text: "Dá para usar o app sem casa nem família: as listas entram no lugar da aba Família. Quem já tem casa liga no fim da tela Família." },

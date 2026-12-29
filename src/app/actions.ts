@@ -658,15 +658,19 @@ export async function deleteReview(_: Result, form: FormData): Promise<Result> {
 
 // ---- Limpar o histórico ----
 
-export async function clearBookHistory(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => clearing.clearBookHistory(getDb(), userId, field(form, "bookId"), { review: form.has("review"), essay: form.has("essay") }));
+export async function clearHistory(_: Result, form: FormData): Promise<Result> {
+  return run(async (userId) => {
+    // O navegador manda a quebra de linha de um formulário como \r\n.
+    const ids = field(form, "ids").split(/\r?\n/).filter(Boolean);
+    const done = await clearing.clearHistory(getDb(), userId, { ids, onlyToday: field(form, "when") !== "tudo" });
+    return { info: `Pronto, ${done === 1 ? "1 item apagado" : `${done.toLocaleString("pt-BR")} itens apagados`}. Os livros continuam na estante.` };
+  });
 }
 
-export async function clearMyHistory(_: Result, form: FormData): Promise<Result> {
-  return run(async (userId) => {
-    await clearing.clearMyHistory(getDb(), userId, { parts: field(form, "parts").split(","), todayOnly: field(form, "when") !== "tudo" });
-    return { info: "Pronto, apagado." };
-  });
+/** Só faz a conta do que se perde, sem apagar nada. */
+export async function previewClear(ids: string[], onlyToday: boolean) {
+  const { id } = await requireUser();
+  return clearing.previewClear(getDb(), id, { ids: ids.map(String), onlyToday: Boolean(onlyToday) });
 }
 
 // ---- Planos de leitura e Bíblia ----

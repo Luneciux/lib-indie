@@ -163,7 +163,7 @@ input.search { border-radius: 2rem; padding-inline: 1.25rem; }
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .8rem; }
 .filters .search { grid-column: 1 / -1; }
 .chips { display: flex; gap: .4rem; overflow-x: auto; margin: 0 -1.25rem; padding: .2rem 1.25rem; scrollbar-width: none; }
-.chips.wrap { flex-wrap: wrap; margin: 0; padding: 0; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .chips button, .chips a {
   flex: none; display: flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: .3rem 1rem;
   border: 1px solid var(--line); border-radius: 2rem; background: var(--card); text-decoration: none; cursor: pointer;
@@ -1190,7 +1190,7 @@ progress.thick { height: .55rem; margin: 0; }
 .characters button { padding: .2rem; border: 3px solid transparent; border-radius: 50%; background: none; cursor: pointer; transition: scale .15s; }
 .characters button:active { scale: .92; }
 .characters [aria-pressed=true] { border-color: var(--main); }
-.characters img { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.characters img { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
 .numbers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: 0; padding: 0; list-style: none; }
 .numbers b { font-size: 1.15rem; }
 .level > .pair { grid-column: 1 / -1; }
@@ -1267,3 +1267,19 @@ progress.thick { height: .55rem; margin: 0; }
 .year-book[aria-pressed=true] i { scale: 1; }
 .year-picker > .pair.sticky { justify-self: center; }
 @media (min-width: 56rem) { .year-picker .shelf { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 1.2rem 1rem; } }
+
+/* Limpar histórico */
+.clear, .clear .form { display: grid; gap: 1.2rem; }
+.clear p { margin: 0; }
+.keep { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .8rem; align-items: center; padding: .9rem 1rem; border-radius: 1.2rem; background: color-mix(in srgb, var(--leaf) 26%, var(--card)); }
+.keep svg { width: 2.6rem; height: 2.6rem; padding: .6rem; border-radius: 50%; background: var(--card); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.keep span { display: grid; gap: .1rem; }
+.clear-part { padding-top: 1rem; border-top: 1px solid var(--line); }
+.clear-part ul { display: grid; margin: .3rem 0 0; padding: 0 0 0 2.1rem; list-style: none; }
+.clear-part li .check { padding: .35rem 0; }
+.clear-part .check span { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.clear-part .link { margin-left: 2.1rem; }
+.clear-none { padding: 1rem; border: 1px dashed var(--line); border-radius: 1.2rem; color: var(--soft); font-size: .92rem; }
+.clear-none ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+.clear { width: 100%; }
+.card:has(> .clear) { width: 100%; max-width: 44rem; margin-inline: auto; }
