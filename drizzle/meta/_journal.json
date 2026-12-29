@@ -232,6 +232,13 @@
       "when": 1798577514868,
       "tag": "0032_quiz_por_capitulo_e_resenhas",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798577823110,
+      "tag": "0033_livros_que_ama",
+      "breakpoints": true
     }
   ]
 }

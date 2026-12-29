@@ -28,11 +28,13 @@ type Props = {
   reads: ChapterRead[];
   books?: Candidate[];
   /** Para mudar um plano que já existe. Os livros dele mudam na tela do plano. */
+  /** A leitura bíblica está ligada. */
+  bible: boolean;
   editing?: { id: string; settings: PlanSettings; count: number };
 };
 
 /** Monta um plano: o que ler, em que ritmo e em quais dias. */
-export function PlanMaker({ mode: first, start, today, reads, books = [], editing }: Props) {
+export function PlanMaker({ mode: first, start, today, reads, books = [], bible: withBible, editing }: Props) {
   const old = editing?.settings;
   const [mode, setMode] = useState<PlanMode>(first);
   const [name, setName] = useState(old?.name ?? "");
@@ -83,7 +85,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], editin
 
   return (
     <div className="maker">
-      {!editing && (
+      {!editing && withBible && (
         <div className="plan-modes" role="group" aria-label="O que você quer ler">
           {MODES.map((m) => (
             <button key={m.value} type="button" className="card" aria-pressed={m.value === mode} onClick={() => setMode(m.value)}>

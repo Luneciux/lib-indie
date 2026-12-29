@@ -4,6 +4,7 @@ import { classify } from "./genres";
 import { formatScore } from "./review-score";
 import type { ShelfItem } from "./shelf-filter";
 import { sameWriter } from "./shelf-groups";
+import { LOVED } from "./loved-books";
 import type { Taste } from "./taste";
 import { groupWorks } from "./title";
 
@@ -12,6 +13,10 @@ export type MyRead = { bookId: string; score: number | null };
 
 type Item = Pick<ShelfItem, "id" | "title" | "author" | "coverUrl" | "genre" | "themes" | "withWhom" | "score" | "addedAt">;
 export type NextRead = Pick<Item, "id" | "title" | "author" | "coverUrl"> & { why: string };
+
+/** Os livros que a pessoa tocou no perfil de leitor, como se ela tivesse lido e dado nota alta. */
+const lovedItems = (taste: Taste | null): Item[] =>
+  LOVED.filter((b) => taste?.loved?.includes(b.id)).map(({ id, title, author, genre, themes }) => ({ id: `amado:${id}`, title, author, genre, themes, coverUrl: null, withWhom: null, score: null, addedAt: 0 }));
 
 const GOOD = 70;
 const BAD = 50;
@@ -43,13 +48,14 @@ export function nextReads(items: Item[], reads: MyRead[], taste: Taste | null = 
     const weight = liking(copies, mine);
     return weight ? [{ book: copies[0]!, weight, me: copies.some((c) => mine.has(c.id)) }] : [];
   });
+  liked.push(...lovedItems(taste).filter((l) => !liked.some((x) => sameBook(x.book, l))).map((book) => ({ book, weight: 0.9, me: true })));
   const genres = countEach(works.map((w) => w[0]!.genre));
 
   const ranked = works
     .filter((copies) => !copies.some((c) => mine.has(c.id)) && copies.some((c) => !c.withWhom))
     .map((copies) => {
       const book = copies.find((c) => !c.withWhom)!;
-      const reasons = liked.filter((l) => !copies.includes(l.book)).map(({ book: l, weight, me }) => {
+      const reasons = liked.filter((l) => !copies.includes(l.book) && !sameBook(l.book, book)).map(({ book: l, weight, me }) => {
         const author = sameWriter(l.author, book.author);
         const genre = Boolean(book.genre) && l.genre === book.genre;
         const themes = book.themes.filter((t) => l.themes.includes(t)).length;
@@ -162,12 +168,14 @@ const PAGES = 8;
  * Cada página soma os próximos autores e gêneros. A conta é a mesma desde a primeira, então nada se repete.
  */
 export async function toBuy(items: Item[], reads: MyRead[], page = 0, day = Math.floor(Date.now() / 86_400_000), taste: Taste | null = null): Promise<{ books: ToBuy[]; more: boolean }> {
-  const works = groupWorks(items);
+  const loved = lovedItems(taste);
+  const works = [...groupWorks(items), ...loved.filter((l) => !items.some((x) => sameBook(x, l))).map((l) => [l])];
+  reads = [...reads, ...loved.map((l) => ({ bookId: l.id, score: 90 }))];
   const authors = withTaste(favorites(works, reads, (b) => b.author.split(",")[0]!.trim(), sameWriter), taste?.authors ?? [], sameWriter);
   const genres = withTaste(favorites(works, reads, (b) => (SUBJECTS[b.genre] ? b.genre : ""), (a, b) => a === b), (taste?.genres ?? []).filter((g) => SUBJECTS[g]), (a, b) => a === b);
   const quoted = (text: string) => `"${text.replace(/["\\]/g, " ")}"`;
   const turn = <T>(all: T[]) => all.map((_, i) => all[(i + day) % all.length]!);
-  const fresh = (docs: OpenLibraryDoc[]) => inPortuguese(docs).filter((b) => !items.some((x) => sameBook(x, b)));
+  const fresh = (docs: OpenLibraryDoc[]) => inPortuguese(docs).filter((b) => ![...items, ...loved].some((x) => sameBook(x, b)));
 
   const rounds = Math.min(PAGES, Math.max(Math.ceil(authors.length / AUTHORS), Math.ceil(genres.length / GENRES)));
   const ask = (round: number) =>

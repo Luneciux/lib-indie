@@ -8,16 +8,17 @@ import { idOf, NEWS, SHOWN } from "@/lib/news";
 const KEY = "novidades";
 
 /** O que chegou de novo no app. Fechado, conta as que a pessoa ainda não viu neste aparelho. */
-export function NewsPanel() {
+export function NewsPanel({ bible }: { bible: boolean }) {
+  const news = NEWS.filter((n) => bible || !n.bible).slice(0, SHOWN);
   const [fresh, setFresh] = useState<string[]>([]);
   useEffect(() => {
     try {
       const seen = JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[];
-      setFresh(NEWS.slice(0, SHOWN).map(idOf).filter((id) => !seen.includes(id)));
+      setFresh(news.map(idOf).filter((id) => !seen.includes(id)));
     } catch {
       // Sem acesso ao armazenamento, o painel só não conta as novas.
     }
-  }, []);
+  }, [bible]);
   const seen = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify(NEWS.map(idOf)));
@@ -35,7 +36,7 @@ export function NewsPanel() {
         </svg>
       </summary>
       <ul>
-        {NEWS.slice(0, SHOWN).map((n) => (
+        {news.map((n) => (
           <li key={idOf(n)} className={fresh.includes(idOf(n)) ? "fresh" : undefined}>
             <b>{n.title}</b>
             <span>{n.text}</span>

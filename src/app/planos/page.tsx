@@ -5,10 +5,11 @@ import { getDb } from "@/db";
 import { formatDay } from "@/lib/dates";
 import { getRoadmaps, isOver } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
+import { showsBible } from "@/lib/taste";
 
 export default async function Planos() {
   const user = await requireUser("/planos");
-  const plans = await getRoadmaps(getDb(), user.id);
+  const [plans, bible] = await Promise.all([getRoadmaps(getDb(), user.id), showsBible(getDb(), user.id)]);
   return (
     <Screen block back="/" title="Planos de leitura" tagline="Escolha o que quer ler e em que ritmo. O app diz quanto ler por dia.">
       {plans.length > 0 && (
@@ -50,9 +51,11 @@ export default async function Planos() {
       <Link href="/planos/novo" className="button main">
         Novo plano
       </Link>
-      <Link href="/biblia" className="button quiet">
-        Capítulos da Bíblia que já li
-      </Link>
+      {bible && (
+        <Link href="/biblia" className="button quiet">
+          Capítulos da Bíblia que já li
+        </Link>
+      )}
     </Screen>
   );
 }

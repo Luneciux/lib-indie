@@ -1,7 +1,8 @@
-export type News = { /** Dia em que foi ao ar. */ day: string; title: string; text: string; href?: string };
+export type News = { /** Dia em que foi ao ar. */ day: string; title: string; text: string; href?: string; /** Só para quem usa a leitura bíblica. */ bible?: boolean };
 
 /** As novidades do app, mostradas na tela inicial e em /novidades. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-29", title: "Livros que você ama", text: "No perfil de leitor, toque nas capas de que você gosta. As sugestões passam a combinar com elas.", href: "/leitor?so=livros" },
   { day: "2026-12-29", title: "Resenha vale badge e pontos", text: "Escreva sobre o que leu para subir de nível. Na disputa, avaliações e resenhas também podem contar.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Platine o livro", text: "Na trilha de capítulos, leia tudo e passe nos quizzes para ganhar a platina.", href: "/leitura" },
   { day: "2026-12-29", title: "Quiz por capítulo", text: "Até cinco perguntas a cada capítulo da trilha, ou tudo no final. Se a IA não conhece o livro, quem já leu escreve as perguntas.", href: "/leitura" },
@@ -15,7 +16,7 @@ export const NEWS: News[] = [
   { day: "2026-12-29", title: "Sua leitura no perfil", text: "Nível, sequência, badges, resenhas e os quadradinhos do ano, com a leitura bíblica à parte.", href: "/perfil" },
   { day: "2026-12-29", title: "Seu perfil de leitor", text: "Conte os gêneros, os autores e o jeito que você lê. As sugestões do início passam a seguir o seu gosto.", href: "/leitor" },
   { day: "2026-12-29", title: "Só o seu catálogo", text: "Dá para usar o app sem casa nem família: as listas entram no lugar da aba Família. Quem já tem casa liga no fim da tela Família." },
-  { day: "2026-12-29", title: "Plano da Bíblia", text: "Cada capítulo é um quadradinho que acende quando você lê. Marque o que já leu e crie um plano só com o que falta.", href: "/biblia" },
+  { day: "2026-12-29", title: "Plano da Bíblia", text: "Cada capítulo é um quadradinho que acende quando você lê. Marque o que já leu e crie um plano só com o que falta.", href: "/biblia", bible: true },
   { day: "2026-12-29", title: "Planos de leitura", text: "Escolha um ritmo, como um livro por semana. O app olha as páginas, monta o seu roadmap e diz quanto ler por dia.", href: "/planos" },
   { day: "2026-12-29", title: "Perfil", text: "A sua página, com nome, foto e uma frase que você edita, e a de cada pessoa da família e amigo.", href: "/perfil" },
   { day: "2026-12-29", title: "Resenhas", text: "Cada livro tem uma aba para a família contar o que achou. Fale em um áudio, e a IA escreve a resenha para você revisar.", href: "/listas/ja-li" },
