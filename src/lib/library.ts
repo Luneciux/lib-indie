@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import {
@@ -24,6 +24,7 @@ import {
   user,
 } from "@/db/schema";
 import { cache } from "react";
+import { asIsbn, isRealIsbn } from "./book-search";
 import { cleanCoverUrl, photoCover } from "./covers";
 import { dueDay, RETURN_DAYS } from "./dates";
 import { cleanGenre, cleanThemes } from "./genres";
@@ -333,14 +334,17 @@ export async function addBooks(db: Db | Tx, userId: string, inputs: NewBook[]) {
     .returning({ id: book.id });
 }
 
-type BookEdit = { title: string; author: string; notes: string; genre: string; themes: string[] };
+type BookEdit = { title: string; author: string; notes: string; genre: string; themes: string[]; isbn?: string };
 
 export async function updateBook(db: Db, userId: string, bookId: string, input: BookEdit) {
   const { title, author, genre, themes } = bookValues(input);
   // Título ou autor corrigido: vale procurar de novo o que estiver faltando.
   const unlessRenamed = (column: AnyPgColumn) =>
     sql`case when ${book.title} = ${title} and ${book.author} = ${author} then ${column} end`;
-  await editBook(db, userId, bookId, (tx) =>
+  const typed = input.isbn?.trim();
+  const isbn = typed && asIsbn(typed);
+  if (typed && (!isbn || !isRealIsbn(isbn))) throw new UserError("Esse ISBN não confere. Ele fica na contracapa, com 13 números, ou 10 nos livros antigos.");
+  await editBook(db, userId, bookId, (tx, before) =>
     tx
       .update(book)
       .set({
@@ -351,6 +355,10 @@ export async function updateBook(db: Db, userId: string, bookId: string, input: 
         themes,
         coverCheckedAt: unlessRenamed(book.coverCheckedAt),
         genreCheckedAt: unlessRenamed(book.genreCheckedAt),
+        ...(input.isbn !== undefined && (isbn || null) !== before.isbn
+          ? // O que a pessoa escreve vale mais. Se ela apagar, o app não põe o mesmo de volta.
+            { isbn: isbn || null, isbnCover: isbn ? null : before.coverUrl }
+          : !before.isbn && { isbnCover: unlessRenamed(book.isbnCover) }),
       })
       .where(eq(book.id, bookId)),
   );
@@ -665,6 +673,30 @@ export async function fillInfo(
     .update(book)
     .set({ genre: cleanGenre(info.genre), themes: cleanThemes(info.themes), genreCheckedAt: now })
     .where(and(mine, needsGenre));
+}
+
+const needsIsbn = and(isNotNull(book.coverUrl), sql`${book.isbnCover} is distinct from ${book.coverUrl}`, or(isNull(book.isbn), isNotNull(book.isbnCover)));
+/** A capa mudou, ou ainda não foi usada para achar o ISBN. O que a pessoa informou não conta. */
+export const wantsIsbn = (b: Pick<Book, "isbn" | "isbnCover" | "coverUrl">) => b.coverUrl !== null && b.isbnCover !== b.coverUrl && (!b.isbn || b.isbnCover !== null);
+
+/** Meus livros com capa em que o ISBN ainda não foi procurado. Em ordem sorteada, para um que falhe não travar a fila. */
+export async function booksMissingIsbn(db: Db, userId: string) {
+  return db
+    .select({ id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl })
+    .from(book)
+    .where(and(ownedBy(userId), isNull(book.removedAt), needsIsbn))
+    .orderBy(sql`random()`);
+}
+
+/** A foto da capa deste livro, se for uma foto. */
+export async function photoOf(db: Db, bookId: string) {
+  const [found] = await db.select({ data: coverPhoto.data }).from(coverPhoto).where(eq(coverPhoto.bookId, bookId));
+  return found?.data ?? null;
+}
+
+/** Guarda o ISBN achado, se a capa ainda for a mesma e a pessoa não tiver informado outro. */
+export async function fillIsbn(db: Db, bookId: string, coverUrl: string, isbn: string | null) {
+  await db.update(book).set({ isbn, isbnCover: coverUrl }).where(and(eq(book.id, bookId), eq(book.coverUrl, coverUrl), needsIsbn));
 }
 
 // ---- Família, amigos e convites ----

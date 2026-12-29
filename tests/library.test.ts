@@ -299,6 +299,36 @@ test("capa e gênero: procurados uma vez, sem trocar o que a pessoa escolheu", a
   expect((await lib.getBook(db, "ana", id))!.coverUrl).toBeNull();
 });
 
+test("ISBN pela capa: procurado de novo se a capa muda, sem trocar o que a pessoa informou", async () => {
+  const id = await addOne("ana");
+  const url = (n: number) => `https://covers.openlibrary.org/b/id/${n}-L.jpg?default=false`;
+  const [a, b] = ["9788501114785", "9786580309313"];
+  const left = async () => (await lib.booksMissingIsbn(db, "ana")).length;
+  const isbn = async () => (await lib.getBook(db, "ana", id))!.isbn;
+  const edit = (more: { isbn?: string; title?: string } = {}) => lib.updateBook(db, "ana", id, { title: "Dom Casmurro", author: "Machado", notes: "", genre: "", themes: [], ...more });
+  expect(await left()).toBe(0);
+  await lib.setCover(db, "ana", id, url(1));
+  expect(await left()).toBe(1);
+  await lib.fillIsbn(db, id, url(9), b);
+  expect(await isbn()).toBeNull();
+  await lib.fillIsbn(db, id, url(1), a);
+  expect([await isbn(), await left()]).toEqual([a, 0]);
+  await lib.setCover(db, "ana", id, url(2));
+  expect(await left()).toBe(1);
+  await lib.fillIsbn(db, id, url(2), null);
+  expect([await isbn(), await left()]).toEqual([null, 0]);
+  // Título corrigido: vale procurar de novo.
+  await edit({ title: "Dom Casmurro 2" });
+  expect(await left()).toBe(1);
+  await expect(edit({ isbn: "9788501114786" })).rejects.toThrow("não confere");
+  await edit({ isbn: "978-85-0111-478-5" });
+  await lib.setCover(db, "ana", id, url(3));
+  await lib.fillIsbn(db, id, url(3), b);
+  expect([await isbn(), await left()]).toEqual([a, 0]);
+  await edit({ isbn: "" });
+  expect([await isbn(), await left()]).toEqual([null, 0]);
+});
+
 test("livro escondido some para a família e os amigos; bloqueado aparece, mas só o dono empresta", async () => {
   await makeFamily("ana", "bia");
   await befriend("ana", "caio");

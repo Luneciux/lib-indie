@@ -41,7 +41,8 @@ function Prose({ passage }: { passage: Passage }) {
   );
 }
 
-type Loaded = { info?: BookInfo | null; story?: Passage | null; author?: Writer | null };
+type Info = BookInfo & { isbn: string | null; byCover: boolean };
+type Loaded = { info?: Info | null; story?: Passage | null; author?: Writer | null };
 
 /** Sinopse, páginas, história e autor. Cada parte aparece quando o site dela responde. */
 export function BookAbout({ bookId, title, author: by }: { bookId: string; title: string; author: string }) {
@@ -60,7 +61,7 @@ export function BookAbout({ bookId, title, author: by }: { bookId: string; title
       "info",
       fetch(`/api/sobre?livro=${bookId}`).then(async (r) => {
         if (!r.ok) throw new Error();
-        return ((await r.json()) as { info: BookInfo }).info;
+        return ((await r.json()) as { info: Info }).info;
       }),
     );
     put("story", storyFrom({ title, author: by }));
@@ -71,9 +72,9 @@ export function BookAbout({ bookId, title, author: by }: { bookId: string; title
   }, [bookId, title, by]);
 
   const { info, story, author } = loaded;
-  const { pages = null, edition = null, synopsis = null } = info ?? {};
+  const { pages = null, edition = null, synopsis = null, isbn = null, byCover = false } = info ?? {};
   const waiting = info === undefined || story === undefined || author === undefined;
-  const empty = !pages && !edition && !synopsis && !story && !author;
+  const empty = !isbn && !pages && !edition && !synopsis && !story && !author;
   // Site fora do ar não é o mesmo que livro sem informação.
   if (empty && !waiting && failed) return null;
   if (empty && !waiting)
@@ -86,7 +87,7 @@ export function BookAbout({ bookId, title, author: by }: { bookId: string; title
   return (
     <section className="card about" aria-busy={waiting}>
       <h2>Sobre o livro</h2>
-      {(pages || edition) && (
+      {(pages || edition || isbn) && (
         <dl className="facts">
           {pages && (
             <div>
@@ -98,6 +99,12 @@ export function BookAbout({ bookId, title, author: by }: { bookId: string; title
             <div>
               <dt>Edição</dt>
               <dd>{edition}</dd>
+            </div>
+          )}
+          {isbn && (
+            <div>
+              <dt>{byCover ? "ISBN, achado pela capa" : "ISBN"}</dt>
+              <dd>{isbn}</dd>
             </div>
           )}
         </dl>

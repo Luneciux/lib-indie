@@ -169,6 +169,13 @@
       "when": 1798497399453,
       "tag": "0023_conjuntos",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798561463810,
+      "tag": "0024_isbn_da_capa",
+      "breakpoints": true
     }
   ]
 }

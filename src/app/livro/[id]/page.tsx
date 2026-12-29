@@ -184,9 +184,9 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     items.push(
       {
         label: "Editar livro",
-        hint: "Título, autor, gênero, temas e anotações",
+        hint: "Título, autor, ISBN, gênero, temas e anotações",
         panel: (
-          <ActionForm action={updateBook} submit="Salvar" hidden={{ bookId: book.id }}>
+          <ActionForm action={updateBook} submit="Salvar" hidden={{ bookId: book.id, isbnBefore: book.isbn ?? "" }}>
             <label>
               Título
               <input name="title" defaultValue={book.title} required maxLength={300} />
@@ -194,6 +194,11 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             <label>
               Autor
               <input name="author" defaultValue={book.author} maxLength={300} />
+            </label>
+            <label>
+              ISBN
+              <input name="isbn" defaultValue={book.isbn ?? ""} inputMode="numeric" maxLength={20} autoComplete="off" />
+              <small>O número da contracapa, que diz qual é a sua edição</small>
             </label>
             <label>
               Gênero

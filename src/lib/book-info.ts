@@ -1,4 +1,4 @@
-import { getJson, googleVolumes, queryFor, sameBook, type GoogleVolume, type OpenLibraryDoc } from "./book-search";
+import { exactEdition, getJson, googleVolumes, queryFor, sameBook, type GoogleVolume, type OpenLibraryDoc } from "./book-search";
 import { titleKey } from "./title";
 import { firstAuthor, shorten, surname, type Passage } from "./wiki";
 
@@ -83,15 +83,18 @@ async function fromOpenLibraryWork(book: Book) {
 
 /** O que os catálogos gratuitos sabem do livro. O que não for encontrado volta vazio, nunca inventado. */
 export async function bookInfo(book: Book): Promise<BookInfo & { complete: boolean }> {
-  const found = await Promise.allSettled([fromGoogleBooks(book), fromOpenLibraryWork(book)]);
+  const found = await Promise.allSettled([fromGoogleBooks(book), fromOpenLibraryWork(book), book.isbn ? exactEdition(book.isbn, KEEP) : null]);
   for (const f of found) if (f.status === "rejected") console.warn("Sobre o livro:", f.reason instanceof Error ? f.reason.message : f.reason);
-  if (found.every((f) => f.status === "rejected")) throw new Error("Nenhum catálogo respondeu.");
+  const exact = found[2].status === "fulfilled" ? found[2].value : null;
+  const known = plain(exact?.synopsis ?? "");
+  if (found[0].status === "rejected" && found[1].status === "rejected" && !exact?.pages) throw new Error("Nenhum catálogo respondeu.");
   const google = found[0].status === "fulfilled" ? found[0].value : null;
   const open = found[1].status === "fulfilled" ? found[1].value : null;
   return {
-    pages: google?.pages ?? open?.pages ?? null,
-    edition: google?.edition ?? null,
-    synopsis: google?.synopsis ?? open?.synopsis ?? null,
+    pages: google?.pages?.exact ? google.pages : exact?.pages ? { count: exact.pages, exact: true } : (google?.pages ?? open?.pages ?? null),
+    edition: google?.edition ?? exact?.edition ?? null,
+    synopsis:
+      google?.synopsis ?? (known.length >= 80 && isPortuguese(known) ? { text: shorten(known, 3000), source: "BrasilAPI", url: null } : (open?.synopsis ?? null)),
     complete: found.every((f) => f.status === "fulfilled"),
   };
 }

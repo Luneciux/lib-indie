@@ -10,7 +10,7 @@ import { isUuid, ownedBy, sameHouse, UserError, type Book, type Tx } from "./lib
 // Em uma casa com livros de todos, só a saída de um livro gera aviso, para quem o adicionou.
 // Um livro tirado por outra pessoa some da estante (removedAt), mas só é apagado quando o dono confirma.
 
-const FIELDS = ["title", "author", "genre", "themes", "notes", "coverUrl"] as const;
+const FIELDS = ["title", "author", "genre", "themes", "notes", "coverUrl", "isbn"] as const;
 type Field = (typeof FIELDS)[number];
 
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -80,7 +80,7 @@ export const getBookChanges = cache(async (db: Db, userId: string) => {
   }));
 });
 
-const LABELS: Record<Exclude<Field, "coverUrl">, string> = { title: "Título", author: "Autor", genre: "Gênero", themes: "Temas", notes: "Anotações" };
+const LABELS: Record<Exclude<Field, "coverUrl">, string> = { title: "Título", author: "Autor", genre: "Gênero", themes: "Temas", notes: "Anotações", isbn: "ISBN" };
 
 export function summary(before: BookPatch, after: BookPatch) {
   const show = (value: unknown) => {
@@ -120,7 +120,7 @@ export async function answerChange(db: Db, userId: string, bookId: string, undo:
         if (url && isPhotoCover(url) && change.beforePhoto)
           await tx.insert(coverPhoto).values({ id: url.split("/").pop()!, bookId, data: change.beforePhoto });
       }
-      await tx.update(book).set({ ...back, removedAt: null }).where(eq(book.id, bookId));
+      await tx.update(book).set({ ...back, ...(back.isbn && { isbnCover: null }), removedAt: null }).where(eq(book.id, bookId));
     }
     await tx.delete(bookChange).where(eq(bookChange.bookId, bookId));
   });

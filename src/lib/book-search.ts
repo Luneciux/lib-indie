@@ -19,6 +19,7 @@ export type OpenLibraryDoc = {
   subject?: string[];
 };
 export type GoogleVolume = {
+  saleInfo?: { isEbook?: boolean };
   volumeInfo?: {
     title?: string;
     language?: string;
@@ -113,22 +114,43 @@ export async function googleVolumes(query: string, limit: number, init?: Request
 
 const googleBooks = async (query: string, limit: number) => fromGoogle(await googleVolumes(query, limit));
 
+/** O último número de um ISBN-13 confere os outros doze. */
+const check13 = (twelve: string) => String((10 - ([...twelve].reduce((total, d, i) => total + Number(d) * (i % 2 ? 3 : 1), 0) % 10)) % 10);
+
+/** Um número digitado errado quase nunca passa, e não vira outro livro. */
+export function isRealIsbn(isbn: string) {
+  if (isbn.length === 13) return /^97[89]/.test(isbn) && check13(isbn.slice(0, 12)) === isbn[12];
+  return [...isbn].reduce((total, d, i) => total + (d === "X" ? 10 : Number(d)) * (10 - i), 0) % 11 === 0;
+}
+
 /** ISBN-10 vira ISBN-13, que é o formato de todos os catálogos. */
 export function isbn13(isbn: string): string {
   if (isbn.length === 13) return isbn;
   const digits = `978${isbn.slice(0, 9)}`;
-  const sum = [...digits].reduce((total, d, i) => total + Number(d) * (i % 2 ? 3 : 1), 0);
-  return `${digits}${(10 - (sum % 10)) % 10}`;
+  return `${digits}${check13(digits)}`;
 }
 
-type BrasilBook = { title?: string | null; subtitle?: string | null; authors?: string[] | null; cover_url?: string | null };
+type BrasilBook = { title?: string | null; subtitle?: string | null; authors?: string[] | null; cover_url?: string | null; page_count?: number | null; synopsis?: string | null; publisher?: string | null; year?: number | null };
 
 /** A CBL guarda "SOBRENOME, NOME" e títulos em maiúsculas. */
 const calm = (text: string) =>
   text === text.toUpperCase() ? text.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, gap, letter) => gap + letter.toUpperCase()) : text;
 const authorName = (name: string) => calm(name.trim()).split(/,\s*/).reverse().join(" ");
 
-const brasilRecord = (isbn: string) => getJson<BrasilBook>(brasilCover(isbn13(isbn)));
+const brasilRecord = (isbn: string, init?: RequestInit) => getJson<BrasilBook>(brasilCover(isbn13(isbn)), init);
+
+/** A edição exata, pelo ISBN, nos catálogos que têm ficha dela. A brasileira na frente. */
+export async function exactEdition(isbn: string, init?: RequestInit) {
+  const [brasil, open] = await Promise.all([
+    brasilRecord(isbn, init).catch(() => null),
+    getJson<{ number_of_pages?: number }>(`https://openlibrary.org/isbn/${isbn}.json`, init).catch(() => null),
+  ]);
+  return {
+    pages: [brasil?.page_count, open?.number_of_pages].find((n) => typeof n === "number" && n >= 10) ?? null,
+    synopsis: brasil?.synopsis ?? "",
+    edition: brasil?.publisher ? [calm(brasil.publisher), brasil.year].filter(Boolean).join(", ") : null,
+  };
+}
 
 /** Catálogo brasileiro (CBL e Mercado Editorial), só por ISBN. */
 async function brasilApi(query: string): Promise<FoundBook[]> {
@@ -166,6 +188,12 @@ export async function coversByIsbn(isbn: string): Promise<string[]> {
   if (found.every((f) => f.status === "rejected")) throw new Error("Nenhum catálogo de livros respondeu.");
   const covers = found.flatMap((f) => (f.status === "fulfilled" ? f.value : [])).map((b) => b.coverUrl);
   return [...new Set(covers.filter((c) => c !== null))];
+}
+
+/** O registro do Google de uma capa que veio de lá. */
+export async function googleVolume(id: string) {
+  const key = googleKey();
+  return getJson<GoogleVolume>(`https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(id)}?country=BR${key && `&key=${key}`}`);
 }
 
 /** Um catálogo conhece o livro sem ter a imagem: a capa pode estar em outro. */
@@ -309,7 +337,7 @@ export async function lookUp(book: Wanted & { isbn?: string | null }): Promise<{
   return { coverUrl: google?.[0]?.url ?? (foreign ? openLibraryCover(foreign) : (editions[0]?.url ?? null)), ...info };
 }
 
-type EditionRecord = { covers?: number[]; languages?: { key: string }[] };
+type EditionRecord = { covers?: number[]; languages?: { key: string }[]; isbn_13?: string[]; isbn_10?: string[] };
 
 /** Capas das edições destas obras, com as em português primeiro. */
 async function editionCovers(works: OpenLibraryDoc[]): Promise<Found[]> {
@@ -325,6 +353,67 @@ async function editionCovers(works: OpenLibraryDoc[]): Promise<Found[]> {
     return typeof id === "number" && id > 0 ? [{ url: openLibraryCover(id), pt: e.languages?.some((l) => l.key.endsWith("/por")) ?? false }] : [];
   });
   return ptFirst(covers);
+}
+
+const isbnOf = (e: EditionRecord) => {
+  const isbn = [...(e.isbn_13 ?? []), ...(e.isbn_10 ?? [])].map(asIsbn).find((n) => n && isRealIsbn(n));
+  return isbn ? isbn13(isbn) : null;
+};
+/** O catálogo não ter o registro é resposta. Só falha se ele não responder. */
+const orNone = (error: unknown) => {
+  if (error instanceof Error && / 404$/.test(error.message)) return null;
+  throw error;
+};
+
+/** O ISBN da edição de onde veio uma capa do Open Library. */
+export async function isbnOfLibraryCover(id: string): Promise<string | null> {
+  const cover = await getJson<{ olid?: string | null }>(`https://covers.openlibrary.org/b/id/${id}.json`).catch(orNone);
+  if (!cover?.olid || !/^OL\d+M$/.test(cover.olid)) return null;
+  const edition = await getJson<EditionRecord>(`https://openlibrary.org/books/${cover.olid}.json`).catch(orNone);
+  return edition && isbnOf(edition);
+}
+
+const isbnOfVolume = (v: GoogleVolume | null) => {
+  const isbn = v ? fromGoogle([v])[0]?.isbn : null;
+  return isbn && isRealIsbn(isbn) ? isbn : null;
+};
+/** O ISBN do registro de onde veio uma capa do Google. */
+export const isbnOfGoogleCover = async (id: string) => isbnOfVolume(await googleVolume(id).catch(orNone));
+
+export type EditionCover = { isbn: string; image: string; coverUrl: string; ebook: boolean };
+
+/** Edições deste livro que têm imagem e ISBN, para comparar com a capa da pessoa. */
+export async function editionsWithCover(book: Wanted): Promise<{ editions: EditionCover[]; complete: boolean }> {
+  const author = book.author.split(",")[0]!.trim();
+  const found = await Promise.allSettled([
+    googleVolumes(queryFor({ title: book.title, author }), 20).then((volumes) =>
+      volumes.flatMap((v) => {
+        const [f] = fromGoogle([v]);
+        const isbn = isbnOfVolume(v);
+        return f?.coverUrl && isbn && sameBook(book, f) ? [{ isbn, image: f.coverUrl, coverUrl: f.coverUrl, ebook: v.saleInfo?.isEbook ?? false }] : [];
+      }),
+    ),
+    openLibraryDocs(queryFor(book), 5).then(async (docs) => {
+      const works = worksOf(book, docs).filter((d) => d.key).slice(0, 2);
+      const lists = await Promise.all(works.map((d) => getJson<{ entries?: EditionRecord[] }>(`https://openlibrary.org${d.key}/editions.json?limit=200`)));
+      const brazil = (e: { isbn: string; pt: boolean }) => Number(e.pt) + Number(/^978(85|65)/.test(e.isbn));
+      return lists
+        .flatMap((l) => l.entries ?? [])
+        .flatMap((e) => {
+          const id = e.covers?.[0];
+          const isbn = isbnOf(e);
+          return isbn && typeof id === "number" && id > 0
+            ? [{ isbn, image: `https://covers.openlibrary.org/b/id/${id}-M.jpg?default=false`, coverUrl: openLibraryCover(id), ebook: false, pt: e.languages?.some((l) => l.key.endsWith("/por")) ?? false }]
+            : [];
+        })
+        // Livros muito traduzidos têm centenas de edições: só as daqui.
+        .filter((e) => brazil(e) > 0)
+        .sort((a, b) => brazil(b) - brazil(a))
+        .slice(0, 20)
+        .map(({ pt: _, ...e }) => e);
+    }),
+  ]);
+  return { editions: found.flatMap((f) => (f.status === "fulfilled" ? f.value : [])), complete: found.every((f) => f.status === "fulfilled") };
 }
 
 /** Capas para o dono escolher. */

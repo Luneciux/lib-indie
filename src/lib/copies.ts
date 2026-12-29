@@ -73,13 +73,15 @@ export async function setCopies(db: Db, userId: string, bookId: string, wanted: 
 
   await db.transaction(async (tx) => {
     if (change > 0) {
-      const { title, author, isbn, coverUrl, coverCheckedAt, genre, themes, genreCheckedAt, houseOnly, privacy } = kept;
+      const { title, author, isbn, isbnCover, coverUrl, coverCheckedAt, genre, themes, genreCheckedAt, houseOnly, privacy } = kept;
       const [photo] = await tx.select({ data: coverPhoto.data }).from(coverPhoto).where(eq(coverPhoto.bookId, bookId));
       const copies = Array.from({ length: change }, () => ({ id: crypto.randomUUID(), photo: crypto.randomUUID() }));
       await tx.insert(book).values(
         copies.map((c) => ({
           ...{ id: c.id, ownerId: kept.ownerId, title, author, isbn, coverCheckedAt, genre, themes, genreCheckedAt, houseOnly, privacy },
           coverUrl: photo ? photoCover(c.photo) : coverUrl,
+          // A foto copiada tem outro endereço, mas é a mesma capa.
+          isbnCover: photo && isbnCover === coverUrl ? photoCover(c.photo) : isbnCover,
         })),
       );
       // Cada cópia guarda a sua foto da capa, porque apagar um livro apaga a foto dele.

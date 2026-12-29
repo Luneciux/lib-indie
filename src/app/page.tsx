@@ -24,7 +24,7 @@ import { Showcase } from "@/components/showcase";
 import { getDb } from "@/db";
 import { getBookChanges } from "@/lib/house-edits";
 import { getLoanNotices } from "@/lib/lending";
-import { booksMissingInfo, getMyHouse, getNotices } from "@/lib/library";
+import { booksMissingInfo, booksMissingIsbn, getMyHouse, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine, recommendations } from "@/lib/friends";
 import { getMyReads, getReadingNow, getReadShelf, toReview } from "@/lib/reading";
@@ -46,7 +46,7 @@ export default async function Home() {
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -57,6 +57,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getWishList(getDb(), user.id),
     getReadShelf(getDb(), user.id),
     getBookChanges(getDb(), user.id),
+    booksMissingIsbn(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -101,7 +102,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <Link href="/buscar" className="button main">
         Ver todos os livros
       </Link>
-      <InfoHunter missing={missing.length} />
+      <InfoHunter missing={missing.length} isbns={unnumbered.length} />
       <ReadingNow me={user.id} readers={readers} books={items} />
       <ReviewReel books={toReview(readShelf)} />
       <NextReads books={nextReads(items, reads)} />

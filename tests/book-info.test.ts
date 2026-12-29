@@ -13,6 +13,7 @@ test("sinopse e páginas: só do mesmo livro, em português, com o ISBN na frent
   vi.stubGlobal("fetch", async (url: string) => {
     const { host, searchParams } = new URL(url);
     if (host === "openlibrary.org") return Response.json({ docs: [] });
+    if (host === "brasilapi.com.br") return new Response("", { status: 404 });
     if (searchParams.get("q")!.startsWith("isbn:")) return Response.json({ items: [volume("Vidas secas", ["Graciliano Ramos"], { pageCount: 176, publisher: "Record", publishedDate: "2019-05-01" })] });
     return Response.json({
       items: [
@@ -40,6 +41,11 @@ test("Google fora do ar: vale o Open Library, sem a marcação dele", async () =
   const found = await bookInfo({ title: "Vidas Secas", author: "Graciliano Ramos" });
   expect(found).toMatchObject({ pages: { count: 160, exact: false }, complete: false });
   expect(found.synopsis!.text).toBe(`Vidas secas. ${sinopse} fonte`);
+  // Com o ISBN, a ficha brasileira diz a edição exata.
+  vi.stubGlobal("fetch", async (url: string) => (url.includes("brasilapi") ? Response.json({ page_count: 176, synopsis: sinopse, publisher: "RECORD", year: 2019 }) : new Response("", { status: 503 })));
+  expect(await bookInfo({ title: "Vidas Secas", author: "Graciliano Ramos", isbn: "9788501114785" })).toEqual({
+    pages: { count: 176, exact: true }, edition: "Record, 2019", synopsis: { text: sinopse, source: "BrasilAPI", url: null }, complete: false,
+  });
   vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
   await expect(bookInfo({ title: "Vidas Secas", author: "Graciliano Ramos" })).rejects.toThrow("respondeu");
 });

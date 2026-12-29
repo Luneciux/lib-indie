@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { appUrl } from "@/lib/auth";
 import { lookUp } from "@/lib/book-search";
+import { findIsbn } from "@/lib/find-isbn";
 import { createDemo, deleteDemo } from "@/lib/demo";
 import * as roles from "@/lib/family-roles";
 import * as owners from "@/lib/house-owner";
@@ -100,6 +101,8 @@ export async function updateBook(_: Result, form: FormData): Promise<Result> {
       notes: field(form, "notes"),
       genre: field(form, "genre"),
       themes: form.getAll("themes").map(String),
+      // O app pode ter achado o ISBN com o formulário já aberto: só vale o que a pessoa mudou.
+      ...(field(form, "isbn") !== field(form, "isbnBefore") && { isbn: field(form, "isbn") }),
     }),
   );
 }
@@ -225,6 +228,20 @@ export async function findMissingInfo(): Promise<{ left: number }> {
     );
     // Com o catálogo fora do ar, para por aqui e tenta na próxima visita.
     if (results.every((r) => r.status === "fulfilled")) left = Math.max(0, missing.length - 5);
+  });
+  return { left };
+}
+
+/** Procura o ISBN de alguns livros pela capa. Retorna quantos ainda faltam. */
+export async function findIsbns(): Promise<{ left: number }> {
+  let left = 0;
+  await run(async (userId) => {
+    const missing = await lib.booksMissingIsbn(getDb(), userId);
+    const results = await Promise.allSettled(missing.slice(0, 4).map((b) => findIsbn(b)));
+    for (const r of results) if (r.status === "rejected") console.warn("ISBN pela capa:", r.reason instanceof Error ? r.reason.message : r.reason);
+    // Um livro que falhou não para os outros. Quando nenhum dá certo, fica para a próxima visita.
+    const done = results.filter((r) => r.status === "fulfilled").length;
+    if (done) left = missing.length - done;
   });
   return { left };
 }

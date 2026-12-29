@@ -310,6 +310,8 @@ export const book = pgTable(
     title: text("title").notNull(),
     author: text("author").notNull().default(""),
     isbn: text("isbn"),
+    /** Capa em que o app já procurou o ISBN. Vazio com ISBN preenchido: a pessoa informou, e o app não mexe. */
+    isbnCover: text("isbn_cover"),
     coverUrl: text("cover_url"),
     notes: text("notes").notNull().default(""),
     /** Quando a capa foi escolhida ou procurada, para não repetir a busca à toa. */
@@ -345,7 +347,7 @@ export const bookChange = pgTable("book_change", {
   beforePhoto: bytes("before_photo"),
   updatedAt: now("updated_at"),
 });
-export type BookPatch = Partial<Pick<typeof book.$inferSelect, "title" | "author" | "genre" | "themes" | "notes" | "coverUrl">>;
+export type BookPatch = Partial<Pick<typeof book.$inferSelect, "title" | "author" | "genre" | "themes" | "notes" | "coverUrl" | "isbn">>;
 
 export const loan = pgTable(
   "loan",
