@@ -976,3 +976,16 @@ a.card.notice small { color: var(--soft); }
 .about .writer img { flex: none; width: 4.5rem; height: 4.5rem; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
 .about .ghost { width: 100%; height: 1rem; aspect-ratio: auto; border-radius: .4rem; }
 .about .ghost:last-child { width: 60%; }
+
+/* Retrospectiva: a imagem na tela é a mesma que vai para o Instagram. */
+.retro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; justify-items: center; }
+.retro > .chips { justify-content: center; }
+.story { position: relative; width: min(100%, 22rem, calc(70dvh * 9 / 16)); }
+.story canvas { display: block; width: 100%; height: auto; border-radius: 1.4rem; box-shadow: 0 0 0 1px var(--line), var(--lift); }
+.story-steps { position: absolute; inset: .8rem 1rem auto; z-index: 1; display: flex; gap: .3rem; }
+.story-steps i { flex: 1; height: .2rem; border-radius: 1rem; background: #88888f80; transition: background .3s; }
+.story-steps i.on { background: #fff; box-shadow: 0 0 0 1px #17171a40; }
+.story-side { position: absolute; inset: 0 60% 0 0; padding: 0; border: 0; border-radius: 1.4rem; background: none; cursor: pointer; }
+.story-side.next { inset: 0 0 0 40%; }
+.story-side:disabled { cursor: default; }
+.retro-send { display: grid; gap: .6rem; justify-items: center; width: min(100%, 22rem); text-align: center; }

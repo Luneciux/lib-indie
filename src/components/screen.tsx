@@ -38,6 +38,7 @@ async function AppMenu() {
       items={[
         { label: "Amigos", hint: "O que eles leram, querem ler e têm", href: "/amigos" },
         { label: "Minhas listas", href: "/listas" },
+        { label: "Retrospectiva", hint: "O que você leu, pronto para os stories", href: "/retrospectiva" },
         { label: "Histórico de empréstimos", href: "/emprestados/historico" },
         { label: "Importar por foto", href: "/foto" },
         ...(admin ? [{ label: "Painel de uso", hint: "Só você vê", href: "/painel" }] : []),
