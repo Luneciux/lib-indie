@@ -1,0 +1,27 @@
+import type { CheckinResult } from "@/app/actions";
+import { Medal } from "./medal";
+
+/** O que aparece depois do check-in: a sequência e as badges que vieram com ele. */
+export function Celebration({ result }: { result: CheckinResult }) {
+  const { streak = 0, badges = [], points = 0, goalMet } = result;
+  return (
+    <div className="celebration" role="status">
+      <p className="big-score">{streak || "✓"}</p>
+      <h2>{streak > 1 ? `${streak} dias seguidos lendo` : streak === 1 ? "Primeiro dia da sequência" : "Check-in feito"}</h2>
+      {(goalMet || points > 0) && <p>{[goalMet && "Meta do dia batida", points > 0 && `+${points} pontos`].filter(Boolean).join(", ")}</p>}
+      {badges.length > 0 && (
+        <>
+          <p>{badges.length === 1 ? "Você ganhou uma badge" : `Você ganhou ${badges.length} badges`}</p>
+          <ul className="won">
+            {badges.map((b) => (
+              <li key={b.id + b.name}>
+                <Medal icon={b.icon} tone={b.tone} />
+                <b>{b.name}</b>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

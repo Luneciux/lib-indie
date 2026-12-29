@@ -3,6 +3,7 @@ import { Figtree } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
 import { Trail } from "@/components/way-back";
 import "./globals.css";
+import "./leitura.css";
 
 const body = Figtree({ subsets: ["latin"], variable: "--body" });
 

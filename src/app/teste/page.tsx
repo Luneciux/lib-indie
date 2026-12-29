@@ -31,8 +31,8 @@ export default async function Teste() {
           <>
             <h2>Encher a sua conta para testar</h2>
             <p>
-              Entram duas famílias com você, quatro amigos e um pedido de amizade, 32 livros com avaliações, um empréstimo atrasado, um pedido de volta e
-              filas. Seus livros e a sua família de verdade não mudam.
+              Entram duas famílias com você, quatro amigos e um pedido de amizade, 32 livros com avaliações, um empréstimo atrasado, um pedido de volta, filas,
+              check-ins de leitura e um desafio. Seus livros e a sua família de verdade não mudam.
             </p>
             <p className="hint">Só você acha essas pessoas na busca. Dá para apagar tudo por aqui depois.</p>
             <ActionForm action={startDemo} submit="Criar os dados de teste" pendingLabel="Criando…" />
