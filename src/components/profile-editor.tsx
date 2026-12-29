@@ -173,7 +173,6 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
         <legend>Ou um personagem no lugar da foto</legend>
         {CHARACTER_GROUPS.map((g) => (
           <div key={g.name} role="group" aria-label={g.name}>
-            <h3>{g.name}</h3>
             {g.items.map((c) => {
               const url = characterUrl(c.id);
               const on = !photo && (character ? character === c.id : !removed && image === url);

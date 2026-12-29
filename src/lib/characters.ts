@@ -2,7 +2,47 @@
  * Personagens que servem de foto, desenhados para o app. Cada um é um arquivo em public/personagens.
  * Os arquivos sem traço no nome, como coruja.svg, são os primeiros desenhos: saíram da escolha, mas os arquivos ficam para quem já usa um deles.
  */
+/** O nome do grupo não aparece na tela: só separa e serve ao leitor de tela. */
 export const CHARACTER_GROUPS = [
+  {
+    name: "Engraçados",
+    items: [
+      { id: "engracado-galinha", name: "Galinha assustada" },
+      { id: "engracado-banana", name: "Banana de óculos" },
+      { id: "engracado-lhama", name: "Lhama" },
+      { id: "engracado-rolo", name: "Rolo de papel" },
+      { id: "engracado-picles", name: "Picles de bigode" },
+      { id: "engracado-careca", name: "Careca de bigode" },
+      { id: "engracado-traca", name: "Traça de livro" },
+      { id: "engracado-batatas", name: "Batata frita" },
+    ],
+  },
+  {
+    name: "Redondos",
+    items: [
+      { id: "redondo-baiacu", name: "Baiacu" },
+      { id: "redondo-porco", name: "Porco" },
+      { id: "redondo-planeta", name: "Planeta" },
+      { id: "redondo-melancia", name: "Melancia" },
+      { id: "redondo-joaninha", name: "Joaninha" },
+      { id: "redondo-ovelha", name: "Ovelha" },
+      { id: "redondo-donut", name: "Rosquinha" },
+      { id: "redondo-corujinha", name: "Corujinha" },
+    ],
+  },
+  {
+    name: "Quadrados",
+    items: [
+      { id: "quadrado-robo", name: "Robô" },
+      { id: "quadrado-queijo", name: "Queijo" },
+      { id: "quadrado-gelatina", name: "Gelatina" },
+      { id: "quadrado-dado", name: "Dado" },
+      { id: "quadrado-geladeira", name: "Geladeira" },
+      { id: "quadrado-tijolo", name: "Tijolo bravo" },
+      { id: "quadrado-urso", name: "Urso" },
+      { id: "quadrado-leite", name: "Caixa de leite" },
+    ],
+  },
   {
     name: "Doidos",
     items: [
