@@ -102,7 +102,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
         {p.isMe && (
           <div className="pair">
             <Link href="/leitura" className="button quiet">
-              Ranking e desafios
+              Ranking e disputas
             </Link>
             <Link href="/retrospectiva" className="button quiet">
               Minha retrospectiva
