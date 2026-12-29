@@ -46,7 +46,8 @@ export function SignIn({ google, next, googleFailed }: { google: boolean; next: 
     const { error: failure } = await authClient.signIn.social({
       provider: "google",
       callbackURL: next,
-      errorCallbackURL: "/entrar?erro=google",
+      // O convite, ou a tela que a pessoa queria abrir, volta junto.
+      errorCallbackURL: `/entrar?erro=google&next=${encodeURIComponent(next)}`,
     });
     if (failure) finish(failure);
   };
@@ -94,6 +95,12 @@ export function SignIn({ google, next, googleFailed }: { google: boolean; next: 
       <button className="link" onClick={() => setCreating(!creating)}>
         {creating ? "Já tenho conta" : "Criar uma conta nova"}
       </button>
+      {!creating && (
+        <details>
+          <summary>Esqueci a senha</summary>
+          <p className="hint">Peça um link de senha nova para quem cuida do app, ou para quem chamou você. O link abre uma tela para escolher outra.</p>
+        </details>
+      )}
     </div>
   );
 }

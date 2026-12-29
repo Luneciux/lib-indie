@@ -40,6 +40,7 @@ export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial
               {all ? "tudo lido" : bible.today.length ? `${chaptersDone} de ${bible.today.length} hoje` : ""}
             </small>
           </h3>
+          {bible.today.length > 0 && <p className="hint">Sua família e seus amigos veem os capítulos marcados hoje.</p>}
           {bible.today.length > 0 && <ChapterChips chapters={bible.today} label="Capítulos de hoje" />}
           {!brief && bible.next.length > 0 && (bible.rest || chaptersDone === bible.today.length) && (
             <>

@@ -115,7 +115,7 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
       })}
       {christian && (
         <p className="hint" role="status">
-          Com Cristianismo marcado, a leitura da Bíblia aparece no app.
+          Com Cristianismo marcado, a leitura da Bíblia aparece no app. A sua família e os seus amigos veem os capítulos que você marcar como lidos no dia.
         </p>
       )}
     </>

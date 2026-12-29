@@ -5,6 +5,9 @@ import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { aiEnabled } from "@/lib/ai";
 import { formatDay, formatSeen } from "@/lib/dates";
+import { ResetLink } from "@/components/reset-link";
+import { Dots, Sheet } from "@/components/sheet";
+import { withPassword } from "@/lib/reset-link";
 import { requireUser } from "@/lib/session";
 import { FREE_SPACE, getUsage, isAdmin } from "@/lib/usage";
 
@@ -24,7 +27,7 @@ export default async function Painel() {
   const user = await requireUser("/painel");
   const db = getDb();
   if (!(await isAdmin(db, user.id))) notFound();
-  const usage = await getUsage(db);
+  const [usage, passwords] = await Promise.all([getUsage(db), withPassword(db)]);
   const top = Math.max(1, ...usage.daily.map((d) => d.n));
   const most = Math.max(1, ...usage.features.map((f) => f.n));
   const tiles = [
@@ -127,6 +130,9 @@ export default async function Painel() {
                   </small>
                 </span>
                 <small>{formatSeen(p.last)}</small>
+                {passwords.has(p.id) && (
+                  <Sheet title={p.name} trigger={<Dots />} triggerLabel={`Opções de ${p.name}`} items={[{ label: "Criar link de senha nova", hint: "Para quem esqueceu a senha", panel: <ResetLink userId={p.id} name={p.name} /> }]} />
+                )}
               </li>
             ))}
           </ul>

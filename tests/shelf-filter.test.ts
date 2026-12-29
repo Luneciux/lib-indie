@@ -12,6 +12,7 @@ const item = (title: string, extra: Partial<ShelfItem> = {}): ShelfItem => ({
   houseId: null,
   addedAt: 0,
   withWhom: null,
+  withMe: false,
   outside: false,
   genre: "",
   themes: [],

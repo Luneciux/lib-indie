@@ -1194,8 +1194,8 @@ progress.thick { height: .55rem; margin: 0; }
 .my-essays .card > span:last-child > span { color: var(--soft); font-size: .92rem; }
 @media (min-width: 56rem) { .my-essays { grid-template-columns: 1fr 1fr; } .my-essays .card { height: 100%; } }
 /* Seis abas em tela estreita. */
-@media (max-width: 380px) { .tabs a:not([aria-current]) { min-width: 2.5rem; } }
 @media (max-width: 420px) { .tabs { gap: 0; padding: .3rem; } .tabs a { min-width: 2.75rem; padding: 0 .4rem; gap: .35rem; font-size: .85rem; } .tabs a[aria-current] { padding: 0 .75rem; } }
+@media (max-width: 380px) { .tabs { width: calc(100vw - 1.5rem); } .tabs a { min-width: 0; flex: 1 1 2.5rem; padding: 0 .15rem; font-size: .8rem; } .tabs a[aria-current] { flex: none; padding: 0 .6rem; } }
 
 /* Primeiro acesso */
 .start { gap: 1.1rem; }
@@ -1289,3 +1289,4 @@ progress.thick { height: .55rem; margin: 0; }
 .retro-video { width: min(100%, 22rem); justify-items: center; text-align: center; }
 .retro-video progress { width: 100%; height: .5rem; accent-color: var(--main); }
 .retro-video video { width: min(100%, 14rem); aspect-ratio: 9 / 16; border-radius: 1rem; background: #0f0f11; }
+@media (max-width: 340px) { .showcase { --gap: 3.4rem; } }

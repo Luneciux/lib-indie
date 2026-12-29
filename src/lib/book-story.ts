@@ -5,6 +5,7 @@ import { wonByKey, type Won } from "./badges";
 import { dayOf } from "./dates";
 import { UNITS } from "./goals";
 import { chapterOf, ofWork } from "./quiz";
+import { finishCheckinId } from "./finish";
 import { rightOf } from "./quiz-score";
 import { getCopies } from "./reading";
 import { formatScore } from "./review-score";
@@ -59,10 +60,11 @@ export async function getBookStory(db: Db, userId: string, target: { id: string;
         ? [{ key: r.id, ...at(r.finishedAt), icon: "done", title: "Você marcou como lido" }]
         : [
             { key: `${r.id} a`, ...at(r.startedAt), icon: "start", title: "Você começou a ler" },
-            ...(r.finishedAt ? [{ key: `${r.id} b`, ...at(r.finishedAt), icon: "done" as const, title: "Você terminou de ler" }] : []),
+            ...(r.finishedAt ? [{ key: `${r.id} b`, ...at(r.finishedAt), icon: "done" as const, title: "Você terminou de ler", won: logs.find((c) => c.id === finishCheckinId(userId, r.bookId, r.finishedAt!))?.won.flatMap(wonByKey) }] : []),
           ],
     ),
-    ...logs.map((c): StoryItem => ({
+    // O check-in de quem terminou o livro já está em "Você terminou de ler".
+    ...logs.filter((c) => !readings.some((r) => r.finishedAt && c.id === finishCheckinId(userId, r.bookId, r.finishedAt))).map((c): StoryItem => ({
       key: c.id,
       // O check-in de ontem anotado hoje fica em ontem.
       ...(dayOf(c.createdAt) === c.day ? at(c.createdAt) : onDay(c.day)),

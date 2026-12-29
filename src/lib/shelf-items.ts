@@ -51,6 +51,7 @@ export async function getShelfItems(db: Db, userId: string) {
     houseId: homes.get(b.ownerId) ?? null,
     addedAt: b.createdAt.getTime(),
     withWhom: b.loan?.borrowerName ?? null,
+    withMe: b.loan?.borrowerId === userId,
     outside: b.loan?.outside ?? false,
     late: isLate(b.loan?.dueOn ?? null),
     lists: lists.filter((l) => l.bookIds.includes(b.id)).map((l) => l.id),

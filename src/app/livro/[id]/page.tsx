@@ -7,6 +7,7 @@ import { BookAbout } from "@/components/book-about";
 import { Backdrop } from "@/components/backdrop";
 import { BookTabs } from "@/components/book-tabs";
 import { BookSharer } from "@/components/book-sharer";
+import { CheckinForm } from "@/components/checkin-form";
 import { Cover } from "@/components/cover";
 import { CoverPicker } from "@/components/cover-picker";
 import { LendForm } from "@/components/lend-form";
@@ -26,6 +27,7 @@ import { appUrl } from "@/lib/auth";
 import { getBookSet } from "@/lib/book-sets";
 import { getHomeBooks } from "@/lib/copies";
 import { essaysOf } from "@/lib/essays";
+import { getGoals } from "@/lib/goals";
 import { getQueue } from "@/lib/lending";
 import { familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
@@ -55,7 +57,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals] = await Promise.all([
     getBorrowers(getDb(), user.id, book.owners),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
@@ -67,6 +69,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     getBookSet(getDb(), user.id, book),
     book.canEdit ? getHomeBooks(getDb(), user.id) : [],
     getSetup(getDb(), user.id),
+    getGoals(getDb(), user.id),
   ]);
   const ids = copies.map((c) => c.id);
   const family = members.map((m) => m.id);
@@ -83,6 +86,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const iWant = wanted.some((w) => w.key === titleKey(book.title));
   const { loan } = book;
   const blocked = book.privacy === "bloqueado" && !book.isMine;
+  // O meu livro que está com outra pessoa: o que falta é ele voltar.
+  const lentByMe = book.isMine && loan !== null && loan.borrowerId !== user.id;
   const canQueue = !queue.some((q) => q.id === user.id) && loan?.borrowerId !== user.id && (!book.isMine || loan !== null);
   const privacy = PRIVACY.find((p) => p.value === book.privacy)!;
 
@@ -100,8 +105,14 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     </>
   );
 
+  const lendForm = (
+    <LendForm bookId={book.id} owners={book.owners} groups={waiting.length ? [{ label: "Na fila para ler", options: waiting }, ...borrowers] : borrowers} families={solo ? [] : familyChoices(families, houses)} returnDays={book.returnDays} />
+  );
+
   // Na página fica só o que se usa sempre. O resto mora aqui.
   const items: SheetItem[] = [
+    // Enquanto leio, o botão da página é o de marcar a leitura.
+    ...(myReading && !loan && !blocked ? [{ label: "Emprestar", panel: lendForm }] : []),
     { label: "Modo concentração", hint: "Timer para ler este livro", href: `/leitura/foco?livro=${myReading?.bookId ?? book.id}` },
     ...(iRead ? [{ label: "Quiz do livro", hint: "Cinco perguntas para ver o que ficou", href: `/leitura/quiz/${book.id}` }] : []),
     { label: "Meta de leitura", hint: "Capítulos, minutos ou páginas por dia", href: `/leitura/meta/${myReading?.bookId ?? book.id}` },
@@ -114,14 +125,14 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           },
         ]
       : []),
-    ...(canQueue && !loan && !blocked
+    ...(canQueue && !blocked && (!loan || lentByMe || myReading)
       ? [
           {
             label: "Entrar na fila para ler",
-            hint: `${book.ownerName} recebe o aviso`,
+            hint: loan ? "Para ler quando ele voltar" : `${book.ownerName} recebe o aviso`,
             panel: (
               <>
-                <p>O livro está em casa. Entre na fila para pedir, e {book.ownerName} combina com você.</p>
+                <p>{loan ? `O livro está com ${loan.borrowerName}. Na fila, todos sabem que você quer ler quando ele voltar.` : `O livro está em casa. Entre na fila para pedir, e ${book.ownerName} combina com você.`}</p>
                 <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" hidden={{ bookId: book.id }} />
               </>
             ),
@@ -380,15 +391,21 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         )}
         {book.notes && <p className="notes">{book.notes}</p>}
         <div className="actions">
-          {!loan && !blocked ? (
+          {myReading ? (
+            <Sheet title="Li hoje" trigger="Li hoje" triggerClass="button main">
+              <CheckinForm books={[{ id: myReading.bookId, title: book.title, chapters: goals.some((g) => g.bookId === myReading.bookId && g.chapters > 0) }]} />
+            </Sheet>
+          ) : lentByMe ? (
+            <ActionForm action={returnBook} submit="Voltou para a estante" pendingLabel="Um instante…" hidden={{ bookId: book.id }} />
+          ) : !loan && !blocked ? (
             <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
-              <LendForm bookId={book.id} owners={book.owners} groups={waiting.length ? [{ label: "Na fila para ler", options: waiting }, ...borrowers] : borrowers} families={solo ? [] : familyChoices(families, houses)} returnDays={book.returnDays} />
+              {lendForm}
             </Sheet>
           ) : (
             canQueue && <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" hidden={{ bookId: book.id }} />
           )}
           {myReading ? (
-            <ActionForm action={finishReading} submit="Terminei de ler" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: myReading.bookId }} />
+            <ActionForm action={finishReading} submit="Terminei" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: myReading.bookId }} />
           ) : (
             <ActionForm action={startReading} submit={iRead ? "Ler de novo" : "Estou lendo"} pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
           )}
@@ -489,7 +506,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
               {formatDate(loan.recalledAt)}
             </p>
           )}
-          <ActionForm action={returnBook} submit="Voltou para a estante" hidden={{ bookId: book.id }} />
+          {(!lentByMe || myReading) && <ActionForm action={returnBook} submit="Voltou para a estante" hidden={{ bookId: book.id }} />}
         </section>
       )}
 
@@ -552,7 +569,15 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
               {mine ? "Mudar a minha nota" : "Avaliar"}
             </Link>
           ) : (
-            <ActionForm action={markRead} submit="Já li" pendingLabel="Marcando…" tone="quiet" hidden={{ bookId: book.id }} />
+            !myReading && (
+              <Sheet title="Já li" trigger="Já li" triggerClass="button quiet small">
+                <p>Quando você leu?</p>
+                <ActionForm action={finishReading} submit="Terminei agora" pendingLabel="Um instante…" hidden={{ bookId: book.id }} />
+                <p className="hint">Conta o dia de hoje e os pontos do livro.</p>
+                <ActionForm action={markRead} submit="Li faz tempo" pendingLabel="Marcando…" tone="quiet" hidden={{ bookId: book.id }} />
+                <p className="hint">Só marca como lido, sem pontos.</p>
+              </Sheet>
+            )
           )}
         </div>
         {(reviews.length > 0 || essays.length > 0) && (
