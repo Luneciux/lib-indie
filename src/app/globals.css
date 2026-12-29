@@ -1181,7 +1181,9 @@ progress.thick { height: .55rem; margin: 0; }
 .crop-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; }
 .crop { position: relative; width: min(16rem, 100%); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; background: var(--wash); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .crop img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
-.characters { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.7rem, 1fr)); gap: .6rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.characters { display: grid; gap: 1.1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.characters > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.7rem, 1fr)); gap: .6rem; }
+.characters h3 { grid-column: 1 / -1; margin: 0; font-size: .95rem; }
 .characters legend { padding: 0 0 .5rem; color: var(--soft); font-size: .9rem; }
 .characters button { padding: .2rem; border: 3px solid transparent; border-radius: 50%; background: none; cursor: pointer; transition: scale .15s; }
 .characters button:active { scale: .92; }
