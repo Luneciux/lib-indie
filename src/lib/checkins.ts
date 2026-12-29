@@ -66,15 +66,23 @@ export async function saveCheckin(db: Db, userId: string, input: CheckinInput) {
 
 /**
  * O check-in que outra parte do app faz sozinha: um por pessoa, dia e origem, com o total daquele dia.
- * Chamar de novo atualiza, e chapters 0 apaga.
+ * Chamar de novo atualiza, e sem capítulos nem páginas ele some.
  */
-export async function setDayCheckin(db: Db, userId: string, { source, day, chapters, note }: { source: string; day: string; chapters: number; note: string }) {
+export async function setDayCheckin(
+  db: Db,
+  userId: string,
+  { source, day, chapters = 0, pages = 0, bookId = null, note = "" }: { source: string; day: string; chapters?: number; pages?: number; bookId?: string | null; note?: string },
+) {
   if (!isDay(day) || day > today()) throw new UserError("Dia inválido.");
   const hex = createHash("sha256").update(`${userId}|${day}|${source}`).digest("hex");
   const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-  if (chapters <= 0) return deleteCheckin(db, userId, id);
-  const values = { chapters: Math.round(chapters), note: clean(note, 200) };
+  if (chapters <= 0 && pages <= 0) return deleteCheckin(db, userId, id);
+  const values = { chapters: Math.max(0, Math.round(chapters)), pages: Math.min(MAX_PAGES, Math.max(0, Math.round(pages))), bookId, note: clean(note, 200) };
   await db.insert(checkin).values({ id, userId, day, ...values }).onConflictDoUpdate({ target: checkin.id, set: values });
+  if (!bookId) return;
+  // Estas páginas também contam na meta do livro, e diminuir a página pode desfazer a meta.
+  const goal = await goalToday(db, userId, bookId, day);
+  await db.update(checkin).set({ goalMet: goal !== null && goal.today >= goal.perDay }).where(eq(checkin.id, id));
 }
 
 export async function deleteCheckin(db: Db, userId: string, id: string) {

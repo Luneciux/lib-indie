@@ -29,6 +29,8 @@ import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
 import * as wishes from "@/lib/wishes";
+import * as bibleReads from "@/lib/bible-reads";
+import * as plans from "@/lib/roadmaps";
 
 export type Result = { error?: string; url?: string; info?: string };
 
@@ -643,6 +645,79 @@ export async function saveReview(form: FormData): Promise<Result> {
 
 export async function deleteReview(_: Result, form: FormData): Promise<Result> {
   return run((userId) => reads.deleteReview(getDb(), userId, field(form, "bookId")));
+}
+
+// ---- Planos de leitura e Bíblia ----
+
+export async function markChapters(book: string, chapters: number[], mark: bibleReads.ChapterMark): Promise<Result> {
+  return run((userId) => bibleReads.markChapters(getDb(), userId, String(book), chapters.map(Number), mark));
+}
+
+export async function setBibleBooks(read: string[], unread: string[]): Promise<Result> {
+  return run((userId) => bibleReads.setBibleBooks(getDb(), userId, read.map(String), unread.map(String)));
+}
+
+export async function createPlan(settings: plans.PlanSettings, books: plans.PlanChoice[]): Promise<Result> {
+  let id = "";
+  const result = await run(async (userId) => {
+    id = await plans.createRoadmap(getDb(), userId, settings, books);
+  });
+  if (result.error) return result;
+  redirect(`/planos/${id}`);
+}
+
+export async function updatePlan(id: string, settings: plans.PlanSettings): Promise<Result> {
+  const result = await run((userId) => plans.updateRoadmap(getDb(), userId, id, settings));
+  if (result.error) return result;
+  redirect(`/planos/${id}`);
+}
+
+export async function deletePlan(_: Result, form: FormData): Promise<Result> {
+  const result = await run(async (userId) => {
+    await plans.deleteRoadmap(getDb(), userId, field(form, "id"));
+  });
+  if (result.error) return result;
+  redirect("/planos");
+}
+
+export async function addPlanBooks(id: string, books: plans.PlanChoice[]): Promise<Result> {
+  return run((userId) => plans.addPlanBooks(getDb(), userId, id, books));
+}
+
+export async function removePlanBook(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => plans.removePlanBook(getDb(), userId, field(form, "itemId")));
+}
+
+export async function orderPlanBooks(id: string, itemIds: string[]): Promise<Result> {
+  return run((userId) => plans.orderPlanBooks(getDb(), userId, id, itemIds.map(String)));
+}
+
+export async function balancePlan(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => plans.balancePlan(getDb(), userId, field(form, "id")));
+}
+
+export async function setPlanPages(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => plans.setPlanPages(getDb(), userId, field(form, "itemId"), Number(field(form, "pages"))));
+}
+
+export async function setPlanPage(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => plans.setPlanPage(getDb(), userId, field(form, "itemId"), Number(field(form, "page") || NaN)));
+}
+
+export async function finishPlanBook(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => plans.finishPlanBook(getDb(), userId, field(form, "itemId")));
+}
+
+export async function reopenPlanBook(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => plans.reopenPlanBook(getDb(), userId, field(form, "itemId")));
+}
+
+/** Procura mais algumas páginas. A tela chama de novo enquanto faltar. */
+export async function findPlanPages(id: string): Promise<{ left: number }> {
+  const user = await requireUser();
+  const { left } = await plans.findPlanPages(getDb(), user.id, id);
+  revalidatePath(`/planos/${id}`);
+  return { left };
 }
 
 export async function saveEssay(_: Result, form: FormData): Promise<Result> {

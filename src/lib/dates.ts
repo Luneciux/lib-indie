@@ -6,6 +6,9 @@ export const formatDate = (date: Date) => short.format(date);
 /** Para datas sem hora ("2027-01-10"): meio-dia UTC evita cair no dia anterior. */
 export const formatDay = (day: string) => short.format(new Date(`${day}T12:00:00Z`));
 
+/** "10 de jan." */
+export const formatShortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone });
+
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone });
 
 /** Em quantos dias um livro emprestado sem data deve voltar, se o dono não escolher outro prazo. */
