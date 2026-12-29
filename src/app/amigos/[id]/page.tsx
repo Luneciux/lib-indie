@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { joinQueue, leaveQueue } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
@@ -84,6 +85,9 @@ export default async function Amigo({ params }: { params: Promise<{ id: string }
   return (
     <Screen block back="/amigos" title={friend.name} tagline="Toque em um livro para ver a nota ou pedir emprestado">
       <OpenFromHash />
+      <Link href={`/perfil/${id}`} className="button quiet small profile-link">
+        Ver perfil
+      </Link>
       {books.length + wants.length === 0 && <p className="empty">Ainda não tem livros aqui.</p>}
       {read.length > 0 && (
         <section className="group">

@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { appUrl } from "@/lib/auth";
+import { appUrl, getAuth } from "@/lib/auth";
 import { lookUp } from "@/lib/book-search";
 import { findIsbn } from "@/lib/find-isbn";
 import { createDemo, deleteDemo } from "@/lib/demo";
@@ -14,6 +15,7 @@ import * as lib from "@/lib/library";
 import * as lists from "@/lib/lists";
 import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
 import { importBooks, setCopies as copies, type BookFix, type ImportBook } from "@/lib/copies";
+import * as profiles from "@/lib/profile";
 import * as reads from "@/lib/reading";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
@@ -190,6 +192,22 @@ export async function updatePerson(_: Result, form: FormData): Promise<Result> {
 
 export async function deletePerson(_: Result, form: FormData): Promise<Result> {
   return run((userId) => lib.deletePerson(getDb(), userId, field(form, "personId")));
+}
+
+// ---- Perfil ----
+
+export async function saveProfile(form: FormData): Promise<Result> {
+  return run(async (userId) => {
+    const file = form.get("photo");
+    if (file instanceof File && file.size > profiles.MAX_PHOTO) throw new lib.UserError("Essa foto é grande demais. Tente outra.");
+    const saved = await profiles.saveProfile(getDb(), userId, {
+      name: field(form, "name"),
+      about: field(form, "about"),
+      photo: file instanceof File ? new Uint8Array(await file.arrayBuffer()) : form.has("noPhoto") ? null : undefined,
+    });
+    // O nome e a foto também vão no cookie da sessão, que só muda por aqui.
+    await getAuth().api.updateUser({ body: saved, headers: await headers() });
+  });
 }
 
 // ---- Box, coleções e continuações ----

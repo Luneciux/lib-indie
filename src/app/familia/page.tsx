@@ -216,6 +216,7 @@ export default async function Familia({ searchParams }: Props) {
         : []),
     ];
   };
+  const profileOf = (id: string): SheetItem => ({ label: "Ver perfil", href: `/perfil/${id}` });
   const account = (m: (typeof members)[number]): Node => {
     const isMe = m.id === user.id;
     const role = roleOf(m.id);
@@ -239,6 +240,7 @@ export default async function Familia({ searchParams }: Props) {
       books: lent.filter((b) => b.loan!.borrowerId === m.id),
       items: isMe
         ? [
+            profileOf(m.id),
             {
               label: "Mudar de casa",
               hint: "A casa nova vale em todas as suas famílias",
@@ -269,7 +271,7 @@ export default async function Familia({ searchParams }: Props) {
               ),
             },
           ]
-        : [history(`user:${m.id}`), ...govern(m), ...(ownsMine && m.houseId === myHouseId ? manage(m) : [])],
+        : [profileOf(m.id), history(`user:${m.id}`), ...govern(m), ...(ownsMine && m.houseId === myHouseId ? manage(m) : [])],
     };
   };
   const saved = (p: (typeof people)[number]): Node => ({
@@ -309,6 +311,7 @@ export default async function Familia({ searchParams }: Props) {
     reads: friendBooks.find((b) => b.id === f.id),
     books: lent.filter((b) => b.loan!.borrowerId === f.id),
     items: [
+      profileOf(f.id),
       { label: "Pedir um livro emprestado", hint: "Escolha entre os livros da pessoa", href: `/amigos/${f.id}` },
       history(`user:${f.id}`),
       {

@@ -9,7 +9,8 @@ export const KINDS = [
   { key: "has", label: "Tem", icon: "M4 11l8-7 8 7M6 9.5V20h12V9.5" },
 ] as const;
 
-function Book({ book, mine }: { book: PersonBook; mine: boolean }) {
+/** Um livro de alguém, com a nota da pessoa. */
+export function BookOf({ book, mine }: { book: PersonBook; mine: boolean }) {
   const inside = (
     <>
       <Cover title={book.title} author={book.author} url={book.coverUrl} />
@@ -40,7 +41,7 @@ export function BooksOf({ person, mine = false }: { person: PersonBooks; mine?: 
             <ul>
               {person[key].map((b) => (
                 <li key={b.key}>
-                  <Book book={b} mine={mine} />
+                  <BookOf book={b} mine={mine} />
                 </li>
               ))}
             </ul>

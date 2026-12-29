@@ -534,11 +534,13 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         {reviews.map((r) => (
           <article key={r.userId}>
             <header>
-              <Avatar name={r.name} image={r.image} />
-              <span>
-                <b>{r.userId === user.id ? "Você" : r.name}</b>
-                <small>{formatDate(r.updatedAt)}</small>
-              </span>
+              <Link href={`/perfil/${r.userId}`} className="who">
+                <Avatar name={r.name} image={r.image} />
+                <span>
+                  <b>{r.userId === user.id ? "Você" : r.name}</b>
+                  <small>{formatDate(r.updatedAt)}</small>
+                </span>
+              </Link>
               <b className="score">{formatScore(r.score)}</b>
             </header>
             {r.comment && <p className="notes">{r.comment}</p>}
