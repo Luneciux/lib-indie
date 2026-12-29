@@ -31,7 +31,7 @@ function paintOf(look: Look, slide: number): Paint {
 
 // ---- Capas ----
 
-type Art = { image: HTMLImageElement; box: Box };
+export type Art = { image: HTMLImageElement; box: Box };
 export type Arts = ReadonlyMap<string, Art>;
 
 /** Direto do Google a imagem travaria o desenho: o navegador não deixa salvar. Ela vem pelo app. */
@@ -384,14 +384,19 @@ export function slidesOf({ summary, period, name, pages }: Input): Slide[] {
 /** A cor de fundo da imagem, para o resto da tela continuar igual. */
 export const backgroundOf = (look: Look, index: number) => paintOf(look, index).bg;
 
-type Scene = { slide: Slide; index: number; look: Look; font: string; arts: Arts };
+export type Scene = { slide: Slide; index: number; look: Look; font: string; arts: Arts };
 
-export function drawSlide(canvas: HTMLCanvasElement, { slide, index, look, font, arts }: Scene, time = Infinity) {
+export function drawSlide(canvas: HTMLCanvasElement, scene: Scene, time = Infinity) {
   if (canvas.width !== WIDTH) [canvas.width, canvas.height] = [WIDTH, HEIGHT];
   const ctx = canvas.getContext("2d")!;
-  const paint = paintOf(look, index);
-  ctx.fillStyle = paint.bg;
+  ctx.fillStyle = backgroundOf(scene.look, scene.index);
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  drawContent(ctx, scene, time);
+}
+
+/** A imagem sem o fundo, para o vídeo pôr as capas passando atrás. */
+export function drawContent(ctx: CanvasRenderingContext2D, { slide, index, look, font, arts }: Scene, time = Infinity) {
+  const paint = paintOf(look, index);
   const pen = new Pen(ctx, paint, font, arts, time);
   slide.draw(pen);
   pen.text("estante", WIDTH / 2, BOTTOM + 55, { size: 40, weight: 650, color: paint.soft, align: "center" });
@@ -404,4 +409,13 @@ export async function slideFile(scene: Scene, name: string) {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.93));
   if (!blob) throw new Error("O navegador não gerou a imagem.");
   return new File([blob], name, { type: "image/jpeg" });
+}
+
+/** Uma coluna de capas em pé, para passar atrás do vídeo. Desenhada uma vez só. */
+export function coverColumn(books: RetroBook[], arts: Arts, look: Look, font: string, width: number, gap: number) {
+  const step = width * 1.5 + gap;
+  const canvas = Object.assign(document.createElement("canvas"), { width, height: Math.round(step * books.length) });
+  const pen = new Pen(canvas.getContext("2d")!, paintOf(look, 0), font, arts, Infinity);
+  books.forEach((b, i) => pen.cover(b, width / 2, i * step + step / 2, width));
+  return canvas;
 }

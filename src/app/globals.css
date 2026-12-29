@@ -1292,3 +1292,8 @@ progress.thick { height: .55rem; margin: 0; }
 .clear-none ul { margin: .4rem 0 0; padding-left: 1.1rem; }
 .clear { width: 100%; }
 .card:has(> .clear) { width: 100%; max-width: 44rem; margin-inline: auto; }
+
+/* Vídeo da retrospectiva */
+.retro-video { width: min(100%, 22rem); justify-items: center; text-align: center; }
+.retro-video progress { width: 100%; height: .5rem; accent-color: var(--main); }
+.retro-video video { width: min(100%, 14rem); aspect-ratio: 9 / 16; border-radius: 1rem; background: #0f0f11; }

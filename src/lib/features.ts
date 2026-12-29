@@ -87,7 +87,7 @@ export const FEATURES: FeatureGroup[] = [
       { title: "Resenhas", text: "Escreva, ou fale e revise o rascunho da IA antes de publicar.", href: "/listas/ja-li" },
       { title: "Histórico com o livro", text: "Dias lidos, cronômetro, badges e nota, na página de cada livro. Só você vê, e dá para limpar.", href: "/buscar" },
       { title: "Recomendar por link", text: "Mande um livro com a sua avaliação para qualquer pessoa, mesmo sem conta. Você desliga o link quando quiser." },
-      { title: "Retrospectiva", text: "Os livros do mês, do ano ou de sempre em imagens para os stories.", href: "/retrospectiva" },
+      { title: "Retrospectiva", text: "Os livros do mês, do ano ou de sempre em imagens ou em vídeo para os stories.", href: "/retrospectiva" },
     ],
   },
   {

@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { booksIn, firstPeriod, periodName, periodsOf, summarize, type Period, type RetroBook } from "@/lib/retro";
-import { backgroundOf, drawSlide, DURATION, loadArt, LOOKS, slideFile, slidesOf, type Arts, type Look } from "@/lib/retro-draw";
+import { backgroundOf, drawSlide, DURATION, loadArt, LOOKS, slideFile, slidesOf, type Art, type Arts, type Look } from "@/lib/retro-draw";
 import { Cover } from "./cover";
 import { FullStage } from "./full-stage";
+import { RetroVideo } from "./retro-video";
 import { Sheet } from "./sheet";
 
 /** O que a pessoa escolheu fica no aparelho, para a próxima vez. */
@@ -111,12 +112,13 @@ export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name
     setCanShare(Boolean(navigator.canShare?.({ files: [probe] })));
   }, []);
 
-  const loading = useRef(new Set<string>());
+  const loading = useRef(new Map<string, Promise<Art | null>>());
   useEffect(() => {
     for (const b of chosen) {
       if (loading.current.has(b.id)) continue;
-      loading.current.add(b.id);
-      void loadArt(b).then((art) => art && setArts((before) => new Map(before).set(b.id, art)));
+      const art = loadArt(b);
+      loading.current.set(b.id, art);
+      void art.then((art) => art && setArts((before) => new Map(before).set(b.id, art)));
     }
   }, [chosen]);
 
@@ -135,6 +137,11 @@ export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name
     paint();
     return () => cancelAnimationFrame(frame);
   }, [slide, at, look, font, arts, period, full]);
+
+  const allArts = async () => {
+    const found = await Promise.all(chosen.map(async (b) => [b.id, await loading.current.get(b.id)] as const));
+    return new Map(found.filter((f): f is [string, Art] => Boolean(f[1])));
+  };
 
   const go = (to: number) => {
     setMessage("");
@@ -255,9 +262,10 @@ export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name
         Dizer o que li em cada ano
       </Link>
 
+      {slide && <RetroVideo slides={slides} books={chosen} look={look} font={font} name={`retrospectiva-${period}.mp4`} getArts={allArts} onSave={save} />}
       {slide && (
         <div className="retro-send">
-          <button type="button" className="button main" disabled={busy || !font} onClick={() => send([at], canShare)}>
+          <button type="button" className="button quiet" disabled={busy || !font} onClick={() => send([at], canShare)}>
             {canShare ? "Compartilhar esta imagem" : "Baixar esta imagem"}
           </button>
           {canShare && (
