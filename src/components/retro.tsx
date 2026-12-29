@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { booksIn, firstPeriod, periodName, periodsOf, summarize, type Period, type RetroBook } from "@/lib/retro";
-import { drawSlide, DURATION, loadArt, LOOKS, slideFile, slidesOf, type Arts, type Look } from "@/lib/retro-draw";
+import { backgroundOf, drawSlide, DURATION, loadArt, LOOKS, slideFile, slidesOf, type Arts, type Look } from "@/lib/retro-draw";
 import { Cover } from "./cover";
+import { FullStage } from "./full-stage";
 import { Sheet } from "./sheet";
 
 /** O que a pessoa escolheu fica no aparelho, para a próxima vez. */
@@ -86,6 +88,7 @@ export function Retro({ books, name, month }: { books: RetroBook[]; name: string
   const [canShare, setCanShare] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [full, setFull] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   /** Quando a imagem de agora começou a entrar. Capa que chega depois não recomeça a animação. */
   const opened = useRef({ scene: "", at: 0 });
@@ -119,7 +122,7 @@ export function Retro({ books, name, month }: { books: RetroBook[]; name: string
   useEffect(() => {
     if (!slide || !font || !canvas.current) return;
     const target = canvas.current;
-    const scene = `${period} ${slide.key}`;
+    const scene = `${period} ${slide.key} ${full}`;
     if (opened.current.scene !== scene) opened.current = { scene, at: performance.now() };
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
@@ -130,7 +133,7 @@ export function Retro({ books, name, month }: { books: RetroBook[]; name: string
     };
     paint();
     return () => cancelAnimationFrame(frame);
-  }, [slide, at, look, font, arts, period]);
+  }, [slide, at, look, font, arts, period, full]);
 
   const go = (to: number) => {
     setMessage("");
@@ -160,6 +163,18 @@ export function Retro({ books, name, month }: { books: RetroBook[]; name: string
     setBusy(false);
   };
   const all = slides.map((_, i) => i);
+  const story = slide && (
+    <div className="story">
+      <div className="story-steps" aria-hidden>
+        {slides.map((s, i) => (
+          <i key={s.key} className={i <= at ? "on" : undefined} />
+        ))}
+      </div>
+      <canvas ref={canvas} width={1080} height={1920} role="img" aria-label={slide.alt} />
+      <button type="button" className="story-side" aria-label="Imagem anterior" disabled={at === 0} onClick={() => go(at - 1)} />
+      <button type="button" className="story-side next" aria-label="Próxima imagem" disabled={at === slides.length - 1} onClick={() => go(at + 1)} />
+    </div>
+  );
 
   return (
     <section className="retro">
@@ -179,24 +194,24 @@ export function Retro({ books, name, month }: { books: RetroBook[]; name: string
         ))}
       </div>
 
-      {slide ? (
-        <div className="story">
-          <div className="story-steps" aria-hidden>
-            {slides.map((s, i) => (
-              <i key={s.key} className={i <= at ? "on" : undefined} />
-            ))}
-          </div>
-          <canvas ref={canvas} width={1080} height={1920} role="img" aria-label={slide.alt} />
-          <button type="button" className="story-side" aria-label="Imagem anterior" disabled={at === 0} onClick={() => go(at - 1)} />
-          <button type="button" className="story-side next" aria-label="Próxima imagem" disabled={at === slides.length - 1} onClick={() => go(at + 1)} />
-        </div>
-      ) : (
-        <p className="empty">Nenhum livro escolhido neste período.</p>
-      )}
+      {!slide && <p className="empty">Nenhum livro escolhido neste período.</p>}
+      {full && slide
+        ? createPortal(
+            <FullStage books={chosen} background={backgroundOf(look, at)} onStep={(by) => go(at + by)} onClose={() => setFull(false)}>
+              {story}
+            </FullStage>,
+            document.body,
+          )
+        : story}
       {slide && (
-        <p className="hint">
-          {at + 1} de {slides.length}. Toque nos lados para trocar.
-        </p>
+        <>
+          <p className="hint">
+            {at + 1} de {slides.length}. Toque nos lados para trocar.
+          </p>
+          <button type="button" className="button quiet small" onClick={() => setFull(true)}>
+            Ver em tela cheia
+          </button>
+        </>
       )}
 
       <div className="chips wrap" role="group" aria-label="Visual">

@@ -381,6 +381,9 @@ export function slidesOf({ summary, period, name, pages }: Input): Slide[] {
   return slides.filter((s): s is Slide => Boolean(s));
 }
 
+/** A cor de fundo da imagem, para o resto da tela continuar igual. */
+export const backgroundOf = (look: Look, index: number) => paintOf(look, index).bg;
+
 type Scene = { slide: Slide; index: number; look: Look; font: string; arts: Arts };
 
 export function drawSlide(canvas: HTMLCanvasElement, { slide, index, look, font, arts }: Scene, time = Infinity) {
