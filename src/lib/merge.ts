@@ -11,6 +11,7 @@ import {
   loan,
   person,
   reading,
+  readYear,
   resident,
   review,
   reviewAudio,
@@ -189,11 +190,13 @@ export async function claimPerson(db: Db, user: { id: string; name: string }, pe
 
 /** Fica só com um dos exemplares: listas, leituras, notas e histórico passam para ele. */
 export async function dropCopy(tx: Tx, mine: string, keep: string) {
-  const [items, readings, reviews] = await Promise.all([
+  const [items, readings, reviews, years] = await Promise.all([
     tx.select().from(listItem).where(eq(listItem.bookId, mine)),
     tx.select().from(reading).where(eq(reading.bookId, mine)),
     tx.select().from(review).where(eq(review.bookId, mine)),
+    tx.select().from(readYear).where(eq(readYear.bookId, mine)),
   ]);
+  if (years.length) await tx.insert(readYear).values(years.map((y) => ({ ...y, bookId: keep }))).onConflictDoNothing();
   if (items.length) await tx.insert(listItem).values(items.map((i) => ({ ...i, bookId: keep }))).onConflictDoNothing();
   if (readings.length)
     await tx.insert(reading).values(readings.map(({ id: _, ...r }) => ({ ...r, bookId: keep }))).onConflictDoNothing();
