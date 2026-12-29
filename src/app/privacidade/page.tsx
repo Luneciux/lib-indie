@@ -40,6 +40,8 @@ export default function Privacidade() {
         <li>Seus amigos no app veem o seu nome e a sua foto, os livros que você tem e se estão livres, o que você leu, está lendo e quer ler, as suas resenhas e as suas avaliações com os áudios. O que você leu aparece mesmo quando o livro é de outra pessoa, sem dizer de quem é. Eles não veem com quem os livros estão, casas, endereços nem livros escondidos. Um amigo pode pedir um livro seu, e a sua família vê o nome dele na fila do livro.</li>
         <li>Quem recebe um convite para a sua família e quer juntar as duas vê, antes de aceitar, os nomes das pessoas, as casas com endereço, quantos livros vocês têm e quais aparecem nos dois lados.</li>
         <li>Quem pega um livro pela conta vê o seu nome, o livro e o prazo.</li>
+        <li>Se você pedir para entrar na casa ou na família de alguém, essa pessoa, ou quem responde pela casa, vê o seu nome e o seu e-mail.</li>
+        <li>Se você usa só como catálogo, sem casa nem família, ninguém vê a sua estante, a não ser os amigos que você aceitar.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. No convite para morar na sua casa, vê também o nome da casa e, depois de entrar na conta, o de quem você cadastrou nela sem conta. Se você convidar uma conta pela busca, ela também vê o seu e-mail.</li>
         <li>Quem administra o app tem acesso ao banco de dados para fazer manutenção. No painel de uso, essa pessoa vê o seu nome, o seu último acesso, em quantos dias você abriu o app e quantos livros você tem, além dos totais do app.</li>
       </ul>

@@ -11,6 +11,7 @@ import {
   familyHouse,
   familyInvite,
   familyMember,
+  familyRequest,
   friendRequest,
   friendship,
   house,
@@ -20,6 +21,7 @@ import {
   loan,
   loanRule,
   person,
+  profile,
   resident,
   user,
 } from "@/db/schema";
@@ -703,6 +705,9 @@ export async function fillIsbn(db: Db, bookId: string, coverUrl: string, isbn: s
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
+/** Quem entra em uma casa ou família deixa de usar só como catálogo. */
+export const endSolo = (tx: Db | Tx, userId: string) => tx.update(profile).set({ solo: false }).where(eq(profile.userId, userId));
+
 /** Entra na família levando a própria casa, que continua também nas outras famílias. */
 export async function joinFamily(tx: Tx, userId: string, familyId: string, sharesBooks = true) {
   const joined = await tx
@@ -711,6 +716,7 @@ export async function joinFamily(tx: Tx, userId: string, familyId: string, share
     .onConflictDoNothing()
     .returning({ userId: familyMember.userId });
   if (!joined.length) throw new UserError("Você já está nessa família.");
+  await endSolo(tx, userId);
   await ensureFamilyOwner(tx, familyId);
   const [home] = await tx.select().from(resident).where(eq(resident.userId, userId));
   if (home) {
@@ -757,6 +763,7 @@ export async function moveTo(tx: Tx, userId: string, houseId: string) {
       .insert(resident)
       .values({ userId, houseId })
       .onConflictDoUpdate({ target: resident.userId, set: { houseId, isOwner: false } });
+    await endSolo(tx, userId);
     await ensureOwner(tx, houseId);
     // Quem mudou de casa não espera mais resposta de outra.
     await tx.delete(houseRequest).where(eq(houseRequest.userId, userId));
@@ -1071,6 +1078,15 @@ export async function acceptHouseLink(db: Db, userId: string, code: string, merg
   });
 }
 
+/** As famílias da pessoa em que esta casa está. */
+export const familiesOfHouse = (tx: Tx, userId: string, houseId: string) =>
+  tx
+    .select({ id: familyMember.familyId })
+    .from(familyMember)
+    .innerJoin(familyHouse, and(eq(familyHouse.familyId, familyMember.familyId), eq(familyHouse.houseId, houseId)))
+    .where(eq(familyMember.userId, userId))
+    .orderBy(asc(familyMember.joinedAt));
+
 type Both = { from: string; to: string } | null;
 
 /**
@@ -1081,12 +1097,7 @@ async function settleIn(tx: Tx, userId: string, fromId: string, houseId: string,
   const [before] = await tx.select().from(resident).where(eq(resident.userId, userId));
   if (merge && before && before.houseId !== houseId) await absorbHouse(tx, userId, before.houseId, houseId);
   else await moveTo(tx, userId, houseId);
-  const families = await tx
-    .select({ id: familyMember.familyId })
-    .from(familyMember)
-    .innerJoin(familyHouse, and(eq(familyHouse.familyId, familyMember.familyId), eq(familyHouse.houseId, houseId)))
-    .where(eq(familyMember.userId, fromId))
-    .orderBy(asc(familyMember.joinedAt));
+  const families = await familiesOfHouse(tx, fromId, houseId);
   const mine = await tx.select({ id: familyMember.familyId }).from(familyMember).where(eq(familyMember.userId, userId));
   const joined = families.filter((f) => !mine.some((m) => m.id === f.id));
   for (const f of joined) await joinFamily(tx, userId, f.id);
@@ -1161,7 +1172,7 @@ export async function cancelFriendRequest(db: Db, userId: string, toUserId: stri
 
 /** Tudo que espera uma resposta minha. */
 export const getNotices = cache(async (db: Db, userId: string) => {
-  const [invited, friends, houses, requests] = await Promise.all([
+  const [invited, friends, houses, requests, asks] = await Promise.all([
     db
       .select({ id: familyInvite.id, familyId: family.id, familyName: family.name, fromName: user.name, fromEmail: user.email })
       .from(familyInvite)
@@ -1183,7 +1194,22 @@ export const getNotices = cache(async (db: Db, userId: string) => {
       .where(eq(houseInvite.toUserId, userId))
       .orderBy(asc(houseInvite.createdAt)),
     getHouseRequests(db, userId),
+    db
+      .select({ id: user.id, fromName: user.name, fromEmail: user.email })
+      .from(familyRequest)
+      .innerJoin(user, eq(user.id, familyRequest.fromUserId))
+      .where(eq(familyRequest.toUserId, userId))
+      .orderBy(asc(familyRequest.createdAt)),
   ]);
+  // Para qual família dá para chamar quem pediu: só as que eu administro.
+  const adminOf = asks.length
+    ? await db
+        .select({ id: family.id, name: family.name })
+        .from(familyMember)
+        .innerJoin(family, eq(family.id, familyMember.familyId))
+        .where(and(eq(familyMember.userId, userId), ne(familyMember.role, "membro")))
+        .orderBy(asc(familyMember.joinedAt))
+    : [];
   // O convite para a casa já leva para a família: o da família só aparece se a pessoa recusar a casa.
   const covered = houses.length
     ? await db
@@ -1205,16 +1231,18 @@ export const getNotices = cache(async (db: Db, userId: string) => {
           .orderBy(asc(familyMember.joinedAt))
       : [];
   const myHouse = houses.length ? await getMyHouse(db, userId) : null;
-  const all = [families, friends, houses, requests];
-  return { families, friends, houses, requests, mine, myHouse, count: all.reduce((sum, x) => sum + x.length, 0) };
+  const all = [families, friends, houses, requests, asks];
+  return { families, friends, houses, requests, asks, adminOf, mine, myHouse, count: all.reduce((sum, x) => sum + x.length, 0) };
 });
 
 // ---- Casas ----
 
+const withoutFamily = (userId: AnyPgColumn) => sql<boolean>`not exists (select 1 from ${familyMember} theirs where theirs.user_id = ${userId})`;
+
 /** Quem pediu para morar na casa pela qual eu respondo. */
 async function getHouseRequests(db: Db, userId: string) {
   return db
-    .select({ id: user.id, fromName: user.name, fromEmail: user.email, houseName: house.name, merge: houseRequest.merge })
+    .select({ id: user.id, fromName: user.name, fromEmail: user.email, houseName: house.name, merge: houseRequest.merge, /** Ainda sem família: ao entrar na casa, entra nas dela. */ newcomer: withoutFamily(houseRequest.userId) })
     .from(houseRequest)
     .innerJoin(resident, and(eq(resident.houseId, houseRequest.houseId), eq(resident.userId, userId), eq(resident.isOwner, true)))
     .innerJoin(house, eq(house.id, houseRequest.houseId))

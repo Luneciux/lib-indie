@@ -210,6 +210,21 @@ export const houseInvite = pgTable(
   (t) => [primaryKey({ columns: [t.houseId, t.toUserId] }), index("house_invite_to_idx").on(t.toUserId)],
 );
 
+/** Alguém sem convite pede a uma pessoa para entrar na família dela. Quem recebe escolhe em qual. */
+export const familyRequest = pgTable(
+  "family_request",
+  {
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.fromUserId, t.toUserId] }), index("family_request_to_idx").on(t.toUserId)],
+);
+
 /** Pedido de amizade que a outra pessoa ainda não respondeu. */
 export const friendRequest = pgTable(
   "friend_request",
@@ -311,6 +326,8 @@ export const profile = pgTable("profile", {
   photo: bytes("photo"),
   /** A foto que veio da conta Google, para poder voltar a ela. */
   accountImage: text("account_image"),
+  /** Usa só como catálogo, sem casa nem família. Entrar em uma casa ou família desliga (setup.ts). */
+  solo: boolean("solo").notNull().default(false),
   updatedAt: now("updated_at"),
 });
 

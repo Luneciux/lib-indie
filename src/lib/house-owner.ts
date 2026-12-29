@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import { book, familyHouse, familyMember, house, houseInvite, houseRequest, person, resident, user } from "@/db/schema";
-import { absorbHouse, getBook, leave, moveTo, requireMyHouse, UserError } from "./library";
+import { absorbHouse, familiesOfHouse, getBook, joinFamily, leave, moveTo, requireMyHouse, UserError } from "./library";
 
 // O responsável pela casa é quem a criou, até passar para outra pessoa ou se mudar.
 
@@ -106,6 +106,9 @@ export async function answerHouseRequest(db: Db, userId: string, fromUserId: str
     const [before] = await tx.select().from(resident).where(eq(resident.userId, fromUserId));
     if (found.merge && before && before.houseId !== mine.id) await absorbHouse(tx, fromUserId, before.houseId, mine.id);
     else await moveTo(tx, fromUserId, mine.id);
+    // Quem acabou de chegar ao app entra também nas famílias da casa.
+    const [has] = await tx.select({ id: familyMember.familyId }).from(familyMember).where(eq(familyMember.userId, fromUserId)).limit(1);
+    if (!has) for (const f of await familiesOfHouse(tx, userId, mine.id)) await joinFamily(tx, fromUserId, f.id);
   });
 }
 

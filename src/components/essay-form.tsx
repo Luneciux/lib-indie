@@ -83,7 +83,7 @@ export function EssayForm({ book, before, comment, ai, paused }: Props) {
             Resenha
             <textarea name="body" className="essay-body" value={draft.body} rows={14} maxLength={MAX_BODY} required onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
           </label>
-          <p className="hint">Leia e mude o que quiser. Sua família e seus amigos podem ler depois que você publicar.</p>
+          <p className="hint">Leia e mude o que quiser. Quem é da sua família ou seu amigo no app pode ler depois que você publicar.</p>
         </ActionForm>
         <button type="button" className="link" onClick={() => setEditing(false)}>
           {before ? "Escrever outra por áudio" : "Voltar para o áudio"}

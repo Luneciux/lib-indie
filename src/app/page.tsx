@@ -29,11 +29,12 @@ import { getChallengeInvites, getWeek } from "@/lib/checkins";
 import { getGoals } from "@/lib/goals";
 import { getBookChanges } from "@/lib/house-edits";
 import { getLoanNotices } from "@/lib/lending";
-import { booksMissingInfo, booksMissingIsbn, getMyHouse, getNotices } from "@/lib/library";
+import { booksMissingInfo, booksMissingIsbn, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine, recommendations } from "@/lib/friends";
 import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
+import { getSetup } from "@/lib/setup";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
 import { getWishList } from "@/lib/wishes";
@@ -50,7 +51,8 @@ export default async function Home() {
 }
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
-  if (!(await getMyHouse(getDb(), user.id))) redirect("/casa");
+  const setup = await getSetup(getDb(), user.id);
+  if (!setup.ready) redirect("/casa");
   const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
@@ -84,6 +86,11 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
         <Link href="/adicionar" className="button quiet">
           Adicionar um livro
         </Link>
+        {!setup.solo && !setup.hasFamily && (
+          <Link href="/familia" className="button quiet">
+            Criar ou chamar a família
+          </Link>
+        )}
       </Screen>
     );
 

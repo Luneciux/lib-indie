@@ -1067,3 +1067,21 @@ a.card.notice small { color: var(--soft); }
 /* Seis abas em tela estreita. */
 @media (max-width: 380px) { .tabs a:not([aria-current]) { min-width: 2.5rem; } }
 @media (max-width: 420px) { .tabs { gap: 0; padding: .3rem; } .tabs a { min-width: 2.75rem; padding: 0 .4rem; gap: .35rem; font-size: .85rem; } .tabs a[aria-current] { padding: 0 .75rem; } }
+
+/* Primeiro acesso */
+.start { gap: 1.1rem; }
+.start h1 { font-size: 2.1rem; text-wrap: balance; }
+.start > .card { text-align: left; }
+.start > .link { justify-self: center; }
+.ways { display: grid; gap: .8rem; text-align: left; }
+.ways :is(li > a, form) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .4rem 1rem; padding: 1.1rem; background: color-mix(in srgb, var(--tone) 45%, var(--card)); border-radius: 1.5rem; text-decoration: none; transition: transform .2s; }
+.ways li > a:active { transform: scale(.97); }
+.ways li:nth-child(1) { --tone: var(--coral); }
+.ways li:nth-child(2) { --tone: var(--sky); }
+.ways li:nth-child(3) { --tone: var(--leaf); }
+.ways i { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 1rem; background: var(--card); }
+.ways svg { width: 1.5rem; }
+.ways span { display: grid; line-height: 1.35; }
+.ways b { font-size: 1.1rem; }
+.ways form > :is(.button, .error) { grid-column: 1 / -1; }
+.ways form > .button { margin-top: .5rem; }
