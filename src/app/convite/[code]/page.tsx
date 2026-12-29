@@ -96,12 +96,12 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
       {user ? (
         <ActionForm
           action={acceptInvite}
-          submit={!home ? "Criar a minha casa e entrar" : others.length ? "Ficar nas duas" : "Aceitar convite"}
+          submit={!home && invite.familyId ? "Criar a minha casa e entrar" : others.length ? "Ficar nas duas" : "Aceitar convite"}
           tone={others.length ? "quiet" : "main"}
           pendingLabel="Entrando…"
           hidden={{ code }}
         >
-          {!home && (
+          {!home && invite.familyId && (
             <>
               <label>
                 Nome da sua casa

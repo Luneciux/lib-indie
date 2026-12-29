@@ -1,19 +1,23 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { profile, user } from "@/db/schema";
-import { getFamilyBooks, getFriendBooks } from "./friends";
-import { clean, getFriends, getHousehold, isUuid, UserError } from "./library";
+import { CHARACTERS, characterUrl, isCharacter } from "./characters";
+import { essaysOf } from "./essays";
+import { friendsOfMine, getFamilyBooks, getFriendBooks } from "./friends";
+import { clean, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
 import { average } from "./review-score";
 
 export const MAX_PHOTO = 400_000;
 export const MAX_ABOUT = 200;
 
-/** Troca o nome, a frase e a foto. Foto null volta para a da conta Google, ou para a inicial do nome. */
-export async function saveProfile(db: Db, userId: string, input: { name: string; about: string; photo?: Uint8Array | null }) {
+/** Troca o nome, a frase e a foto, que pode ser um personagem. Foto null volta para a da conta Google, ou para a inicial do nome. */
+export async function saveProfile(db: Db, userId: string, input: { name: string; about: string; photo?: Uint8Array | null; character?: string }) {
   const name = clean(input.name, 80);
   if (!name) throw new UserError("Escreva o seu nome.");
   const about = input.about.trim().replace(/\n{3,}/g, "\n\n").slice(0, MAX_ABOUT);
-  const { photo } = input;
+  const { character } = input;
+  if (character && !CHARACTERS.some((c) => c.id === character)) throw new UserError("Esse personagem não existe mais. Escolha outro.");
+  const photo = character ? null : input.photo;
   if (photo && (photo.byteLength > MAX_PHOTO || photo[0] !== 0xff || photo[1] !== 0xd8 || photo[2] !== 0xff))
     throw new UserError("Essa foto não funciona aqui. Tente outra.");
   return db.transaction(async (tx) => {
@@ -22,11 +26,11 @@ export async function saveProfile(db: Db, userId: string, input: { name: string;
     let image = me?.image ?? null;
     const values: Partial<typeof profile.$inferInsert> = { about, updatedAt: new Date() };
     if (photo !== undefined) {
-      const own = Boolean(before?.photoId);
+      const own = Boolean(before?.photoId) || isCharacter(image);
       const google = own ? (before!.accountImage ?? null) : image;
       const photoId = photo ? crypto.randomUUID() : null;
       // Sem foto própria, tirar é tirar a da conta também.
-      image = photoId ? `/avatar/${photoId}` : own ? google : null;
+      image = character ? characterUrl(character) : photoId ? `/avatar/${photoId}` : own ? google : null;
       Object.assign(values, { photoId, photo, accountImage: google ?? before?.accountImage ?? null });
     }
     await tx.insert(profile).values({ userId, ...values }).onConflictDoUpdate({ target: profile.userId, set: values });
@@ -66,7 +70,7 @@ export async function getProfile(db: Db, viewerId: string, id: string) {
     id,
     about: about ?? "",
     isMe: id === viewerId,
-    ownPhoto: photoId !== null,
+    ownPhoto: photoId !== null || isCharacter(account.image),
     /** Só a própria pessoa vê o e-mail inteiro aqui. */
     email: id === viewerId ? email : null,
     isFriend: !member,
@@ -78,6 +82,16 @@ export async function getProfile(db: Db, viewerId: string, id: string) {
     average: average(scores),
     genres: [...genres].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name),
   };
+}
+
+/** As resenhas da pessoa, das mais novas para as mais antigas, só dos livros que quem vê já podia ver. */
+export async function getProfileEssays(db: Db, viewerId: string, { id, isFriend }: { id: string; isFriend: boolean }) {
+  const books = isFriend ? ((await friendsOfMine(db, viewerId)).find((f) => f.id === id)?.books ?? []) : await getShelf(db, viewerId);
+  const essays = await essaysOf(db, books.map((b) => b.id), [id]);
+  return essays.reverse().map(({ bookId, title, body, createdAt }) => {
+    const { title: bookTitle, author, coverUrl } = books.find((b) => b.id === bookId)!;
+    return { bookId, title, body, createdAt, book: { title: bookTitle, author, coverUrl }, href: isFriend ? `/amigos/${id}#${bookId}` : `/livro/${bookId}/resenhas/${encodeURIComponent(id)}` };
+  });
 }
 
 export type Profile = NonNullable<Awaited<ReturnType<typeof getProfile>>>;

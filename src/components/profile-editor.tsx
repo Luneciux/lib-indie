@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent } from "react";
 import { saveProfile } from "@/app/actions";
+import { CHARACTERS, characterUrl, isCharacter } from "@/lib/characters";
 import { openPhoto } from "@/lib/photo";
 import { Avatar } from "./avatar";
 import { useCloseSheet } from "./sheet";
@@ -77,6 +78,7 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
   const [photo, setPhoto] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const [place, setPlace] = useState<Place>({ x: 0.5, y: 0.5, zoom: 1 });
   const [removed, setRemoved] = useState(false);
+  const [character, setCharacter] = useState("");
   const [error, setError] = useState("");
   const [saving, start] = useTransition();
   const alive = useRef(true);
@@ -96,6 +98,7 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
       setPhoto({ canvas, url: canvas.toDataURL("image/jpeg", 0.85) });
       setPlace({ x: 0.5, y: 0.5, zoom: 1 });
       setRemoved(false);
+      setCharacter("");
     } catch {
       setError("Essa foto não abriu. Tente outra.");
     }
@@ -109,12 +112,14 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
           const blob = await cut(photo.canvas, place);
           if (!blob) throw new Error();
           form.set("photo", blob, "foto.jpg");
-        } else if (removed) form.set("noPhoto", "1");
+        } else if (character) form.set("character", character);
+        else if (removed) form.set("noPhoto", "1");
         const result = await saveProfile(form);
         if (result.error) setError(result.error);
         else {
           setPhoto(null);
           setRemoved(false);
+          setCharacter("");
           close?.();
         }
       } catch {
@@ -135,7 +140,7 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
         <Crop photo={photo} place={place} onPlace={setPlace} />
       ) : (
         <div className="crop-now">
-          <Avatar name={name} image={removed ? null : image} />
+          <Avatar name={name} image={character ? characterUrl(character) : removed ? null : image} />
         </div>
       )}
       <label className="button quiet file">
@@ -150,12 +155,34 @@ export function ProfileEditor({ name, about, image, ownPhoto }: Props) {
           }}
         />
       </label>
-      {(photo || (image && !removed)) && (
-        <button type="button" className="link" onClick={() => (photo ? setPhoto(null) : setRemoved(true))}>
-          {photo ? "Desistir desta foto" : "Tirar a foto"}
+      {(photo || character || (image && !removed)) && (
+        <button type="button" className="link" onClick={() => (photo ? setPhoto(null) : character ? setCharacter("") : setRemoved(true))}>
+          {photo ? "Desistir desta foto" : character ? "Desistir do personagem" : isCharacter(image) ? "Tirar o personagem" : "Tirar a foto"}
         </button>
       )}
-      {removed && <p className="hint">{ownPhoto ? "Ao salvar, volta a foto da conta Google, se houver, ou a inicial do nome." : "Ao salvar, aparece a inicial do nome."}</p>}
+      {removed && !character && !photo && <p className="hint">{ownPhoto ? "Ao salvar, volta a foto da conta Google, se houver, ou a inicial do nome." : "Ao salvar, aparece a inicial do nome."}</p>}
+      <fieldset className="characters">
+        <legend>Ou escolha um personagem</legend>
+        {CHARACTERS.map((c) => {
+          const url = characterUrl(c.id);
+          const on = !photo && (character ? character === c.id : !removed && image === url);
+          return (
+            <button
+              key={c.id}
+              type="button"
+              aria-label={c.name}
+              aria-pressed={on}
+              onClick={() => {
+                setPhoto(null);
+                setRemoved(false);
+                setCharacter(image === url ? "" : c.id);
+              }}
+            >
+              <img src={url} alt="" loading="lazy" />
+            </button>
+          );
+        })}
+      </fieldset>
       <label>
         Nome
         <input name="name" defaultValue={name} required maxLength={80} autoComplete="name" />

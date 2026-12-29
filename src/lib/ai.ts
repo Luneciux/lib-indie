@@ -1,6 +1,7 @@
 import { parseLoose } from "./ai-json";
 import { audioExt } from "./audio";
 import { essayRules, MAX_BODY, MAX_TITLE } from "./essay-import";
+import { questionsIn, quizPrompt } from "./quiz-score";
 import { EXTRA_RULES, extrasIn } from "./review-import";
 import { ANSWERS, cleanAnswers, QUESTIONS, type Answers, type Extra } from "./review-score";
 
@@ -163,4 +164,12 @@ export async function essayFrom(book: { title: string; author: string }, speech:
   const { titulo, texto } = (parseLoose(text) ?? {}) as { titulo?: unknown; texto?: unknown };
   if (typeof texto !== "string" || !texto.trim()) return null;
   return { title: typeof titulo === "string" ? titulo.trim().slice(0, MAX_TITLE) : "", body: texto.trim().slice(0, MAX_BODY) };
+}
+
+/** Cria as perguntas do quiz. Lista vazia: a IA não conhece o livro. */
+export async function quizFor(book: { title: string; author: string }, synopsis: string) {
+  const text = await chat([{ type: "text", text: quizPrompt(book, synopsis) }], 2500);
+  // Resposta cortada não quer dizer que a IA não conhece o livro.
+  if (parseLoose(text) === undefined) throw new AiError("A IA respondeu pela metade. Tente de novo.");
+  return questionsIn(text);
 }

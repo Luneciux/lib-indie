@@ -1,14 +1,17 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteChallenge, leaveChallenge } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { ChallengeForm } from "@/components/challenge-form";
+import { Cover } from "@/components/cover";
 import { Ranking } from "@/components/ranking";
 import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
-import { getChallenge, getCircle, METRICS, withBadges } from "@/lib/checkins";
+import { finishedIn, getChallenge, getCircle, withBadges } from "@/lib/checkins";
 import { formatDay, today } from "@/lib/dates";
 import { rank } from "@/lib/ranking";
+import { detailOf, RULES, rulesOf, unitOf } from "@/lib/rules";
 import { requireUser } from "@/lib/session";
 
 const names = (all: string[]) => new Intl.ListFormat("pt-BR").format(all);
@@ -18,7 +21,9 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
   const user = await requireUser(`/leitura/desafio/${id}`);
   const found = await getChallenge(getDb(), user.id, id);
   if (!found) notFound();
-  const metric = METRICS.find((m) => m.id === found.metric)!;
+  const rules = rulesOf(found);
+  const unit = unitOf(rules);
+  const finished = rules.quiz ? await finishedIn(getDb(), user.id, found.startsOn, found.endsOn) : [];
   const scores = await withBadges(getDb(), found.scores);
   const mine = found.ownerId === user.id;
   const circle = mine ? await getCircle(getDb(), user.id) : [];
@@ -26,7 +31,7 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
   const now = today();
   const left = Math.round((Date.parse(found.endsOn) - Date.parse(now)) / 86_400_000);
   const over = left < 0;
-  const winners = rank(found.scores, found.metric).filter((s) => s.place === 1 && s.points > 0);
+  const winners = rank(found.scores, "pontos").filter((s) => s.place === 1 && s.points > 0);
   return (
     <Screen
       block
@@ -45,23 +50,23 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
         <Sheet
           title={found.name}
           trigger={<Dots />}
-          triggerLabel="Opções do desafio"
+          triggerLabel="Opções da disputa"
           items={
             mine
               ? [
-                  { label: "Editar e chamar gente", panel: <ChallengeForm current={found} people={circle.filter((p) => !inside.has(p.id))} /> },
+                  { label: "Editar e chamar gente", panel: <ChallengeForm current={{ ...found, rules }} people={circle.filter((p) => !inside.has(p.id))} /> },
                   {
-                    label: "Apagar desafio",
+                    label: "Apagar disputa",
                     danger: true,
                     panel: (
                       <>
-                        <p>O desafio some para todos. Os check-ins de cada um continuam.</p>
-                        <ActionForm action={deleteChallenge} submit="Apagar desafio" pendingLabel="Apagando…" tone="danger" hidden={{ challengeId: found.id }} />
+                        <p>A disputa some para todos. Os check-ins de cada um continuam.</p>
+                        <ActionForm action={deleteChallenge} submit="Apagar disputa" pendingLabel="Apagando…" tone="danger" hidden={{ challengeId: found.id }} />
                       </>
                     ),
                   },
                 ]
-              : [{ label: "Sair do desafio", danger: true, panel: <ActionForm action={leaveChallenge} submit="Sair do desafio" pendingLabel="Saindo…" tone="danger" hidden={{ challengeId: found.id }} /> }]
+              : [{ label: "Sair da disputa", danger: true, panel: <ActionForm action={leaveChallenge} submit="Sair da disputa" pendingLabel="Saindo…" tone="danger" hidden={{ challengeId: found.id }} /> }]
           }
         />
       }
@@ -72,11 +77,52 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
         </section>
       )}
       <section className="card">
-        <h2>{metric.label}</h2>
-        <Ranking me={user.id} scores={scores} metric={found.metric} one={metric.one} many={metric.many} />
-        <p className="hint">{metric.about}.</p>
+        <h2>Placar</h2>
+        <Ranking me={user.id} scores={scores.map((s) => ({ ...s, detail: detailOf(rules, s) }))} metric="pontos" one={unit.one} many={unit.many} />
         {found.waiting.length > 0 && <p className="hint">Falta responder: {names(found.waiting.map((w) => w.name))}.</p>}
       </section>
+      <section className="card">
+        <h2>Regras</h2>
+        <ul className="rules">
+          {RULES.filter((r) => rules[r.id]).map((r) => (
+            <li key={r.id}>
+              <span>
+                <b>{r.label}</b>
+                {r.about && <small>{r.about}</small>}
+              </span>
+              <span className="pill">
+                {rules[r.id]} {rules[r.id] === 1 ? "ponto" : "pontos"}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="hint">
+          De {formatDay(found.startsOn)} até {formatDay(found.endsOn)}.
+        </p>
+      </section>
+      {rules.quiz && (
+        <section className="card">
+          <h2>Quiz dos seus livros</h2>
+          {finished.length === 0 ? (
+            <p className="hint">Quando você terminar um livro dentro do período, o quiz dele aparece aqui.</p>
+          ) : (
+            <ul className="rows">
+              {finished.map((b) => (
+                <li key={b.id}>
+                  <Link href={`/leitura/quiz/${b.id}`} className="row">
+                    <Cover title={b.title} author={b.author} url={b.coverUrl} />
+                    <span>
+                      <b>{b.title}</b>
+                      <small>{b.author}</small>
+                    </span>
+                    <span className="pill">Quiz</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </Screen>
   );
 }

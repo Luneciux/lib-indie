@@ -1,10 +1,12 @@
 import Link from "next/link";
 import {
   acceptFamilyInvite,
+  acceptFamilyRequest,
   acceptFriend,
   acceptHouseInvite,
   acceptHouseRequest,
   declineFamilyInvite,
+  declineFamilyRequest,
   declineFriend,
   declineHouseInvite,
   declineHouseRequest,
@@ -44,11 +46,46 @@ export function Notices({ notices }: { notices: Awaited<ReturnType<typeof getNot
           </h2>
           <p className="hint">
             {r.fromEmail}. Você responde por essa casa.
+            {r.newcomer && " Se aceitar, a pessoa entra também nas famílias da casa e passa a ver os livros, os empréstimos e os endereços. Aceite só quem você conhece."}
             {r.merge && " As duas casas viram uma só, com quem está nelas. Não dá para desfazer."}
           </p>
           <div className="answers">
             <ActionForm action={declineHouseRequest} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ fromId: r.id }} />
             <ActionForm action={acceptHouseRequest} submit="Aceitar" pendingLabel="Aceitando…" hidden={{ fromId: r.id }} />
+          </div>
+        </section>
+      ))}
+      {notices.asks.map((a) => (
+        <section key={a.id} className="card notice">
+          <h2>{a.fromName} pediu para entrar na sua família</h2>
+          <p className="hint">
+            {a.fromEmail}.{" "}
+            {notices.adminOf.length
+              ? "Se aceitar, vocês passam a ver os livros, os empréstimos e os endereços uns dos outros. Aceite só quem você conhece."
+              : "Só o dono e os admins de uma família aceitam alguém nela. Peça para um deles convidar, ou crie a sua família e volte aqui."}
+          </p>
+          <div className="answers">
+            <ActionForm action={declineFamilyRequest} submit="Recusar" pendingLabel="Recusando…" tone="quiet" hidden={{ fromId: a.id }} />
+            {notices.adminOf.length > 0 ? (
+              <ActionForm action={acceptFamilyRequest} submit="Aceitar" pendingLabel="Aceitando…" hidden={{ fromId: a.id, ...(notices.adminOf.length === 1 && { familyId: notices.adminOf[0]!.id }) }}>
+                {notices.adminOf.length > 1 && (
+                  <label>
+                    Em qual família
+                    <select name="familyId">
+                      {notices.adminOf.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </ActionForm>
+            ) : (
+              <Link href="/familia" className="button main">
+                Abrir Família
+              </Link>
+            )}
           </div>
         </section>
       ))}

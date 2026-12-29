@@ -30,7 +30,7 @@ export default async function Amigos() {
   return (
     <Screen block title="Amigos" tagline="Veja o que eles leram, querem ler e têm">
       <FamilyTabs families={families} current="amigos" />
-      <Notices notices={{ ...notices, families: [], houses: [], requests: [] }} />
+      <Notices notices={{ ...notices, families: [], houses: [], requests: [], asks: [] }} />
       {map.length > 1 && <FriendMap planets={map} />}
       {friends.length === 0 ? (
         <p className="empty">Adicione alguém de fora da família para ver o que essa pessoa lê e pedir um livro emprestado.</p>

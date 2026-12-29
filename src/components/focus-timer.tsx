@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition, type CSSProperties, type FormEvent } from "react";
+import { useState, useTransition, type CSSProperties, type FormEvent } from "react";
 import { saveCheckin, type CheckinResult } from "@/app/actions";
-import { clockKey, elapsed, formatClock, limitOf, MODES, modeOf, nextBlock, pause, readSoFar, resume, startClock, tick, type Clock } from "@/lib/focus-clock";
+import { clockKey, elapsed, formatClock, limitOf, MODES, modeOf, nextBlock, pause, readSoFar, resume, startClock } from "@/lib/focus-clock";
 import { newId } from "@/lib/new-id";
 import { Celebration } from "./celebration";
 import { Cover } from "./cover";
+import { forgetClock, useClock } from "./use-clock";
 import { BackArrow } from "./way-back";
 
 type Book = { id: string; title: string; author: string; coverUrl: string | null; chapters: boolean };
@@ -14,120 +15,14 @@ type Book = { id: string; title: string; author: string; coverUrl: string | null
 const SPINES = ["--main", "--sky", "--yellow", "--leaf", "--lilac", "--coral", "--pink"];
 const CIRCLE = 2 * Math.PI * 47;
 
-const readKept = (key: string): Clock | null => {
-  try {
-    const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Clock | null;
-    return kept?.id && kept.phase ? kept : null;
-  } catch {
-    return null;
-  }
-};
-const keep = (key: string, clock: Clock | null) => {
-  try {
-    if (clock) localStorage.setItem(key, JSON.stringify(clock));
-    else localStorage.removeItem(key);
-  } catch {
-    // Aba privada: o timer funciona, só não volta depois de fechar.
-  }
-};
-
-/** Segura a tela acesa enquanto o tempo corre. Ela solta sozinha quando a aba some, então pede de novo na volta. */
-function useAwake(on: boolean) {
-  useEffect(() => {
-    if (!on || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let gone = false;
-    const ask = async () => {
-      if (document.visibilityState !== "visible") return;
-      try {
-        const got = await navigator.wakeLock.request("screen");
-        if (gone) await got.release();
-        else lock = got;
-      } catch {
-        // Bateria fraca ou sem permissão: a tela apaga, e a conta do tempo continua certa.
-      }
-    };
-    void ask();
-    document.addEventListener("visibilitychange", ask);
-    return () => {
-      gone = true;
-      document.removeEventListener("visibilitychange", ask);
-      void lock?.release();
-    };
-  }, [on]);
-}
-
 export function FocusTimer({ me, books, first }: { me: string; books: Book[]; first: string }) {
   const key = clockKey(me);
-  const [clock, setClock] = useState<Clock | null>(null);
-  const [now, setNow] = useState(0);
   const [mode, setMode] = useState(MODES[0]!.id);
   const [bookId, setBookId] = useState(first);
   const [ending, setEnding] = useState(false);
   const [result, setResult] = useState<CheckinResult>({});
   const [pending, start] = useTransition();
-  const sound = useRef<AudioContext | null>(null);
-
-  const change = (next: Clock | null) => {
-    setNow(Date.now());
-    setClock(next);
-    keep(key, next);
-  };
-
-  // Leitura que ficou aberta neste aparelho continua de onde estava.
-  useEffect(() => {
-    const kept = readKept(key);
-    if (!kept) return;
-    const at = Date.now();
-    setNow(at);
-    setClock(tick(kept, at));
-  }, [key]);
-
-  useEffect(() => {
-    const beat = () => setNow(Date.now());
-    const timer = setInterval(beat, 500);
-    document.addEventListener("visibilitychange", beat);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", beat);
-    };
-  }, []);
-
-  // A fase muda quando o tempo dela acaba, com um toque para quem não está olhando.
-  useEffect(() => {
-    if (!clock) return;
-    const next = tick(clock, now);
-    if (next === clock) return;
-    setClock(next);
-    keep(key, next);
-    navigator.vibrate?.([200, 100, 200]);
-    const audio = sound.current;
-    if (!audio) return;
-    [0, 0.35].forEach((delay, i) => {
-      const [tone, volume] = [audio.createOscillator(), audio.createGain()];
-      const at = audio.currentTime + delay;
-      tone.frequency.value = next.phase === "pausa" ? [660, 880][i]! : [880, 660][i]!;
-      volume.gain.setValueAtTime(0.0001, at);
-      volume.gain.exponentialRampToValueAtTime(0.25, at + 0.03);
-      volume.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
-      tone.connect(volume).connect(audio.destination);
-      tone.start(at);
-      tone.stop(at + 1);
-    });
-  }, [clock, now, key]);
-
-  const running = clock !== null && clock.since !== null && !ending;
-  useAwake(running);
-
-  /** O navegador só libera som depois de um toque. */
-  const allowSound = () => {
-    try {
-      sound.current ??= new AudioContext();
-      void sound.current.resume();
-    } catch {
-      // Sem som, fica a vibração.
-    }
-  };
+  const { clock, now, change, allowSound } = useClock(key, !ending);
 
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -146,7 +41,7 @@ export function FocusTimer({ me, books, first }: { me: string; books: Book[]; fi
           blocks: clock.blocks,
         });
         setResult(saved);
-        if (!saved.error) keep(key, null);
+        if (!saved.error) forgetClock(key);
       } catch {
         setResult({ error: "Não deu para salvar. O tempo está guardado neste aparelho: confira a internet e tente de novo." });
       }
@@ -203,6 +98,9 @@ export function FocusTimer({ me, books, first }: { me: string; books: Book[]; fi
         >
           Começar a ler
         </button>
+        <Link href="/pomodoro" className="link">
+          Só quero o cronômetro
+        </Link>
       </main>
     );
 

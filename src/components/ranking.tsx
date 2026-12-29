@@ -4,7 +4,7 @@ import { Avatar } from "./avatar";
 import { Medal } from "./medal";
 import { Sheet } from "./sheet";
 
-type Props = { me: string; scores: (Score & Player)[]; metric: Metric; one: string; many: string };
+type Props = { me: string; scores: (Score & Player & { /** De onde vieram os pontos. */ detail?: string })[]; metric: Metric; one: string; many: string };
 
 /** Quem leu mais, com uma barra que compara cada um com o primeiro. */
 export function Ranking({ me, scores, metric, one, many }: Props) {
@@ -21,6 +21,7 @@ export function Ranking({ me, scores, metric, one, many }: Props) {
             <small>
               {p.points.toLocaleString("pt-BR")} {p.points === 1 ? one : many}, nível {p.level}
             </small>
+            {p.detail && <small>{p.detail}</small>}
             <i style={{ width: `${(p.points / top) * 100}%` }} />
           </span>
           {p.badges.length > 0 && (

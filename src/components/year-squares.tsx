@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ReadDay } from "@/lib/checkins";
 import { formatDay } from "@/lib/dates";
 import { strength, yearWeeks } from "@/lib/squares";
@@ -8,8 +8,10 @@ import { strength, yearWeeks } from "@/lib/squares";
 const monthOf = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" }).replace(".", "");
 const some = (n: number, one: string, many: string) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : []);
 
-/** Um quadradinho por dia do último ano, mais forte quanto mais li. */
-export function YearSquares({ today, days }: { today: string; days: ReadDay[] }) {
+type Props = { today: string; days: ReadDay[]; /** Depois do número, no título: um e vários. */ one?: string; many?: string; tone?: string; empty?: ReactNode; /** No fim do cartão. */ children?: ReactNode };
+
+/** Um quadradinho por dia do último ano, mais forte quanto mais a pessoa leu. */
+export function YearSquares({ today, days, one = "dia lido", many = "dias lidos", tone = "main", empty, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState(today);
   const byDay = new Map(days.map((d) => [d.day, d]));
@@ -21,11 +23,12 @@ export function YearSquares({ today, days }: { today: string; days: ReadDay[] })
     box.current?.scrollTo({ left: box.current.scrollWidth });
   }, []);
   return (
-    <section className="card">
+    <section className="card" style={{ "--tone": `var(--${tone})` } as CSSProperties}>
       <h2>
-        {total} {total === 1 ? "dia lido" : "dias lidos"} no último ano
+        {total} {total === 1 ? one : many} no último ano
       </h2>
-      <div className="year" ref={box} role="img" aria-label={`${total} dias com leitura no último ano`} onClick={(e) => (e.target as HTMLElement).dataset.day && setPicked((e.target as HTMLElement).dataset.day!)}>
+      {total === 0 && empty}
+      <div className="year" ref={box} role="img" aria-label={`${total} ${total === 1 ? one : many} no último ano`} onClick={(e) => (e.target as HTMLElement).dataset.day && setPicked((e.target as HTMLElement).dataset.day!)}>
         {weeks.map((week, i) => {
           // O nome do mês fica na semana em que ele começa.
           const first = week.find((d) => d.endsWith("-01"));
@@ -54,6 +57,7 @@ export function YearSquares({ today, days }: { today: string; days: ReadDay[] })
           Mais
         </span>
       </div>
+      {children}
     </section>
   );
 }

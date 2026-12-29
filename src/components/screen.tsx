@@ -3,6 +3,7 @@ import { after } from "next/server";
 import type { ReactNode } from "react";
 import { getDb } from "@/db";
 import { currentUser } from "@/lib/session";
+import { isSolo } from "@/lib/setup";
 import { isAdmin, recordVisit } from "@/lib/usage";
 import { Bell } from "./bell";
 import { InstallSteps } from "./install-app";
@@ -29,16 +30,17 @@ type Props = {
 
 async function AppMenu() {
   const user = await currentUser();
-  const admin = user && (await isAdmin(getDb(), user.id));
+  const [admin, solo] = user ? await Promise.all([isAdmin(getDb(), user.id), isSolo(getDb(), user.id)]) : [false, false];
   return (
     <Sheet
       title="Menu"
       trigger={<Dots />}
       triggerLabel="Menu"
       items={[
-        { label: "Leitura em grupo", hint: "Check-in, ranking, desafios e badges", href: "/leitura" },
+        { label: "Leitura em grupo", hint: "Check-in, ranking, disputas e badges", href: "/leitura" },
+        { label: "Pomodoro", hint: "Só o cronômetro", href: "/pomodoro" },
         { label: "Amigos", hint: "O que eles leram, querem ler e têm", href: "/amigos" },
-        { label: "Minhas listas", href: "/listas" },
+        ...(solo ? [{ label: "Família e casa", hint: "Dividir a estante com quem mora com você ou é da família", href: "/familia" }] : [{ label: "Minhas listas", href: "/listas" }]),
         { label: "Planos de leitura", hint: "Quantas páginas e capítulos ler por dia", href: "/planos" },
         { label: "Bíblia", hint: "Os capítulos que você já leu", href: "/biblia" },
         { label: "Retrospectiva", hint: "O que você leu, pronto para os stories", href: "/retrospectiva" },
@@ -46,6 +48,7 @@ async function AppMenu() {
         { label: "Importar por foto", href: "/foto" },
         { label: "Novidades e funções", hint: "O que mudou e tudo o que o app faz", href: "/novidades" },
         ...(admin ? [{ label: "Painel de uso", hint: "Só você vê", href: "/painel" }] : []),
+        { label: "Meu perfil de leitor", hint: "Os gêneros e o jeito de ler que guiam as sugestões", href: "/leitor" },
         { label: "Aparência", hint: "Claro ou escuro", panel: <ThemePicker /> },
         { label: "Instalar app", hint: "Na tela inicial do celular", panel: <InstallSteps /> },
         {
@@ -72,6 +75,7 @@ async function AppMenu() {
 
 export async function Screen({ block, title, tagline, back, hero, menu, children }: Props) {
   const user = await currentUser();
+  const solo = user ? await isSolo(getDb(), user.id) : false;
   // Depois da resposta, para a tela não esperar.
   if (user) after(() => recordVisit(getDb(), user.id).catch((error) => console.warn("Visita não anotada:", error)));
   return (
@@ -99,7 +103,7 @@ export async function Screen({ block, title, tagline, back, hero, menu, children
         </div>
         {children}
       </main>
-      <Nav />
+      <Nav solo={solo} />
     </>
   );
 }

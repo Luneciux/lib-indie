@@ -211,6 +211,21 @@ export const houseInvite = pgTable(
   (t) => [primaryKey({ columns: [t.houseId, t.toUserId] }), index("house_invite_to_idx").on(t.toUserId)],
 );
 
+/** Alguém sem convite pede a uma pessoa para entrar na família dela. Quem recebe escolhe em qual. */
+export const familyRequest = pgTable(
+  "family_request",
+  {
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.fromUserId, t.toUserId] }), index("family_request_to_idx").on(t.toUserId)],
+);
+
 /** Pedido de amizade que a outra pessoa ainda não respondeu. */
 export const friendRequest = pgTable(
   "friend_request",
@@ -312,6 +327,31 @@ export const profile = pgTable("profile", {
   photo: bytes("photo"),
   /** A foto que veio da conta Google, para poder voltar a ela. */
   accountImage: text("account_image"),
+  /** Usa só como catálogo, sem casa nem família. Entrar em uma casa ou família desliga (setup.ts). */
+  solo: boolean("solo").notNull().default(false),
+  updatedAt: now("updated_at"),
+});
+
+/** O que a pessoa contou sobre o seu jeito de ler. Sem linha, ela ainda não passou pelas perguntas; pular grava vazio. */
+export const readerProfile = pgTable("reader_profile", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  genres: text("genres")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  themes: text("themes")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  authors: text("authors")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  pace: text("pace").notNull().default(""),
+  size: text("size").notNull().default(""),
+  habit: text("habit").notNull().default(""),
   updatedAt: now("updated_at"),
 });
 
@@ -757,7 +797,7 @@ export const checkin = pgTable(
   ],
 );
 
-/** Um desafio de leitura entre família e amigos, com começo, fim e o que vale ponto. */
+/** Um grupo de disputa de leitura (na tela, "disputa"), com começo, fim e regras. */
 export const challenge = pgTable(
   "challenge",
   {
@@ -766,6 +806,8 @@ export const challenge = pgTable(
     metric: text("metric", { enum: ["pontos", "dias", "minutos", "paginas", "livros"] })
       .notNull()
       .default("pontos"),
+    /** Quantos pontos vale cada coisa. O que não está aqui não conta. Vazio nas antigas, que seguem metric. */
+    rules: jsonb("rules").$type<Partial<Record<string, number>>>(),
     startsOn: date("starts_on", { mode: "string" }).notNull(),
     endsOn: date("ends_on", { mode: "string" }).notNull(),
     /** Só quem criou edita, chama gente e apaga. */
@@ -816,4 +858,31 @@ export const readingGoal = pgTable(
     createdAt: now("created_at"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.bookId] }), check("reading_goal_amounts", sql`${t.perDay} > 0 and ${t.chapters} >= 0`)],
+);
+
+// ---- Quiz do livro ----
+
+/** As perguntas de uma obra, feitas uma vez pela IA e iguais para todo mundo. Sem perguntas: a IA não conhece o livro. */
+export const bookQuiz = pgTable("book_quiz", {
+  key: text("key").primaryKey(),
+  questions: jsonb("questions").$type<QuizQuestion[]>().notNull(),
+  createdAt: now("created_at"),
+});
+export type QuizQuestion = { text: string; options: string[]; answer: number; /** Alguém avisou que está errada: não conta para ninguém. */ voided?: boolean };
+
+/** As respostas de uma pessoa. Só dá para responder uma vez. */
+export const quizResult = pgTable(
+  "quiz_result",
+  {
+    key: text("key")
+      .notNull()
+      .references(() => bookQuiz.key, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    answers: integer("answers").array().notNull(),
+    /** Dia de São Paulo. */
+    day: date("day", { mode: "string" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.userId] }), index("quiz_result_user_idx").on(t.userId)],
 );

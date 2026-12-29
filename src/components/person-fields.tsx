@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 export type House = { id: string; name: string };
-/** Família com as casas dela. Quem não tem família usa só as próprias casas, com id vazio. */
+/** Família com as casas dela. Quem não tem família usa só as próprias casas, com id vazio. Quem usa só o catálogo não tem nenhuma. */
 export type FamilyChoice = { id: string; name: string; houses: House[] };
 type Values = { name: string; contact: string; address: string; inFamily: boolean; houseId: string | null };
 
@@ -27,9 +27,11 @@ export function PersonFields({ person, families, children }: Props) {
           <input name="name" required maxLength={120} autoComplete="off" defaultValue={person?.name} />
         </label>
       )}
-      <label className="check">
-        <input name="inFamily" type="checkbox" checked={inFamily} onChange={(e) => setInFamily(e.target.checked)} />É da família
-      </label>
+      {families.length > 0 && (
+        <label className="check">
+          <input name="inFamily" type="checkbox" checked={inFamily} onChange={(e) => setInFamily(e.target.checked)} />É da família
+        </label>
+      )}
       {inFamily && families.length > 1 && (
         <label>
           Família

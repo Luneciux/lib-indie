@@ -22,6 +22,7 @@ import {
   setJointBooks,
   setMyHouse,
   setSharesBooks,
+  setSolo,
   updateHouse,
   updatePerson,
 } from "@/app/actions";
@@ -45,7 +46,6 @@ import {
   familyChoices,
   getFriends,
   getHousehold,
-  getMyHouse,
   getNotices,
   getPeople,
   getSentFriendRequests,
@@ -54,6 +54,7 @@ import {
   getShelf,
 } from "@/lib/library";
 import { requireUser } from "@/lib/session";
+import { getSetup } from "@/lib/setup";
 
 type Props = { searchParams: Promise<{ f?: string | string[] }> };
 
@@ -95,7 +96,8 @@ const Plus = ({ label }: { label: string }) => (
 export default async function Familia({ searchParams }: Props) {
   const user = await requireUser("/familia");
   const db = getDb();
-  if (!(await getMyHouse(db, user.id))) redirect("/casa?next=/familia");
+  const setup = await getSetup(db, user.id);
+  if (!setup.hasHouse) redirect("/casa?next=/familia");
   const [{ f }, { families, houses: allHouses, members: household }, friends, everyone, shelf, notices, asked, toHouse, wanted, roommates, friendBooks] = await Promise.all([
     searchParams,
     getHousehold(db, user.id),
@@ -648,6 +650,22 @@ export default async function Familia({ searchParams }: Props) {
         <section className="card">
           <h2>Criar a família</h2>
           {familyForm("Criar família")}
+        </section>
+      )}
+      {setup.alone && (
+        <section className="card">
+          <h2>{setup.solo ? "Você está usando só o catálogo" : "Só quer o seu catálogo?"}</h2>
+          <p className="hint">
+            {setup.solo
+              ? "A aba Família volta sozinha quando você entrar em uma, ou quando tocar no botão."
+              : "A aba Família dá lugar às suas listas. A casa, os livros e o resto continuam guardados, e dá para voltar quando quiser."}
+          </p>
+          <ActionForm
+            action={setSolo}
+            submit={setup.solo ? "Voltar a mostrar a aba Família" : "Usar só o catálogo"}
+            tone="quiet"
+            hidden={{ next: setup.solo ? "/familia" : "/", ...(!setup.solo && { solo: "on" }) }}
+          />
         </section>
       )}
       {(sent.length + toHouse.length > 0 || wanted) && (
