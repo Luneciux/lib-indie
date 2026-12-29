@@ -1,0 +1,12 @@
+export type News = { /** Dia em que foi ao ar. */ day: string; title: string; text: string; href?: string };
+
+/** As novidades do app, mostradas na tela inicial. Para contar uma nova, acrescente no começo da lista. */
+export const NEWS: News[] = [
+  { day: "2026-12-29", title: "Retrospectiva", text: "Os livros que você leu no mês ou no ano, em imagens prontas para os stories.", href: "/retrospectiva" },
+  { day: "2026-12-29", title: "Sobre o livro", text: "Páginas, sinopse, a história do livro e quem escreveu, na página de cada um.", href: "/buscar" },
+  { day: "2026-12-29", title: "Sugestões pelo gosto da família", text: "Para ler agora e Para comprar usam as notas e os livros de todos." },
+  { day: "2026-12-28", title: "Box, coleção e continuações", text: "Junte livros que andam juntos no menu da página do livro." },
+];
+
+/** Quantas aparecem na tela inicial. */
+export const SHOWN = 6;

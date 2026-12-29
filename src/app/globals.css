@@ -989,3 +989,15 @@ a.card.notice small { color: var(--soft); }
 .story-side.next { inset: 0 0 0 40%; }
 .story-side:disabled { cursor: default; }
 .retro-send { display: grid; gap: .6rem; justify-items: center; width: min(100%, 22rem); text-align: center; }
+
+/* Novidades */
+.news { padding-block: .6rem; }
+.news > summary:not(.button) { min-height: 3rem; gap: .7rem; list-style: none; text-decoration: none; }
+.news > summary svg { width: 1.3rem; margin-left: auto; transition: rotate .2s; }
+.news[open] > summary svg { rotate: 180deg; }
+.news .pill { background: var(--main); color: var(--on-main); }
+.news ul { display: grid; gap: 1rem; padding-bottom: .7rem; }
+.news li { display: grid; gap: .1rem; line-height: 1.4; }
+.news li.fresh { padding-left: .8rem; border-left: 3px solid var(--main); }
+.news small { display: flex; align-items: center; gap: 1rem; }
+.news small a { padding: .5rem 0; color: var(--ink); }
