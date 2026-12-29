@@ -4,6 +4,7 @@ import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leave
 import { ActionForm } from "@/components/action-form";
 import { AudioPlayer } from "@/components/audio-player";
 import { Avatar } from "@/components/avatar";
+import { BookAbout } from "@/components/book-about";
 import { Backdrop } from "@/components/backdrop";
 import { BookSharer } from "@/components/book-sharer";
 import { Cover } from "@/components/cover";
@@ -462,6 +463,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           <ActionForm action={returnBook} submit="Voltou para a estante" hidden={{ bookId: book.id }} />
         </section>
       )}
+
+      <BookAbout bookId={book.id} title={book.title} author={book.author} key={`${book.id}|${book.title}|${book.author}`} />
 
       {queue.length > 0 && (
         <section className="card">

@@ -959,3 +959,20 @@ a.card.notice small { color: var(--soft); }
 .adjust .result { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
 .adjust .result > img { width: 4.6rem; height: auto; border-radius: .5rem; box-shadow: var(--lift); }
 .adjust .result > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Sobre o livro: sinopse, páginas, história e autor */
+.about .facts { display: flex; flex-wrap: wrap; gap: .5rem 2rem; }
+.about .facts > div { display: grid; line-height: 1.35; }
+.about .facts dt { font-size: .85rem; color: var(--soft); }
+.about .facts dd { margin: 0; font-weight: 600; }
+.about > div { display: grid; gap: .5rem; }
+.about > div + div { margin-top: .75rem; }
+.about h3 { font-size: 1.05rem; }
+.about .prose { max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; }
+.about .prose.cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.about .more-text { justify-self: start; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.about .source { font-size: .85rem; color: var(--soft); }
+.about .writer { display: flex; align-items: center; gap: .9rem; }
+.about .writer img { flex: none; width: 4.5rem; height: 4.5rem; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+.about .ghost { width: 100%; height: 1rem; aspect-ratio: auto; border-radius: .4rem; }
+.about .ghost:last-child { width: 60%; }

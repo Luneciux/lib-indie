@@ -18,11 +18,15 @@ export type OpenLibraryDoc = {
   editions?: { docs?: Edition[] };
   subject?: string[];
 };
-type GoogleVolume = {
+export type GoogleVolume = {
   volumeInfo?: {
     title?: string;
     language?: string;
     authors?: string[];
+    description?: string;
+    pageCount?: number;
+    publisher?: string;
+    publishedDate?: string;
     industryIdentifiers?: { type: string; identifier: string }[];
     imageLinks?: { thumbnail?: string };
   };
@@ -59,7 +63,7 @@ export function fromGoogle(items: GoogleVolume[]): FoundBook[] {
     }));
 }
 
-async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
+export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
     signal: AbortSignal.timeout(6000),
@@ -99,11 +103,11 @@ const openLibrary = async (query: string, limit: number) =>
 /** Só vale o que tem cara de chave do Google, para um texto provisório na variável não derrubar a busca. */
 const googleKey = () => (process.env.GOOGLE_BOOKS_API_KEY ?? "").trim().match(/^(AIza|AQ\.)\S+$/)?.[0] ?? "";
 
-async function googleVolumes(query: string, limit: number) {
+export async function googleVolumes(query: string, limit: number, init?: RequestInit) {
   const isbn = asIsbn(query);
   const params = new URLSearchParams({ q: isbn ? `isbn:${isbn}` : query, maxResults: String(limit), country: "BR" });
   if (googleKey()) params.set("key", googleKey());
-  const data = await getJson<{ items?: GoogleVolume[] }>(`https://www.googleapis.com/books/v1/volumes?${params}`);
+  const data = await getJson<{ items?: GoogleVolume[] }>(`https://www.googleapis.com/books/v1/volumes?${params}`, init);
   return data.items ?? [];
 }
 
@@ -256,7 +260,7 @@ async function coversElsewhere(isbns: string[]): Promise<string[]> {
 }
 
 /** Pontuação e artigo do começo atrapalham a busca do Open Library. */
-const queryFor = (book: Wanted) => `${bare(book.title)} ${book.author}`.replace(/[^\p{L}\p{N}\p{M}'’]+/gu, " ").trim();
+export const queryFor = (book: Wanted) => `${bare(book.title)} ${book.author}`.replace(/[^\p{L}\p{N}\p{M}'’]+/gu, " ").trim();
 
 /** Os resultados que são o livro procurado. */
 function worksOf(book: Wanted, docs: OpenLibraryDoc[]): OpenLibraryDoc[] {
