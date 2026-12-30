@@ -6,13 +6,14 @@ import { excerpt } from "@/lib/essays";
 import { getProfile, getProfileEssays } from "@/lib/profile";
 import { getActivity } from "@/lib/profile-activity";
 import { formatScore } from "@/lib/review-score";
-import { showsBible } from "@/lib/taste";
+import { getTaste, showsBible } from "@/lib/taste";
 import { Avatar } from "./avatar";
 import { BadgeGrid } from "./badge-grid";
 import { Cover } from "./cover";
 import { MoreList } from "./more-list";
 import { BookOf, KINDS } from "./person-books";
 import { ProfileEditor } from "./profile-editor";
+import { ReaderCard } from "./reader-card";
 import { Screen } from "./screen";
 import { Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
@@ -84,6 +85,8 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
           </p>
         ))}
       </section>
+
+      {p.isMe && <ReaderCard taste={await getTaste(db, id)} />}
 
       <section className="card level">
         <p className="big-score">{game.level.level}</p>

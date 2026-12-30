@@ -15,6 +15,7 @@ import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
 import { LovedInvite } from "@/components/loved-invite";
 import { NewsButton } from "@/components/news-button";
+import { Tools } from "@/components/tools";
 import { PlansToday } from "@/components/plan-today";
 import { NextReads } from "@/components/next-reads";
 import { ReviewReel } from "@/components/review-reel";
@@ -143,7 +144,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       )}
       <PlansToday plans={plans} />
       {taste.loved === null && <LovedInvite />}
-      <NewsButton bible={bible} />
+      <Tools bible={bible} />
       <InstallCard />
       <Link href="/buscar" className="button main">
         Ver todos os livros

@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "vitest";
 import { FEATURES } from "@/lib/features";
+import { TOOLS } from "@/components/tools";
 import { idOf, NEWS, newsByDay } from "@/lib/news";
 
-test("cada novidade e cada função leva a uma tela que existe", () => {
-  const links = [...NEWS, ...FEATURES.flatMap((g) => g.items)].flatMap((x) => (x.href ? [x.href] : []));
+test("cada novidade, função e ferramenta leva a uma tela que existe", () => {
+  const links = [...NEWS, ...TOOLS, ...FEATURES.flatMap((g) => g.items)].flatMap((x) => (x.href ? [x.href] : []));
   expect(links.filter((href) => !existsSync(`src/app${href.replace(/[?#].*/, "")}/page.tsx`))).toEqual([]);
 });
 

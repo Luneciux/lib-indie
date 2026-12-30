@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, markRead, recallBook, returnBook, setCopies, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
+import { BookGoal } from "@/components/book-goal";
 import { BookAbout } from "@/components/book-about";
 import { Backdrop } from "@/components/backdrop";
 import { BookTabs } from "@/components/book-tabs";
@@ -80,6 +81,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const iRead = finished || Boolean(mine);
   const reading = readers.filter((r) => copies.some((c) => c.id === r.bookId));
   const myReading = reading.find((r) => r.userId === user.id);
+  const goal = goals.find((g) => ids.includes(g.bookId));
   const homeOf = (ownerId: string) => houses.find((h) => h.id === members.find((m) => m.id === ownerId)?.houseId)?.name;
   const jointHome = houses.find((h) => h.id === members.find((m) => m.id === user.id)?.houseId)?.jointBooks;
   const myCopies = copies.filter((c) => c.isMine).length;
@@ -509,6 +511,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           {(!lentByMe || myReading) && <ActionForm action={returnBook} submit="Voltou para a estante" hidden={{ bookId: book.id }} />}
         </section>
       )}
+
+      {(goal || myReading || (!iRead && (!loan || loan.borrowerId === user.id))) && <BookGoal bookId={myReading?.bookId ?? book.id} goal={goal} reading={Boolean(myReading)} />}
 
       <BookAbout bookId={book.id} title={book.title} author={book.author} key={`${book.id}|${book.title}|${book.author}`} />
 
