@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { deleteChallenge, leaveChallenge } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { ChallengeForm } from "@/components/challenge-form";
+import { ChallengeLog } from "@/components/challenge-log";
 import { Cover } from "@/components/cover";
 import { Ranking } from "@/components/ranking";
 import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
-import { finishedIn, getChallenge, getCircle, withBadges } from "@/lib/checkins";
+import { finishedIn, getChallenge, getChallengeLog, getCircle, withBadges } from "@/lib/checkins";
 import { formatDay, today } from "@/lib/dates";
 import { rank } from "@/lib/ranking";
 import { detailOf, RULES, rulesOf, unitOf } from "@/lib/rules";
@@ -24,7 +25,7 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
   const rules = rulesOf(found);
   const unit = unitOf(rules);
   const finished = rules.quiz ? await finishedIn(getDb(), user.id, found.startsOn, found.endsOn) : [];
-  const scores = await withBadges(getDb(), found.scores);
+  const [scores, log] = await Promise.all([withBadges(getDb(), found.scores), getChallengeLog(getDb(), user.id, found)]);
   const mine = found.ownerId === user.id;
   const circle = mine ? await getCircle(getDb(), user.id) : [];
   const inside = new Set([...found.scores, ...found.waiting].map((p) => p.id));
@@ -81,6 +82,7 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
         <Ranking me={user.id} scores={scores.map((s) => ({ ...s, detail: detailOf(rules, s) }))} metric="pontos" one={unit.one} many={unit.many} />
         {found.waiting.length > 0 && <p className="hint">Falta responder: {names(found.waiting.map((w) => w.name))}.</p>}
       </section>
+      <ChallengeLog me={user.id} people={found.scores.map(({ id, name }) => ({ id, name }))} rows={log} one={unit.one} many={unit.many} />
       <section className="card">
         <h2>Regras</h2>
         <ul className="rules">

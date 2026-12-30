@@ -9,10 +9,10 @@
 .week .read i { background: var(--main); color: var(--on-main); }
 .week li:last-child:not(.read) i { box-shadow: inset 0 0 0 2px var(--main); }
 .week svg { width: 1.2rem; stroke-width: 2.6; }
-.ranking { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
-.ranking li, .feed li { display: flex; align-items: center; gap: .8rem; }
+.ranking { display: grid; gap: 1.2rem; margin: 0; padding: 0; list-style: none; }
+.ranking > li, .feed li { display: flex; align-items: center; gap: .8rem; }
 .ranking .avatar, .feed .avatar { width: 2.6rem; height: 2.6rem; font-size: 1rem; }
-.ranking .who { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); line-height: 1.3; overflow-wrap: anywhere; }
+.ranking .who { flex: 1; min-width: 0; display: grid; gap: .1rem; grid-template-columns: minmax(0, 1fr); line-height: 1.3; overflow-wrap: anywhere; }
 .ranking .who i { min-width: .4rem; height: .4rem; margin-top: .3rem; border-radius: 1rem; background: var(--field); }
 .ranking .me .who i { background: var(--main); }
 .place { flex: none; width: 1.9rem; height: 1.9rem; display: grid; place-items: center; border-radius: 50%; font-weight: 700; }
@@ -293,3 +293,22 @@ body:has(.focus) { background: #0f0f11; }
 .reader-loved .cover { border-radius: .45rem; }
 @media (min-width: 56rem) { .goal-list { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 56rem) { .today-trail { justify-content: start; gap: 1.5rem; } }
+
+/* As badges de uma pessoa, no painel do placar. */
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.8rem, 1fr)); gap: 1.4rem .8rem; margin: .4rem 0 0; padding: 0; list-style: none; }
+.badge-grid li { display: grid; justify-items: center; align-content: start; gap: .15rem; line-height: 1.25; text-align: center; }
+.badge-grid .medal { width: 4rem; height: 4rem; margin-bottom: .4rem; }
+.badge-grid small { color: var(--soft); }
+
+/* De onde veio cada ponto da disputa. */
+.challenge-log > div:not(.chips) { display: grid; gap: .8rem; }
+.challenge-log h3 { margin: .3rem 0 0; color: var(--soft); font-size: .9rem; font-weight: 550; }
+.challenge-log ul { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
+.challenge-log li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; align-items: center; gap: .9rem; }
+.challenge-log li > span:not(.cover) { display: grid; line-height: 1.35; overflow-wrap: anywhere; }
+.challenge-log li a { font-weight: 650; text-decoration: none; }
+.challenge-log li small { color: var(--soft); }
+.challenge-log li > .cover { width: 2.6rem; border-radius: .35rem; }
+.challenge-log li > i { display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: .35rem; background: var(--wash); color: var(--soft); }
+.challenge-log li > i svg { width: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.challenge-log strong { font-variant-numeric: tabular-nums; }

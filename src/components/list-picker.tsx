@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import type { Source } from "@/lib/list-sources";
 import { titleKey } from "@/lib/title";
 import { Cover } from "./cover";
+import { useGoBack } from "./way-back";
 
 type Item = { id: string; title: string; author: string; coverUrl: string | null };
 
@@ -11,14 +12,17 @@ type Props = {
   books: Item[];
   /** As minhas outras listas que têm algum destes livros. */
   sources: Source[];
-  startOpen: boolean;
+  /** A tela da lista, quando a escolha tem uma tela só dela. */
+  back?: string;
+  /** Dá para marcar a estante toda de uma vez. */
+  all?: boolean;
   /** Põe os escolhidos na lista. */
   add: (bookIds: string[]) => Promise<{ error?: string }>;
 };
 
 /** Escolhe vários livros da estante para pôr na lista de uma vez. */
-export function ListPicker({ books, sources, startOpen, add }: Props) {
-  const [open, setOpen] = useState(startOpen);
+export function ListPicker({ books, sources, back, all, add }: Props) {
+  const leave = useGoBack(back ?? "");
   const [query, setQuery] = useState("");
   /** Vazio: a estante toda. */
   const [view, setView] = useState("");
@@ -28,12 +32,6 @@ export function ListPicker({ books, sources, startOpen, add }: Props) {
   const [pending, start] = useTransition();
 
   if (!books.length) return <p className="empty">Todos os livros da estante já estão nesta lista.</p>;
-  if (!open)
-    return (
-      <button className="button main" onClick={() => setOpen(true)}>
-        Adicionar livros
-      </button>
-    );
 
   const wanted = titleKey(query);
   const views = [
@@ -78,7 +76,7 @@ export function ListPicker({ books, sources, startOpen, add }: Props) {
       setChosen(new Set());
       setQuery("");
       setView("");
-      setOpen(false);
+      if (back) leave();
     });
 
   return (
@@ -101,9 +99,9 @@ export function ListPicker({ books, sources, startOpen, add }: Props) {
         </div>
       )}
       {picked.length + rest.length === 0 && <p className="empty">Nenhum livro com esse nome{current.id && " aqui"}.</p>}
-      {fromList && picked.length + rest.length > 1 && (
+      {(fromList || all) && picked.length + rest.length > 1 && (
         <button type="button" className="button quiet toggle-all" onClick={toggleAll}>
-          {rest.length ? "Marcar todos" : "Desmarcar todos"} desta lista
+          {rest.length ? "Marcar todos" : "Desmarcar todos"}{fromList && " desta lista"}
         </button>
       )}
       <ul className="rows">
@@ -118,9 +116,11 @@ export function ListPicker({ books, sources, startOpen, add }: Props) {
         </p>
       )}
       <div className="pair sticky">
-        <button className="button quiet" onClick={() => setOpen(false)}>
-          Cancelar
-        </button>
+        {back && (
+          <button className="button quiet" onClick={leave}>
+            Cancelar
+          </button>
+        )}
         <button className="button main" onClick={save} disabled={!chosen.size || pending}>
           {pending ? "Salvando…" : `Adicionar ${chosen.size || ""}`}
         </button>

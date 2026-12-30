@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPlan, updatePlan } from "@/app/actions";
 import { BIBLE, bibleToday, PARTS, type ChapterRead } from "@/lib/bible";
 import { formatDay, formatShortDay } from "@/lib/dates";
-import { defaultEnd, EVERY_DAY, isDay } from "@/lib/plan-days";
+import { daysText, defaultEnd, EVERY_DAY, isDay } from "@/lib/plan-days";
 import { booksEnd, booksFit, PACES } from "@/lib/roadmap";
 import type { PlanSettings } from "@/lib/roadmaps";
 import { BookChooser, fill, type Candidate } from "./book-chooser";
@@ -19,7 +19,7 @@ const MODES = [
 ] as const;
 export type PlanMode = (typeof MODES)[number]["value"];
 
-const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const DAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const MAIN = BIBLE.filter((b) => b.part !== "deutero").map((b) => b.id);
 const NAMES = { livros: "Meus livros", biblia: "Bíblia", juntos: "Livros e Bíblia" };
 
@@ -317,13 +317,16 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
           </div>
           <fieldset>
             <legend>Dias de leitura</legend>
-            <div className="chips wrap days">
+            <div className="days">
               {DAYS.map((label, d) => (
-                <button key={label} type="button" aria-pressed={weekdays.includes(d)} onClick={() => set({ weekdays: weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d].sort() })}>
-                  {label}
+                <button key={label} type="button" aria-label={label} aria-pressed={weekdays.includes(d)} onClick={() => set({ weekdays: weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d].sort() })}>
+                  {label[0]}
                 </button>
               ))}
             </div>
+            <p className="hint" aria-live="polite">
+              {daysText(weekdays)}
+            </p>
           </fieldset>
         </section>
       )}

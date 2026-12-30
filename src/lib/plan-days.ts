@@ -10,6 +10,17 @@ export const isDay = (day: string) => /^20\d\d-\d\d-\d\d$/.test(day) && !Number.
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
+const NAMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+/** Os dias escolhidos, em palavras. */
+export function daysText(weekdays: number[]) {
+  const days = [...weekdays].sort().map((d) => NAMES[d]!);
+  if (days.length === 7) return "Todos os dias";
+  if (!days.length) return "Nenhum dia escolhido";
+  if (days.join() === NAMES.slice(1, 6).join()) return "De segunda a sexta";
+  const text = days.length === 1 ? `Só ${days[0]}` : `${days.slice(0, -1).join(", ")} e ${days.at(-1)}`;
+  return text[0]!.toUpperCase() + text.slice(1);
+}
+
 /** Quantos dias de leitura há entre as duas datas, contando as duas. */
 export function readingDays(from: string, to: string, weekdays: number[]) {
   const total = daysBetween(from, to) + 1;

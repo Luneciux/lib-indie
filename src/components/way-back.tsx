@@ -130,6 +130,28 @@ export function Trail() {
   return null;
 }
 
+/** Volta para a tela de onde a pessoa veio, como ela estava. false: ela não veio de nenhuma. */
+function goBack(router: ReturnType<typeof useRouter>, to = previous(trail)) {
+  if (!to) return false;
+  if (to.key && steps?.entries().some((s) => s.key === to.key)) steps.traverseTo(to.key);
+  else {
+    // Navegador sem essa parte do histórico: abre a tela de novo, e ela se arruma como se fosse a volta.
+    returned = to.path;
+    restore = true;
+    router.push(to.url, { scroll: false });
+  }
+  return true;
+}
+
+/** Para um botão que termina a tela e volta para href. */
+export function useGoBack(href: string) {
+  const router = useRouter();
+  return () => {
+    const to = previous(trail);
+    if (to?.path !== href || !goBack(router, to)) router.replace(href);
+  };
+}
+
 /** A seta do topo: volta para a tela de onde a pessoa veio, como ela estava. Sem uma, vai para href. */
 export function BackArrow({ href }: { href: string }) {
   const router = useRouter();
@@ -139,14 +161,8 @@ export function BackArrow({ href }: { href: string }) {
       className="round"
       aria-label="Voltar"
       onClick={(e) => {
-        const to = previous(trail);
-        if (!to || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        if (to.key && steps?.entries().some((s) => s.key === to.key)) return void steps.traverseTo(to.key);
-        // Navegador sem essa parte do histórico: abre a tela de novo, e ela se arruma como se fosse a volta.
-        returned = to.path;
-        restore = true;
-        router.push(to.url, { scroll: false });
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (goBack(router)) e.preventDefault();
       }}
     >
       <svg viewBox="0 0 24 24" aria-hidden>

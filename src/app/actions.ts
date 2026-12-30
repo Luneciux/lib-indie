@@ -14,6 +14,7 @@ import * as roles from "@/lib/family-roles";
 import * as owners from "@/lib/house-owner";
 import * as lending from "@/lib/lending";
 import * as lib from "@/lib/library";
+import * as listView from "@/lib/list-view";
 import * as lists from "@/lib/lists";
 import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
 import { importBooks, setCopies as copies, type BookFix, type ImportBook } from "@/lib/copies";
@@ -303,7 +304,11 @@ export async function deleteList(_: Result, form: FormData): Promise<Result> {
 }
 
 export async function addToList(listId: string, bookIds: string[]): Promise<Result> {
-  return setInList(listId, bookIds, true);
+  return run((userId) => listView.addToList(getDb(), userId, String(listId), bookIds.map(String)));
+}
+
+export async function removeFromList(listId: string, ids: string[]): Promise<Result> {
+  return run((userId) => listView.removeFromList(getDb(), userId, String(listId), ids.map(String)));
 }
 
 export async function setInList(listId: string, bookIds: string[], present: boolean): Promise<Result> {

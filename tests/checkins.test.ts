@@ -344,3 +344,29 @@ test("os check-ins do mesmo livro no mesmo dia viram uma linha, sem perder nenhu
   await c.deleteCheckin(db, "ana", both.logs[0]!.id);
   expect((await c.getFeed(db, "ana")).map((f) => f.logs.length)).toEqual([1, 1, 1, 1]);
 });
+
+test("o histórico da disputa explica o placar inteiro, sem contar livro escondido", async () => {
+  const rules = { pagina: 1, livro: 50, dia: 10, minuto: 1, meta: 20, capitulo: 5, quiz: 10, avaliacao: 10, resenha: 30 };
+  const id = await c.createChallenge(db, "ana", { ...plan, rules, people: ["bia", "caio"] });
+  for (const who of ["bia", "caio"]) await c.answerChallenge(db, who, id, true);
+  const [mine, secret] = [await add("ana", "Vento Sul"), await add("caio", "Segredo")];
+  await saveGoal(db, "ana", mine, { ...goal, done: 0 });
+  await check("ana", { bookId: mine, pages: 30, chapters: 2 });
+  await check("ana", { bookId: mine, minutes: 15 });
+  await check("bia", { minutes: 5 });
+  await c.setDayCheckin(db, "ana", { source: "biblia", day: today(), chapters: 3 });
+  await reads.finishReading(db, "ana", mine);
+  await db.update(schema.reading).set({ startedAt: new Date(Date.now() - 86_400_000) });
+  await check("caio", { bookId: secret, pages: 7 });
+  await db.update(schema.book).set({ privacy: "escondido" }).where(eq(schema.book.id, secret));
+  for (const who of ["ana", "bia", "caio"]) {
+    const found = (await c.getChallenge(db, who, id))!;
+    const log = await c.getChallengeLog(db, who, found);
+    for (const s of found.scores) expect(log.filter((r) => r.who === s.id).reduce((n, r) => n + r.points, 0)).toBe(s.pontos);
+    // O livro escondido só tem nome para o dono.
+    expect(log.find((r) => r.who === "caio")!.title).toBe(who === "caio" ? "Segredo" : "Um livro");
+  }
+  const log = await c.getChallengeLog(db, "ana", (await c.getChallenge(db, "ana", id))!);
+  expect(log.filter((r) => r.who === "ana").map((r) => [r.title, r.points])).toEqual([["Vento Sul", 135], ["Bíblia", 15]]);
+  expect(log.find((r) => r.title === "Vento Sul")!.parts).toBe("30 páginas, livro terminado, dia com leitura, 15 minutos, meta batida, 2 capítulos");
+});
