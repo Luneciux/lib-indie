@@ -21,6 +21,13 @@ export const shelfAiEnabled = () => aiEnabled() && process.env.GROQ_FOTO === "li
 /** Erro com texto pronto para a tela. */
 export class AiError extends Error {}
 
+/** O Groq recusa a resposta que não é um objeto JSON, mas conta o que o modelo escreveu. */
+class AiJsonError extends AiError {
+  constructor(readonly wrote: string) {
+    super("A IA respondeu pela metade. Tente de novo.");
+  }
+}
+
 /** A leitura da foto e das respostas usa um modelo, e a do áudio outro. Cada um tem o seu limite. */
 export type AiKind = "texto" | "voz";
 
@@ -59,9 +66,12 @@ async function call(kind: AiKind, path: string, init: RequestInit) {
     console.info(`Groq (${kind}): restam ${left.join(" de ")} pedidos hoje`);
     return response;
   }
-  console.warn("Groq:", response.status, (await response.text()).slice(0, 300));
+  const body = await response.text();
+  console.warn("Groq:", response.status, body.slice(0, 300));
   if (response.status === 429) throw new AiLimitError(kind, limitEnd(response));
   if (response.status === 401) throw new AiError("A chave da IA não está valendo.");
+  const { error } = (parseLoose(body) ?? {}) as { error?: { code?: string; failed_generation?: unknown } };
+  if (error?.code === "json_validate_failed") throw new AiJsonError(String(error.failed_generation ?? ""));
   throw new AiError("A IA não conseguiu responder agora.");
 }
 
@@ -182,7 +192,11 @@ async function chatSoon(prompt: string, maxTokens: number) {
 
 /** Cria as perguntas do livro ou de cada capítulo e confere uma por uma. Lista vazia: a IA não conhece o bastante. */
 export async function quizFor(book: { title: string; author: string }, synopsis: string, chapters?: { list: Chapter[]; total: number }): Promise<QuizQuestion[][]> {
-  const text = await chat([{ type: "text", text: quizPrompt(book, synopsis, chapters) }], chapters ? 4000 : 2500);
+  const text = await chat([{ type: "text", text: quizPrompt(book, synopsis, chapters) }], chapters ? 4000 : 2500).catch((error: unknown) => {
+    // Quando não conhece o livro, o modelo às vezes devolve só "[]", sem o objeto em volta.
+    if (error instanceof AiJsonError && error.wrote.trim().startsWith("[")) return `{"${chapters ? "capitulos" : "perguntas"}": ${error.wrote}}`;
+    throw error;
+  });
   // Resposta cortada não quer dizer que a IA não conhece o livro.
   const half = new AiError("A IA respondeu pela metade. Tente de novo.");
   if (parseLoose(text) === undefined) throw half;

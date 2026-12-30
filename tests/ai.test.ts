@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { AiLimitError, answersFrom, essayFrom, readShelfPhoto, transcribe } from "@/lib/ai";
+import { AiLimitError, answersFrom, essayFrom, quizFor, readShelfPhoto, transcribe } from "@/lib/ai";
 import { audioExt, audioProblem, audioType } from "@/lib/audio";
 import { formatReturn } from "@/lib/dates";
 import { essayPrompt, parseEssay } from "@/lib/essay-import";
@@ -39,6 +39,17 @@ test("limite do plano grátis diz qual parte parou e até quando", async () => {
   if (!(error instanceof AiLimitError)) throw error;
   expect(error.kind).toBe("voz");
   expect(Math.round((error.until.getTime() - Date.now()) / 60_000)).toBe(10);
+});
+
+test("IA que não conhece o livro não vira erro no quiz", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const book = { title: "Um livro raro", author: "" };
+  const refused = (wrote: string) => reply({ error: { code: "json_validate_failed", failed_generation: wrote } }, 400);
+  refused("[]");
+  expect(await quizFor(book, "")).toEqual([[]]);
+  expect(await quizFor(book, "", { list: [{ number: 1, name: "" }, { number: 2, name: "" }], total: 9 })).toEqual([[], []]);
+  refused('{"perguntas": [{"per');
+  await expect(quizFor(book, "")).rejects.toThrow("pela metade");
 });
 
 test("quando a IA volta, em palavras", () => {

@@ -50,7 +50,7 @@ const resultOf = async (db: Db, key: string, userId: string) =>
   (await db.select().from(quizResult).where(and(eq(quizResult.userId, userId), sameSpot(key))).limit(1))[0] ?? null;
 
 export type QuizView =
-  /** Ainda não existe: a tela pede para a IA criar. */
+  /** Ainda não existe: a pessoa escolhe como criar. */
   | { state: "new" }
   | { state: "unknown" }
   /** Eu escrevi as perguntas, então não respondo. */
@@ -94,15 +94,15 @@ export async function keepQuiz(db: Db, key: string, questions: QuizQuestion[]) {
     .onConflictDoUpdate({ target: bookQuiz.key, set: { questions, createdAt: new Date() }, setWhere: sql`${bookQuiz.questions} = '[]'::jsonb` });
 }
 
-/** Quando a IA não conhece o livro, quem já leu escreve as perguntas. */
+/** Quem já leu cria as perguntas, à mão ou com outra IA. Se já houver um quiz, fica o que está lá. */
 export async function writeQuiz(db: Db, userId: string, bookId: string, list: unknown, number = 0) {
   const { key } = await quizSpot(db, userId, bookId, number);
   const questions = enough(cleanList(list));
   if (!questions.length || questions.length !== (list as unknown[]).length) throw new UserError("Escreva de 3 a 5 perguntas, cada uma com quatro respostas diferentes.");
   const saved = await db
-    .update(bookQuiz)
-    .set({ questions, createdBy: userId, createdAt: new Date() })
-    .where(and(eq(bookQuiz.key, key), sql`${bookQuiz.questions} = '[]'::jsonb`))
+    .insert(bookQuiz)
+    .values({ key, questions, createdBy: userId })
+    .onConflictDoUpdate({ target: bookQuiz.key, set: { questions, createdBy: userId, createdAt: new Date() }, setWhere: sql`${bookQuiz.questions} = '[]'::jsonb` })
     .returning({ key: bookQuiz.key });
   if (!saved.length) throw new UserError("Este quiz já tem perguntas. Recarregue a tela.");
 }
@@ -123,7 +123,7 @@ export async function answerQuiz(db: Db, userId: string, bookId: string, answers
   const old = await resultOf(db, key, userId);
   const quiz = await quizOf(db, old?.key ?? key);
   if (!quiz?.questions.length) throw new UserError("Esse quiz não existe mais. Recarregue a tela.");
-  if (quiz.createdBy === userId) throw new UserError("Você escreveu estas perguntas, então não responde a elas.");
+  if (quiz.createdBy === userId) throw new UserError("Você criou estas perguntas, então não responde a elas.");
   if (answers.length !== quiz.questions.length || answers.some((a) => !Number.isInteger(a) || a < 0 || a > 3)) throw new UserError("Responda todas as perguntas.");
   if (old && (!number || passed(quiz.questions, old.answers))) return;
   const values = { answers, day: today() };
