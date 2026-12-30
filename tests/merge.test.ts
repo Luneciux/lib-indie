@@ -7,6 +7,7 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
 import { compareFamilies, mergeFamilies, type MergeInput } from "@/lib/merge";
+import { getPersonPhoto, setPersonFace } from "@/lib/person-photo";
 import * as reads from "@/lib/reading";
 
 let db: Db;
@@ -51,6 +52,8 @@ test("junta as duas famílias de um casal sem repetir casa, pessoa nem livro", a
   const other = await add("bia", "Vidas Secas");
   const ana = (await lib.getPeople(db, "bia")).find((p) => p.name === "Ana")!;
   await lib.lendBook(db, "bia", other, { borrower: `person:${ana.id}` });
+  const vo = (await lib.getPeople(db, "bia")).find((p) => p.name === "vo")!;
+  await setPersonFace(db, "bia", vo.id, { photo: new Uint8Array([0xff, 0xd8, 0xff, 1]) });
   await reads.saveReview(db, "bia", mine, { answers: { geral: 5 }, comment: "bom" });
 
   const plan = (await compareFamilies(db, "bia", { inviteId }))!;
@@ -76,6 +79,8 @@ test("junta as duas famílias de um casal sem repetir casa, pessoa nem livro", a
   expect(await db.select().from(schema.family)).toHaveLength(1);
   const people = await lib.getPeople(db, "ana");
   expect(people.map((p) => [p.name, p.contact, p.address, p.houseId])).toEqual([["Tio Zé", "", "", home], ["Vó", "1", "Rua B", null]]);
+  // A foto que só um dos cadastros tinha acompanha a pessoa.
+  expect(await getPersonPhoto(db, "ana", people[1]!.image!.split("/").pop()!)).not.toBeNull();
   expect((await lib.getShelf(db, "ana")).map((b) => [b.id, b.loan?.borrowerId ?? null])).toEqual([[kept, null], [other, "ana"]]);
   expect(await reads.reviewsOf(db, [kept], ["bia"])).toMatchObject([{ score: 100, comment: "bom" }]);
 });

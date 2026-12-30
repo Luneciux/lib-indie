@@ -13,6 +13,8 @@ import { createDemo, deleteDemo } from "@/lib/demo";
 import * as roles from "@/lib/family-roles";
 import * as owners from "@/lib/house-owner";
 import * as lending from "@/lib/lending";
+import { checkFace, MAX_PHOTO, type Face } from "@/lib/face";
+import { setPersonFace } from "@/lib/person-photo";
 import * as lib from "@/lib/library";
 import * as listView from "@/lib/list-view";
 import * as lists from "@/lib/lists";
@@ -64,6 +66,16 @@ const personFrom = (form: FormData): lib.PersonInput => ({
   familyId: field(form, "familyId"),
   houseId: field(form, "houseId"),
 });
+
+/** A foto ou o personagem escolhido em PhotoField. */
+async function faceFrom(form: FormData): Promise<Face> {
+  const file = form.get("photo");
+  if (file instanceof File && file.size > MAX_PHOTO) throw new lib.UserError("Essa foto é grande demais. Tente outra.");
+  return {
+    photo: file instanceof File ? new Uint8Array(await file.arrayBuffer()) : form.has("noPhoto") ? null : undefined,
+    character: field(form, "character") || undefined,
+  };
+}
 
 export async function addBook(_: Result, form: FormData): Promise<Result> {
   let id = "";
@@ -198,11 +210,22 @@ export async function unshareBook(bookId: string): Promise<Result> {
 }
 
 export async function addPerson(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.addPerson(getDb(), userId, personFrom(form)));
+  return run(async (userId) => {
+    const face = await faceFrom(form);
+    // Antes de gravar: com a foto recusada, a pessoa não fica cadastrada pela metade.
+    checkFace(face);
+    const id = await lib.addPerson(getDb(), userId, personFrom(form));
+    await setPersonFace(getDb(), userId, id, face);
+  });
 }
 
 export async function updatePerson(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => lib.updatePerson(getDb(), userId, field(form, "personId"), personFrom(form)));
+  return run(async (userId) => {
+    const face = await faceFrom(form);
+    checkFace(face);
+    await lib.updatePerson(getDb(), userId, field(form, "personId"), personFrom(form));
+    await setPersonFace(getDb(), userId, field(form, "personId"), face);
+  });
 }
 
 export async function deletePerson(_: Result, form: FormData): Promise<Result> {
@@ -213,13 +236,10 @@ export async function deletePerson(_: Result, form: FormData): Promise<Result> {
 
 export async function saveProfile(form: FormData): Promise<Result> {
   return run(async (userId) => {
-    const file = form.get("photo");
-    if (file instanceof File && file.size > profiles.MAX_PHOTO) throw new lib.UserError("Essa foto é grande demais. Tente outra.");
     const saved = await profiles.saveProfile(getDb(), userId, {
       name: field(form, "name"),
       about: field(form, "about"),
-      photo: file instanceof File ? new Uint8Array(await file.arrayBuffer()) : form.has("noPhoto") ? null : undefined,
-      character: field(form, "character") || undefined,
+      ...(await faceFrom(form)),
     });
     // O nome e a foto também vão no cookie da sessão, que só muda por aqui.
     await getAuth().api.updateUser({ body: saved, headers: await headers() });

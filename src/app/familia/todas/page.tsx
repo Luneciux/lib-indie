@@ -46,6 +46,7 @@ export default async function Todas() {
       houseId: p.houseId,
       key: `person:${p.id}`,
       name: p.name,
+      image: p.image,
       kind: "saved" as const,
       books: lent.filter((b) => b.loan!.personId === p.id),
     })),

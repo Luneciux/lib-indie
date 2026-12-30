@@ -309,10 +309,22 @@ export const person = pgTable(
     houseId: uuid("house_id").references(() => house.id, { onDelete: "set null" }),
     contact: text("contact").notNull().default(""),
     address: text("address").notNull().default(""),
+    /** Endereço da foto (person_photo) ou do personagem. */
+    image: text("image"),
     createdAt: now("created_at"),
   },
   (t) => [index("person_owner_idx").on(t.ownerId)],
 );
+
+/** Fica fora de person para a lista de pessoas não carregar as fotos. O id é novo a cada foto. */
+export const personPhoto = pgTable("person_photo", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  personId: uuid("person_id")
+    .notNull()
+    .unique()
+    .references(() => person.id, { onDelete: "cascade" }),
+  photo: bytes("photo").notNull(),
+});
 
 // ---- Perfil ----
 

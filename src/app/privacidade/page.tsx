@@ -47,6 +47,7 @@ export default function Privacidade() {
         <li>Se você usa só como catálogo, sem casa nem família, ninguém vê a sua estante, a não ser os amigos que você aceitar.</li>
         <li>Quem abre um convite seu vê o seu nome e, no convite de família, o nome dela. No convite para morar na sua casa, vê também o nome da casa e, depois de entrar na conta, o de quem você cadastrou nela sem conta. Se você convidar uma conta pela busca, ela também vê o seu e-mail.</li>
         <li>Quem administra o app tem acesso ao banco de dados para fazer manutenção. No painel de uso, essa pessoa vê o seu nome, o seu último acesso, em quantos dias você abriu o app e quantos livros você tem, além dos totais do app.</li>
+        <li>A foto que você põe em uma pessoa sem conta fica guardada no app e só aparece para quem já vê essa pessoa: quem é da família dela e, se ela é de fora, a sua família. Trocar ou tirar a foto, ou apagar a pessoa, apaga a foto.</li>
       </ul>
       <p>Seus dados não são vendidos nem usados para publicidade.</p>
 

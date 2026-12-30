@@ -47,6 +47,7 @@ export const FEATURES: FeatureGroup[] = [
     icon: "M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M12 8v4M5.5 16v-4h13v4",
     items: [
       { title: "Árvore da família", text: "A família, as casas e quem mora em cada uma, em um desenho só.", href: "/familia" },
+      { title: "Pessoas sem conta", text: "Cadastre quem mora na casa ou pega livros só com o nome, e ponha uma foto ou um personagem.", href: "/familia" },
       { title: "Mais de uma família", text: "Sua casa pode estar em várias, e uma não vê os livros da outra.", href: "/familia" },
       { title: "Convites", text: "Chame pela busca ou por link, para a família ou para morar na sua casa.", href: "/familia" },
       { title: "Livros da casa", text: "Quem mora junto pode ter os livros em comum." },

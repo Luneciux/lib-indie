@@ -14,6 +14,7 @@ import { setJointBooks } from "@/lib/house-owner";
 import { getLoanNotices, getMyRequests, getQueue, joinQueue } from "@/lib/lending";
 import { getFriendBooks } from "@/lib/friends";
 import { saveEssay } from "@/lib/essays";
+import { getPersonPhoto, setPersonFace } from "@/lib/person-photo";
 import { getProfile, getProfileEssays, getProfilePhoto, saveProfile } from "@/lib/profile";
 import { getActivity, isBible } from "@/lib/profile-activity";
 import * as reads from "@/lib/reading";
@@ -178,4 +179,34 @@ test("em casa com livros de todos, cada morador aparece com a mesma estante", as
   await db.update(schema.book).set({ houseOnly: true }).where(eq(schema.book.id, hers));
   expect(await has("caio", "ana")).toEqual(["Duna", "Emma"]);
   expect(await has("bia", "ana")).toEqual(all);
+});
+
+test("foto ou personagem em quem não tem conta, só para quem vê a pessoa", async () => {
+  const [silva] = await lib.getFamilies(db, "ana");
+  const vo = await lib.addPerson(db, "ana", { name: "Vó", inFamily: true, familyId: silva!.id });
+  const face = async () => (await lib.getPeople(db, "bia")).find((p) => p.id === vo)!.image;
+  const open = async (viewer: string, url: string) => (await getPersonPhoto(db, viewer, url.split("/").pop()!))?.[3];
+  await setPersonFace(db, "ana", vo, { photo: jpeg(1) });
+  const first = (await face())!;
+  // A bia é da família. O caio é só amigo, e a duda não conhece ninguém.
+  expect([await open("ana", first), await open("bia", first), await open("caio", first), await open("duda", first)]).toEqual([1, 1, undefined, undefined]);
+  await expect(setPersonFace(db, "caio", vo, { photo: null })).rejects.toThrow("não encontrada");
+  await expect(setPersonFace(db, "ana", vo, { photo: new Uint8Array([1, 2, 3]) })).rejects.toThrow("não funciona");
+  await expect(setPersonFace(db, "ana", vo, { character: "../x" })).rejects.toThrow("personagem");
+
+  // Editar os outros dados não mexe na foto, e trocar apaga a antiga.
+  await lib.updatePerson(db, "bia", vo, { name: "Vó Lia", inFamily: true });
+  await setPersonFace(db, "bia", vo, {});
+  expect(await face()).toBe(first);
+  await setPersonFace(db, "bia", vo, { photo: jpeg(2) });
+  const second = (await face())!;
+  expect([await open("ana", first), await open("ana", second)]).toEqual([undefined, 2]);
+  expect((await lib.getBorrowers(db, "ana", ["ana"])).flatMap((g) => g.options).find((o) => o.name === "Vó Lia")!.image).toBe(second);
+  await setPersonFace(db, "ana", vo, { character: "doido-gato" });
+  expect([await face(), await open("ana", second)]).toEqual(["/personagens/doido-gato.svg", undefined]);
+  await setPersonFace(db, "ana", vo, { photo: null });
+  expect(await face()).toBeNull();
+  await setPersonFace(db, "ana", vo, { photo: jpeg(3) });
+  await lib.deletePerson(db, "ana", vo);
+  expect(await db.select().from(schema.personPhoto)).toEqual([]);
 });

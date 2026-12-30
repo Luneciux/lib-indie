@@ -190,7 +190,7 @@ test("pessoa nova entra no cadastro uma vez, vai para o grupo certo e a família
       label: "Família",
       options: [
         { value: "user:bia", name: "bia (eu)", image: null },
-        { value: `person:${saved!.id}`, name: "Vó Lu" },
+        { value: `person:${saved!.id}`, name: "Vó Lu", image: null },
       ],
     },
   ]);

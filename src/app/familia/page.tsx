@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   addHouse,
-  addPerson,
   cancelFamilyInvite,
   cancelFriendRequest,
   cancelHouseInvite,
@@ -24,7 +23,6 @@ import {
   setSharesBooks,
   setSolo,
   updateHouse,
-  updatePerson,
 } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { FamilyGraph, HouseIcon } from "@/components/family-graph";
@@ -34,7 +32,7 @@ import { HouseJoiner } from "@/components/house-joiner";
 import { InviteButton } from "@/components/invite-button";
 import { Notices } from "@/components/notices";
 import { PeopleInviter } from "@/components/people-inviter";
-import { PersonFields } from "@/components/person-fields";
+import { PersonForm } from "@/components/person-form";
 import { PersonNode, type Node } from "@/components/person-node";
 import { Screen } from "@/components/screen";
 import { Sheet, type SheetItem } from "@/components/sheet";
@@ -279,17 +277,15 @@ export default async function Familia({ searchParams }: Props) {
   const saved = (p: (typeof people)[number]): Node => ({
     key: `person:${p.id}`,
     name: p.name,
+    image: p.image,
     kind: p.inFamily ? "saved" : "outside",
     note: [p.contact, p.address].filter(Boolean).join(", ") || (p.inFamily ? "Sem conta no app" : "De fora da família"),
     books: lent.filter((b) => b.loan!.personId === p.id),
     items: [
       {
         label: "Editar",
-        panel: (
-          <ActionForm action={updatePerson} submit="Salvar" hidden={{ personId: p.id }}>
-            <PersonFields person={p} families={choices} />
-          </ActionForm>
-        ),
+        hint: "Foto, nome, casa e contato",
+        panel: <PersonForm person={p} families={choices} />,
       },
       history(`person:${p.id}`),
       {
@@ -334,6 +330,7 @@ export default async function Familia({ searchParams }: Props) {
     const node = others.get(id) ?? {
       key: id,
       name: borrowerName,
+      image: everyone.find((p) => p.id === personId)?.image,
       kind: "outside",
       note: b.loan!.outside ? "De fora da família" : "É de outra família sua",
       items: id.startsWith("nome:") ? [] : [history(id)],
@@ -353,9 +350,7 @@ export default async function Familia({ searchParams }: Props) {
     ...others.values(),
   ];
   const personForm = (houseId: string | null, inFamily: boolean) => (
-    <ActionForm action={addPerson} submit="Adicionar">
-      <PersonFields person={{ inFamily, houseId }} families={choices} />
-    </ActionForm>
+    <PersonForm person={{ inFamily, houseId }} families={choices} />
   );
 
   const side = (h: (typeof houses)[number]) => ({
@@ -396,7 +391,7 @@ export default async function Familia({ searchParams }: Props) {
             },
           ]
         : []),
-      { label: "Adicionar pessoa", hint: "Só o nome, sem conta no app", panel: personForm(h.id, true) },
+      { label: "Adicionar pessoa", hint: "Nome e foto, sem conta no app", panel: personForm(h.id, true) },
       ...((h.id === myHouseId ? ownsMine : !taken(h.id))
         ? [
             {

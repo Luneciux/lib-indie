@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import { profile, user } from "@/db/schema";
-import { ACCOUNT_PHOTO, CHARACTERS, characterUrl, isCharacter, PLAIN } from "./characters";
+import { ACCOUNT_PHOTO, characterUrl, isCharacter } from "./characters";
 import { essaysOf } from "./essays";
+import { checkFace } from "./face";
 import { friendsOfMine, getFamilyBooks, getFriendBooks } from "./friends";
 import { clean, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
 import { average } from "./review-score";
 
-export const MAX_PHOTO = 400_000;
 export const MAX_ABOUT = 200;
 
 /** Troca o nome, a frase e a foto, que pode ser um personagem ou, com ACCOUNT_PHOTO, a da conta Google. Foto null volta para a da conta Google, ou para a inicial do nome. */
@@ -17,10 +17,8 @@ export async function saveProfile(db: Db, userId: string, input: { name: string;
   const about = input.about.trim().replace(/\n{3,}/g, "\n\n").slice(0, MAX_ABOUT);
   const back = input.character === ACCOUNT_PHOTO;
   const character = back ? undefined : input.character;
-  if (character && !CHARACTERS.some((c) => c.id === character || PLAIN + c.id === character)) throw new UserError("Esse personagem não existe mais. Escolha outro.");
   const photo = input.character ? null : input.photo;
-  if (photo && (photo.byteLength > MAX_PHOTO || photo[0] !== 0xff || photo[1] !== 0xd8 || photo[2] !== 0xff))
-    throw new UserError("Essa foto não funciona aqui. Tente outra.");
+  checkFace({ photo, character });
   return db.transaction(async (tx) => {
     const [me] = await tx.select({ image: user.image }).from(user).where(eq(user.id, userId)).for("update");
     const [before] = await tx.select({ photoId: profile.photoId, accountImage: profile.accountImage }).from(profile).where(eq(profile.userId, userId));

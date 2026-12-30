@@ -475,7 +475,7 @@ export async function getBorrowers(db: Db, userId: string, owners: string[]) {
   ]);
   const memberIds = new Set(members.map((m) => m.id));
   const account = (p: Person) => ({ value: `user:${p.id}`, name: p.id === userId ? `${p.name} (eu)` : p.name, image: p.image });
-  const saved = (p: { id: string; name: string }) => ({ value: `person:${p.id}`, name: p.name });
+  const saved = (p: (typeof people)[number]) => ({ value: `person:${p.id}`, name: p.name, image: p.image });
   const relatives = (houseId: string | null) => [
     ...members.filter((m) => !owners.includes(m.id) && m.houseId === houseId).map(account),
     ...people.filter((p) => p.inFamily && p.houseId === houseId).map(saved),
@@ -602,10 +602,11 @@ export async function getHistory(db: Db, userId: string) {
 // ---- Pessoas sem conta ----
 
 export async function addPerson(db: Db, userId: string, input: PersonInput) {
-  await db.insert(person).values({ ...(await personRow(db, userId, input)), ownerId: userId });
+  const [created] = await db.insert(person).values({ ...(await personRow(db, userId, input)), ownerId: userId }).returning({ id: person.id });
+  return created!.id;
 }
 
-async function requirePerson(db: Db, userId: string, personId: string) {
+export async function requirePerson(db: Db, userId: string, personId: string) {
   const found = (await getPeople(db, userId)).find((p) => p.id === personId);
   if (!found) throw new UserError("Pessoa não encontrada.");
   return found;

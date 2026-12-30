@@ -10,6 +10,7 @@ import {
   listItem,
   loan,
   person,
+  personPhoto,
   reading,
   readYear,
   resident,
@@ -166,11 +167,13 @@ async function absorb(tx: Tx, personId: string, into: { userId: string; name: st
       tx.select().from(person).where(eq(person.id, personId)),
       tx.select().from(person).where(eq(person.id, into.personId)),
     ]);
-    if (old && kept)
+    if (old && kept) {
+      if (!kept.image) await tx.update(personPhoto).set({ personId: kept.id }).where(eq(personPhoto.personId, old.id));
       await tx
         .update(person)
-        .set({ contact: kept.contact || old.contact, address: kept.address || old.address })
+        .set({ contact: kept.contact || old.contact, address: kept.address || old.address, image: kept.image ?? old.image })
         .where(eq(person.id, kept.id));
+    }
     await tx.update(loan).set({ personId: into.personId }).where(eq(loan.personId, personId));
   }
   await tx.delete(person).where(eq(person.id, personId));
