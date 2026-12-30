@@ -36,6 +36,7 @@ export const CHARACTER_GROUPS = [
   {
     name: "Siris",
     items: [
+      { id: "siri-pirata", name: "Siri pirata" },
       { id: "siri-roqueiro", name: "Siri roqueiro" },
       { id: "siri-boxeador", name: "Siri boxeador" },
       { id: "siri-bandido", name: "Siri do velho oeste" },
@@ -49,6 +50,7 @@ export const CHARACTER_GROUPS = [
   {
     name: "Pinguins agentes secretos",
     items: [
+      { id: "agente-jornal", name: "Agente do jornal" },
       { id: "agente-smoking", name: "Agente de smoking" },
       { id: "agente-bigode", name: "Agente de bigode falso" },
       { id: "agente-sobretudo", name: "Agente de sobretudo" },
@@ -62,6 +64,7 @@ export const CHARACTER_GROUPS = [
   {
     name: "Baldes fuzileiros navais",
     items: [
+      { id: "balde-veterano", name: "Balde veterano" },
       { id: "balde-sargento", name: "Balde sargento" },
       { id: "balde-recruta", name: "Balde recruta" },
       { id: "balde-camuflado", name: "Balde camuflado" },
