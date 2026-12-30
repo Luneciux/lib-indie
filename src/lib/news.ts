@@ -5,6 +5,7 @@ export const NEWS: News[] = [
   { day: "2026-12-30", title: "Ferramentas no Início", text: "Um quadradinho para cada função: trilhas, disputas, quiz, timer, planos, retrospectiva e mais.", href: "/" },
   { day: "2026-12-30", title: "Meta dentro do livro", text: "Crie a meta na página do livro e veja ali a sua trilha. Todas as trilhas também têm uma tela só delas.", href: "/leitura/meta" },
   { day: "2026-12-30", title: "Seu tipo de leitor no perfil", text: "Os livros que você ama e o seu gosto agora ficam no seu perfil. Só você vê.", href: "/perfil" },
+  { day: "2026-12-29", title: "Criar plano, passo a passo", text: "Uma pergunta por tela, com a conta de capítulos e livros sempre à vista. O voltar do celular vai para o passo anterior.", href: "/planos/novo" },
   { day: "2026-12-29", title: "Placar só nas disputas", text: "O ranking do mês saiu. Fora das disputas, o que conta é o seu ritmo: sequência, nível, metas e badges.", href: "/leitura" },
   { day: "2026-12-29", title: "Estante da casa no perfil", text: "Em casa com livros de todos, cada morador aparece com a mesma estante e o mesmo número de livros.", href: "/perfil" },
   { day: "2026-12-29", title: "Sua leitura na frente de tudo", text: "O livro que você está lendo abre a tela inicial, com Li hoje e Ler com timer. Os avisos agora cabem em uma linha.", href: "/" },
