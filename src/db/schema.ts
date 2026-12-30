@@ -909,3 +909,15 @@ export const quizResult = pgTable(
   },
   (t) => [primaryKey({ columns: [t.key, t.userId] }), index("quiz_result_user_idx").on(t.userId)],
 );
+
+// ---- Páginas ----
+
+/** Quantas páginas um livro tem, segundo os catálogos, igual para todo mundo. Sem páginas: ninguém soube dizer quando foi procurado. */
+export const bookPages = pgTable("book_pages", {
+  /** isbn:<número>, que é a edição, ou título e autor. */
+  key: text("key").primaryKey(),
+  pages: integer("pages"),
+  /** Da edição da pessoa, e não de outra. */
+  exact: boolean("exact").notNull().default(false),
+  checkedAt: now("checked_at"),
+});

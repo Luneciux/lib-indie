@@ -3,7 +3,8 @@ import type { Db } from "@/db";
 import { bookSet, bookSetItem, reading, roadmap, roadmapBook } from "@/db/schema";
 import { bibleBook, bibleToday } from "./bible";
 import { getBibleReads } from "./bible-reads";
-import { bookInfo } from "./book-info";
+import type { bookInfo } from "./book-info";
+import { pagesKey, searchPages, storedPages } from "./book-pages";
 import { setDayCheckin } from "./checkins";
 import { cleanCoverUrl, isPhotoCover } from "./covers";
 import { today as now } from "./dates";
@@ -241,22 +242,29 @@ const DAY = 86_400_000;
 const unsearched = (b: typeof roadmapBook.$inferSelect) => !b.pagesCheckedAt || (b.pages === null && Date.now() - b.pagesCheckedAt.getTime() > DAY);
 
 /** Procura as páginas que faltam, alguns livros por vez, e no fim põe os livros em ordem. */
-export async function findPlanPages(db: Db, userId: string, id: string, info: typeof bookInfo = bookInfo): Promise<{ left: number }> {
+export async function findPlanPages(db: Db, userId: string, id: string, info?: typeof bookInfo): Promise<{ left: number }> {
   const plan = await requirePlan(db, userId, id);
   const waiting = (await db.select().from(roadmapBook).where(eq(roadmapBook.roadmapId, id))).filter(unsearched);
   if (!waiting.length) return { left: 0 };
   const isbns = new Map((await getShelf(db, userId)).map((b) => [b.id, b.isbn]));
+  const works = waiting.map((item) => ({ item, work: { title: item.title, author: item.author, isbn: item.bookId ? isbns.get(item.bookId) : null } }));
+  // O que já se sabe entra de uma vez. Só o resto espera os catálogos.
+  const known = await storedPages(db, works.map((w) => w.work));
+  const missing = works.filter((w) => !known.has(pagesKey(w.work)));
+  const asked = missing.slice(0, PER_RUN);
+  const found = new Map([...known, ...(await searchPages(db, asked.map((w) => w.work), info))]);
   await Promise.all(
-    waiting.slice(0, PER_RUN).map(async (b) => {
-      const found = await info({ title: b.title, author: b.author, isbn: b.bookId ? isbns.get(b.bookId) : null }).catch(() => null);
-      const pages = found?.pages && found.pages.count <= MAX_PAGES ? found.pages : null;
-      await db
-        .update(roadmapBook)
-        .set({ pagesCheckedAt: new Date(), ...(pages && b.pagesFrom !== "minha" && { pages: pages.count, pagesFrom: pages.exact ? ("exata" as const) : ("cerca" as const) }) })
-        .where(eq(roadmapBook.id, b.id));
-    }),
+    works
+      .filter((w) => !missing.includes(w) || asked.includes(w))
+      .map(({ item, work }) => {
+        const pages = found.get(pagesKey(work));
+        return db
+          .update(roadmapBook)
+          .set({ pagesCheckedAt: new Date(), ...(pages && item.pagesFrom !== "minha" && { pages: pages.count, pagesFrom: pages.exact ? ("exata" as const) : ("cerca" as const) }) })
+          .where(eq(roadmapBook.id, item.id));
+      }),
   );
-  const left = Math.max(0, waiting.length - PER_RUN);
+  const left = Math.max(0, missing.length - PER_RUN);
   if (!left && plan.autoOrder) await rebalance(db, userId, id);
   return { left };
 }

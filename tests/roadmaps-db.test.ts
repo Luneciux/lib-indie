@@ -7,8 +7,11 @@ import * as schema from "@/db/schema";
 import { getBibleReads, markChapters, setBibleBooks } from "@/lib/bible-reads";
 import { today } from "@/lib/dates";
 import { saveGoal } from "@/lib/goals";
+import { byHouse } from "@/components/book-chooser";
 import * as lib from "@/lib/library";
+import { findPages, getCandidates } from "@/lib/plan-candidates";
 import { addDays, EVERY_DAY } from "@/lib/plan-days";
+import { setWish } from "@/lib/wishes";
 import { finishReading, getReadShelf, setRead } from "@/lib/reading";
 import * as plans from "@/lib/roadmaps";
 
@@ -140,4 +143,47 @@ test("a página anotada no plano bate a meta do livro, e voltar atrás desfaz", 
     return (await db.select().from(schema.checkin)).map((c) => c.goalMet);
   };
   expect([await met(19), await met(20), await met(10)]).toEqual([[false], [true], [false]]);
+});
+
+test("escolha do plano: livros por casa e páginas guardadas para todos", async () => {
+  const [fam] = await db.insert(schema.family).values({ name: "Silva" }).returning();
+  await db.insert(schema.familyMember).values(["ana", "bia"].map((userId) => ({ familyId: fam!.id, userId, sharesBooks: true })));
+  const homes = await db.select().from(schema.resident);
+  await db.insert(schema.familyHouse).values(homes.map((h) => ({ familyId: fam!.id, houseId: h.houseId })));
+  await lib.addBooks(db, "ana", [{ title: "Só da Ana", author: "Lia Prado" }, { title: "Das duas", author: "Lia Prado" }]);
+  await lib.addBooks(db, "bia", [{ title: "Das duas", author: "Lia Prado" }, { title: "Só da Bia", author: "Lia Prado" }]);
+  await setWish(db, "ana", { title: "Quero este", author: "Lia Prado", coverUrl: null }, true);
+  const groups = async (who: string) => byHouse(await getCandidates(db, who)).map((g) => [g.name, g.books.map((b) => b.title).sort()]);
+  // O que as duas têm fica na casa de quem olha.
+  expect(await groups("ana")).toEqual([["Casa de ana", ["Das duas", "Só da Ana"]], ["Casa de bia", ["Só da Bia"]], ["Fora da estante", ["Quero este"]]]);
+  expect(await groups("bia")).toEqual([["Casa de bia", ["Das duas", "Só da Bia"]], ["Casa de ana", ["Só da Ana"]]]);
+
+  let calls = 0;
+  const info = (async (x: { title: string }) => {
+    calls++;
+    if (x.title === "Só da Ana") throw new Error("fora do ar");
+    return { pages: x.title === "Das duas" ? { count: 320, exact: false } : null, complete: true };
+  }) as unknown as Parameters<typeof findPages>[3];
+  const list = await getCandidates(db, "ana");
+  const key = (title: string) => list.find((b) => b.title === title)!.key;
+  expect(list.every((b) => b.pages === undefined)).toBe(true);
+  expect(await findPages(db, "ana", [...list.map((b) => b.key), "inventado"], info)).toEqual({
+    [key("Das duas")]: { count: 320, exact: false },
+    [key("Só da Ana")]: null,
+    [key("Só da Bia")]: null,
+    [key("Quero este")]: null,
+  });
+  // A bia não pergunta de novo, e só o que falhou é procurado outra vez.
+  expect((await getCandidates(db, "bia")).find((b) => b.title === "Das duas")!.pages).toEqual({ count: 320, exact: false });
+  expect(calls).toBe(4);
+  await findPages(db, "ana", list.map((b) => b.key), info);
+  expect(calls).toBe(5);
+  // O plano aproveita o que já se sabe, e a correção da pessoa aparece na lista dela.
+  const id = await plans.createRoadmap(db, "ana", { ...base(), pace: 4 }, [{ title: "", author: "", coverUrl: null, bookId: key("Das duas") }]);
+  expect(await plans.findPlanPages(db, "ana", id, info)).toEqual({ left: 0 });
+  expect(calls).toBe(5);
+  const item = (await plans.getRoadmap(db, "ana", id))!.items[0]!;
+  expect(item.pages).toBe(320);
+  await plans.setPlanPages(db, "ana", item.id, 350);
+  expect((await getCandidates(db, "ana")).find((b) => b.title === "Das duas")!.pages).toEqual({ count: 350, exact: true });
 });

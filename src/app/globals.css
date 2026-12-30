@@ -1322,3 +1322,12 @@ progress.thick { height: .55rem; margin: 0; }
 .quiz-way > span { display: grid; gap: .2rem; }
 .quiz-way b { font-size: 1.1rem; }
 .quiz-way small { color: var(--soft); font-size: .92rem; line-height: 1.35; }
+
+/* Livros de cada casa, na escolha do plano. */
+.chooser-house { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+.chooser-house h3 { margin: 0; font-size: 1.1rem; }
+.chooser-house h3 button { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.2rem; padding: .3rem 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font-weight: 650; text-align: left; cursor: pointer; }
+.chooser-house h3 span { display: grid; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.chooser-house h3 small { color: var(--soft); font-weight: 400; }
+.chooser-house h3 svg { flex: none; width: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.chooser-house h3 [aria-expanded=true] svg { transform: rotate(180deg); }
