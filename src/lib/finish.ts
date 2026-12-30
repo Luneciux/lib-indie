@@ -73,8 +73,8 @@ export async function getFinish(db: Db, userId: string, target: { title: string;
   const during = logs.filter((l) => l.day >= from && l.day <= to);
   const sum = (key: "minutes" | "pages") => during.reduce((n, l) => n + l[key], 0);
   const mark = logs.find((l) => l.id === id);
-  // No ranking do mês, o mesmo livro conta uma vez.
-  const again = ended.slice(1).some((r) => dayOf(r.finishedAt).slice(0, 7) === to.slice(0, 7));
+  // Para o nível, o mesmo livro conta uma vez.
+  const again = ended.length > 1;
   return {
     day: to,
     days: new Set(during.map((l) => l.day)).size,

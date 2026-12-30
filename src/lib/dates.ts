@@ -50,3 +50,6 @@ export const dayOf = (date: Date) => date.toLocaleDateString("en-CA", { timeZone
 export const hourOf = (date: Date) => Number(date.toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone }));
 
 export const addDays = (day: string, count: number) => new Date(Date.parse(`${day}T12:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
+
+/** "21:04" */
+export const formatTime = (date: Date) => date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone });

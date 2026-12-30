@@ -30,13 +30,12 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
   const db = getDb();
   const p = await getProfile(db, viewerId, id);
   if (!p) notFound();
-  const [game, essays] = await Promise.all([getActivity(db, viewerId, id), getProfileEssays(db, viewerId, p)]);
+  const [game, essays] = await Promise.all([getActivity(db, id), getProfileEssays(db, viewerId, p)]);
   const first = p.name.split(" ")[0]!;
   const numbers = [
     { label: game.streak === 1 ? "dia seguido" : "dias seguidos", value: game.streak },
     { label: "maior sequência", value: game.best },
-    game.place !== null && { label: "no ranking do mês", value: `${game.place}º` },
-    game.challenges > 0 && { label: game.challenges === 1 ? "desafio" : "desafios", value: game.challenges },
+    game.challenges > 0 && { label: game.challenges === 1 ? "disputa" : "disputas", value: game.challenges },
     game.wins > 0 && { label: game.wins === 1 ? "vitória" : "vitórias", value: game.wins },
   ].filter((n) => n !== false);
   const stats = [
@@ -103,7 +102,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
         {p.isMe && (
           <div className="pair">
             <Link href="/leitura" className="button quiet">
-              Ranking e disputas
+              Metas e disputas
             </Link>
             <Link href="/retrospectiva" className="button quiet">
               Minha retrospectiva

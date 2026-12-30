@@ -124,14 +124,12 @@ test("a leitura bíblica fica separada das outras", async () => {
   await setDayCheckin(db, "ana", { source: "biblia", day: addDays(now, -2), chapters: 1, note: "" });
   await setDayCheckin(db, "ana", { source: "plano:x", day: addDays(now, -3), chapters: 1, note: "" });
 
-  const seen = await getActivity(db, "bia", "ana");
+  const seen = await getActivity(db, "ana");
   const byDay = (days: { day: string }[]) => [...days].sort((a, b) => b.day.localeCompare(a.day));
   expect(byDay(seen.days.bible)).toMatchObject([{ day: now, minutes: 5, chapters: 3 }, { day: addDays(now, -2), chapters: 1 }]);
   expect(byDay(seen.days.books)).toMatchObject([{ day: now, minutes: 30, chapters: 0 }, { day: addDays(now, -1), minutes: 15 }, { day: addDays(now, -3), chapters: 1 }]);
-  expect(seen).toMatchObject({ streak: 4, best: 4, place: null });
+  expect(seen).toMatchObject({ streak: 4, best: 4 });
   expect(seen.badges.map((b) => b.id)).toContain("sequencia");
-  await db.insert(schema.checkin).values({ id: crypto.randomUUID(), userId: "bia", day: now, minutes: 5 });
-  expect([(await getActivity(db, "bia", "ana")).place, (await getActivity(db, "bia", "bia")).place]).toEqual([1, 2]);
 
   expect(["Bíblia", "A Bíblia", "Bíblia Sagrada", "Bíblia de Estudo", "BÍBLIA - NVI", "Santa Bíblia"].map(isBible)).toEqual(Array(6).fill(true));
   expect(["A Bíblia do Churrasco", "Biblioteca", "Como ler a Bíblia", "Biblia do vinho"].map(isBible)).toEqual(Array(4).fill(false));

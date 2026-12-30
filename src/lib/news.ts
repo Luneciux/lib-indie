@@ -2,6 +2,7 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-29", title: "Placar só nas disputas", text: "O ranking do mês saiu. Fora das disputas, o que conta é o seu ritmo: sequência, nível, metas e badges.", href: "/leitura" },
   { day: "2026-12-29", title: "Estante da casa no perfil", text: "Em casa com livros de todos, cada morador aparece com a mesma estante e o mesmo número de livros.", href: "/perfil" },
   { day: "2026-12-29", title: "Sua leitura na frente de tudo", text: "O livro que você está lendo abre a tela inicial, com Li hoje e Ler com timer. Os avisos agora cabem em uma linha.", href: "/" },
   { day: "2026-12-29", title: "Terminou? Tem festa", text: "Ao terminar um livro, você vê os dias lidos, os pontos, as badges e uma ideia do próximo. O dia também conta na sequência." },
@@ -27,7 +28,7 @@ export const NEWS: News[] = [
   { day: "2026-12-29", title: "Perfil", text: "A sua página, com nome, foto e uma frase que você edita, e a de cada pessoa da família e amigo.", href: "/perfil" },
   { day: "2026-12-29", title: "Resenhas", text: "Cada livro tem uma aba para a família contar o que achou. Fale em um áudio, e a IA escreve a resenha para você revisar.", href: "/listas/ja-li" },
   { day: "2026-12-29", title: "Perguntas sobre o que você contou", text: "Na avaliação, a IA ouve o seu áudio e pergunta sobre o que você falou.", href: "/listas/ja-li?ver=avaliar" },
-  { day: "2026-12-29", title: "Leitura em grupo", text: "Faça check-in quando ler, mantenha a sequência e dispute o ranking ou uma disputa com a família e os amigos.", href: "/leitura" },
+  { day: "2026-12-29", title: "Leitura em grupo", text: "Faça check-in quando ler, mantenha a sequência e crie disputas com a família e os amigos.", href: "/leitura" },
   { day: "2026-12-29", title: "Metas por livro", text: "Um capítulo por dia, vinte minutos ou dez páginas: o livro vira uma trilha para você seguir.", href: "/leitura" },
   { day: "2026-12-29", title: "Seu ano em quadradinhos", text: "Um por dia, mais forte quanto mais você lê. Toque em um para ver o que leu.", href: "/leitura" },
   { day: "2026-12-29", title: "Modo concentração", text: "Um pomodoro para ler. A capa ganha cor enquanto você lê.", href: "/leitura/foco" },

@@ -55,7 +55,7 @@ export function FocusTimer({ me, books, first }: { me: string; books: Book[]; fi
       <main className="focus">
         <Celebration result={result} />
         <Link href="/leitura" className="button main">
-          Ver o ranking
+          Ver a minha leitura
         </Link>
         <Link href="/" className="button quiet">
           Ir para o início

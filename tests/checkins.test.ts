@@ -92,7 +92,7 @@ test("a meta do dia vale uma vez, e apagar o check-in desfaz o progresso", async
   await expect(saveGoal(db, "duda", bookId, goal)).rejects.toThrow("não encontrado");
 });
 
-test("o ranking tem a minha família e os meus amigos, e a estante antiga não conta", async () => {
+test("o placar soma o período, e a estante antiga não conta", async () => {
   await check("bia", { minutes: 30 });
   await check("caio", { minutes: 50 });
   await check("duda", { minutes: 90 });
@@ -100,10 +100,9 @@ test("o ranking tem a minha família e os meus amigos, e a estante antiga não c
   const novo = await add("bia", "Novo");
   await db.insert(schema.reading).values({ userId: "bia", bookId: novo, startedAt: new Date(Date.now() - 60_000) });
   await reads.finishReading(db, "bia", novo);
-  const scores = await c.getMonthRanking(db, "ana");
+  const scores = await c.scoresOf(db, ["ana", "bia", "caio"], today(), today());
   expect(rank(scores, "minutos").map((s) => [s.id, s.points, s.place])).toEqual([["caio", 50, 1], ["bia", 30, 2], ["ana", 0, 3]]);
   expect(scores.find((s) => s.id === "bia")).toMatchObject({ livros: 1, pontos: 60 });
-  expect((await c.getMonthRanking(db, "caio")).map((s) => s.id)).toEqual(["caio"]);
 });
 
 test("o livro do check-in só aparece para quem pode ver", async () => {
@@ -311,4 +310,19 @@ test("limpar o histórico do livro leva o quiz do livro e o dos capítulos", asy
   expect(ids).toHaveLength(2);
   await clearHistory(db, "ana", { ids, onlyToday: false });
   expect((await db.select().from(schema.quizResult)).map((r) => r.key)).toEqual(["marte:prado:1de3:"]);
+});
+
+test("os check-ins do mesmo livro no mesmo dia viram uma linha, sem perder nenhum", async () => {
+  const [one, two] = [await add("ana", "Ilha"), await add("ana", "Mar")];
+  await check("ana", { bookId: one, pages: 30, note: "Bom" });
+  await check("ana", { bookId: one, minutes: 10 });
+  await check("ana", { bookId: two });
+  await check("ana", { bookId: one, pages: 5, yesterday: true });
+  await check("bia", { bookId: one });
+  const feed = await c.getFeed(db, "ana");
+  expect(feed).toHaveLength(4);
+  const both = feed.find((f) => f.logs.length === 2)!;
+  expect(both).toMatchObject({ day: today(), pages: 30, minutes: 10, isMine: true, book: { title: "Ilha" } });
+  await c.deleteCheckin(db, "ana", both.logs[0]!.id);
+  expect((await c.getFeed(db, "ana")).map((f) => f.logs.length)).toEqual([1, 1, 1, 1]);
 });

@@ -31,7 +31,7 @@ export type ReadingStats = {
   platinum: number;
 };
 
-/** O que vale ponto. As metas pesam mais que o tamanho da leitura, para o ranking servir para todo mundo. */
+/** O que vale ponto. As metas pesam mais que o tamanho da leitura, para o nível servir para todo mundo. */
 export const POINTS = { day: 10, goal: 20, chapter: 5, book: 50 };
 export const pointsOf = (n: { days: number; goals: number; chapters: number; books: number }) =>
   n.days * POINTS.day + n.goals * POINTS.goal + n.chapters * POINTS.chapter + n.books * POINTS.book;

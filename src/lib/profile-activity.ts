@@ -2,9 +2,8 @@ import { and, eq, gte } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, checkin } from "@/db/schema";
 import { badgesOf, levelOf } from "./badges";
-import { dayCheckinId, getCircle, getStats, scoresOf, type ReadDay } from "./checkins";
+import { dayCheckinId, getStats, type ReadDay } from "./checkins";
 import { addDays, today } from "./dates";
-import { rank } from "./ranking";
 
 // O que a pessoa andou lendo, para o perfil dela. Quem chama confere se quem pede pode ver a pessoa.
 
@@ -31,15 +30,13 @@ export async function getDaysByKind(db: Db, userId: string, from: string) {
   return { bible: [...days.bible.values()], books: [...days.books.values()] };
 }
 
-/** Nível, sequência, badges, quadradinhos e o lugar no ranking do mês de quem está vendo. */
-export async function getActivity(db: Db, viewerId: string, id: string) {
+/** Nível, sequência, badges e quadradinhos. */
+export async function getActivity(db: Db, id: string) {
   const now = today();
-  const [stats, days, scores] = await Promise.all([
+  const [stats, days] = await Promise.all([
     getStats(db, id),
     getDaysByKind(db, id, addDays(now, -370)),
-    getCircle(db, viewerId).then((circle) => scoresOf(db, circle.map((p) => p.id), `${now.slice(0, 8)}01`, now)),
   ]);
-  const placed = rank(scores, "pontos").filter((s) => s.points > 0);
   const badges = badgesOf(stats);
   return {
     today: now,
@@ -50,8 +47,6 @@ export async function getActivity(db: Db, viewerId: string, id: string) {
     challenges: stats.challenges,
     wins: stats.wins,
     days,
-    // Sozinho no mês, não é ranking.
-    place: placed.length > 1 ? (placed.find((s) => s.id === id)?.place ?? null) : null,
     badges: badges.filter((b) => b.level).sort((a, b) => b.level - a.level),
     won: badges.reduce((n, b) => n + b.level, 0),
   };

@@ -1,38 +1,32 @@
 import Link from "next/link";
-import { deleteCheckin } from "@/app/actions";
-import { ActionForm } from "@/components/action-form";
-import { Avatar } from "@/components/avatar";
-import { BadgeGrid } from "@/components/badge-grid";
+import { BadgeGrid, BadgesToWin } from "@/components/badge-grid";
 import { ChallengeForm } from "@/components/challenge-form";
 import { ChallengeInvites } from "@/components/challenge-invites";
+import { Feed } from "@/components/feed";
 import { GoalPicker } from "@/components/goal-picker";
-import { Medal } from "@/components/medal";
-import { Cover } from "@/components/cover";
-import { MonthRanking } from "@/components/month-ranking";
 import { Screen } from "@/components/screen";
-import { Dots, Sheet } from "@/components/sheet";
+import { Sheet } from "@/components/sheet";
 import { YearSquares } from "@/components/year-squares";
 import { StreakCard } from "@/components/streak-card";
 import { getDb } from "@/db";
 import { badgesOf, levelOf } from "@/lib/badges";
-import { getChallengeInvites, getChallenges, getCircle, getFeed, getMonthRanking, getReadDays, getStats, getWeek, METRICS } from "@/lib/checkins";
-import { addDays, formatDay, formatMonth, today } from "@/lib/dates";
+import { getChallengeInvites, getChallenges, getCircle, getFeed, getReadDays, getStats, getWeek } from "@/lib/checkins";
+import { addDays, formatDay, today } from "@/lib/dates";
 import { getGoals } from "@/lib/goals";
 import { rank } from "@/lib/ranking";
 import { rulesOf, unitOf } from "@/lib/rules";
 import { getReadShelf, readingOf } from "@/lib/reading";
 import { requireUser } from "@/lib/session";
 
-const when = (day: string) => (day === today() ? "hoje" : day === addDays(today(), -1) ? "ontem" : `em ${new Date(`${day}T12:00:00Z`).toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" })}`);
+const dayName = (day: string) => (day === today() ? "Hoje" : day === addDays(today(), -1) ? "Ontem" : new Date(`${day}T12:00:00Z`).toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: "UTC" }));
 
-/** Leitura em grupo: check-in, ranking, disputas e badges. */
+/** Leitura em grupo: check-in, disputas e badges. */
 export default async function Leitura() {
   const user = await requireUser("/leitura");
   const db = getDb();
-  const [week, shelf, ranking, challenges, invites, feed, stats, circle, goals, days] = await Promise.all([
+  const [week, shelf, challenges, invites, feed, stats, circle, goals, days] = await Promise.all([
     getWeek(db, user.id),
     getReadShelf(db, user.id),
-    getMonthRanking(db, user.id),
     getChallenges(db, user.id),
     getChallengeInvites(db, user.id),
     getFeed(db, user.id),
@@ -47,7 +41,7 @@ export default async function Leitura() {
   const total = badges.reduce((n, b) => n + b.tiers.length, 0);
 
   return (
-    <Screen block back="/" title="Leitura em grupo" tagline="Leia, marque o dia e veja quem está no ritmo">
+    <Screen block back="/" title="Leitura em grupo" tagline="Leia, marque o dia e mantenha a sequência">
       <ChallengeInvites invites={invites} />
       <StreakCard me={user.id} week={week} books={readingOf(shelf).map(({ readingId, title }) => ({ id: readingId!, title }))} goals={goals} />
       <section className="card level">
@@ -66,19 +60,9 @@ export default async function Leitura() {
 
       <YearSquares today={today()} days={days} />
 
-      <section className="card">
-        <h2>Ranking de {formatMonth(new Date())}</h2>
-        <MonthRanking me={user.id} scores={ranking} metrics={METRICS} />
-        {circle.length === 1 && (
-          <p className="hint">
-            Por enquanto só tem você. <Link href="/familia">Chame a família</Link> ou <Link href="/amigos">adicione um amigo</Link>.
-          </p>
-        )}
-      </section>
-
       <section className="group" id="disputas">
         <h2>Disputas</h2>
-        {challenges.length === 0 && <p className="hint">Crie um grupo, defina as regras e chame a família e os amigos.</p>}
+        {challenges.length === 0 && <p className="hint">Crie um grupo, defina as regras e chame a família e os amigos. {circle.length === 1 && <>Por enquanto só tem você: <Link href="/familia">chame a família</Link> ou <Link href="/amigos">adicione um amigo</Link>.</>}</p>}
         {challenges.length > 0 && (
           <ul className="challenges">
             {challenges.map((c) => {
@@ -112,45 +96,11 @@ export default async function Leitura() {
         <h2>
           Badges, {won} de {total}
         </h2>
-        <BadgeGrid badges={badges} />
+        <BadgeGrid badges={badges.filter((b) => b.now > 0)} />
+        <BadgesToWin badges={badges.filter((b) => b.now === 0)} />
       </section>
 
-      {feed.length > 0 && (
-        <section className="card">
-          <h2>Últimos check-ins</h2>
-          <ul className="feed">
-            {feed.map((c) => {
-              const amounts = [c.minutes > 0 && `${c.minutes} min`, c.chapters > 0 && `${c.chapters} ${c.chapters === 1 ? "capítulo" : "capítulos"}`, c.goalMet && "meta batida", c.pages > 0 && `${c.pages} ${c.pages === 1 ? "página" : "páginas"}`, c.blocks > 0 && `${c.blocks} ${c.blocks === 1 ? "bloco" : "blocos"} de foco`].filter(Boolean);
-              return (
-                <li key={c.id}>
-                  <Avatar name={c.name} image={c.image} />
-                  <span>
-                    <span>
-                      <b>{c.isMine ? "Você" : c.name}</b> leu {when(c.day)}
-                    </span>
-                    {c.book && (c.book.href ? <Link href={c.book.href}>{c.book.title}</Link> : <span>{c.book.title}</span>)}
-                    {amounts.length > 0 && <small>{amounts.join(", ")}</small>}
-                    {c.note && <q>{c.note}</q>}
-                    {c.won.map((b) => (
-                      <span key={b.key} className="won-now">
-                        <Medal icon={b.icon} tone={b.tone} />
-                        Ganhou a badge {b.name}
-                      </span>
-                    ))}
-                  </span>
-                  {c.book && <Cover title={c.book.title} author={c.book.author} url={c.book.coverUrl} />}
-                  {c.isMine && (
-                    <Sheet title="Seu check-in" trigger={<Dots />} triggerLabel="Opções do check-in">
-                      <p>Apagar tira os minutos, as páginas e, se for o único do dia, o dia da sua sequência.</p>
-                      <ActionForm action={deleteCheckin} submit="Apagar check-in" pendingLabel="Apagando…" tone="danger" hidden={{ id: c.id }} />
-                    </Sheet>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      {feed.length > 0 && <Feed items={feed} dayName={dayName} />}
     </Screen>
   );
 }

@@ -13,18 +13,11 @@ import { openOnCheckin } from "./reading";
 import { cleanRules, ESSAY_MIN, rulesOf, scoreBy } from "./rules";
 import { groupWorks, titleKey } from "./title";
 
-// Check-ins, ranking e disputas de leitura.
+// Check-ins e disputas de leitura. Só existe ranking dentro de uma disputa.
 // Quem é da minha família ou meu amigo vê os meus check-ins. Quem está em uma disputa comigo vê só os números.
 // O nome do livro aparece apenas para quem já podia ver que eu leio esse livro.
 
-export const METRICS = [
-  { id: "pontos", label: "Pontos", one: "ponto", many: "pontos", about: `Cada dia lido vale ${POINTS.day}, a meta do dia ${POINTS.goal}, um capítulo ${POINTS.chapter} e um livro terminado ${POINTS.book}` },
-  { id: "dias", label: "Dias", one: "dia", many: "dias", about: "Cada dia com check-in vale 1 ponto" },
-  { id: "minutos", label: "Minutos", one: "minuto", many: "minutos", about: "Cada minuto lido vale 1 ponto" },
-  { id: "paginas", label: "Páginas", one: "página", many: "páginas", about: "Cada página lida vale 1 ponto" },
-  { id: "livros", label: "Livros", one: "livro", many: "livros", about: "Cada livro que sai de Estou lendo para Já li vale 1 ponto" },
-] as const;
-export type Metric = (typeof METRICS)[number]["id"];
+export type Metric = "pontos" | "dias" | "minutos" | "paginas" | "livros";
 
 const MAX_MINUTES = 720;
 const MAX_PAGES = 2000;
@@ -216,7 +209,7 @@ export const getReadDays = (db: Db, userId: string, from: string): Promise<ReadD
     .where(and(eq(checkin.userId, userId), gte(checkin.day, from)))
     .groupBy(checkin.day);
 
-// ---- Ranking ----
+// ---- Placar ----
 
 export type Score = { id: string; name: string; image: string | null } & Record<Metric | "metas" | "capitulos" | "acertos" | "avaliacoes" | "resenhas", number>;
 
@@ -289,13 +282,6 @@ export async function withBadges<T extends { id: string }>(db: Db, people: T[]):
 }
 export type Player = { level: number; badges: Won[] };
 
-/** O ranking do mês. Quem ainda não leu não aparece, menos eu. */
-export async function getMonthRanking(db: Db, userId: string) {
-  const now = today();
-  const scores = await scoresOf(db, (await getCircle(db, userId)).map((p) => p.id), `${now.slice(0, 8)}01`, now);
-  return withBadges(db, scores.filter((s) => s.id === userId || METRICS.some((m) => s[m.id] > 0)));
-}
-
 /** Os últimos check-ins de quem está comigo. */
 export async function getFeed(db: Db, userId: string) {
   const [circle, shelf, friends] = await Promise.all([getCircle(db, userId), getShelf(db, userId), getFriends(db, userId)]);
@@ -321,14 +307,33 @@ export async function getFeed(db: Db, userId: string) {
     .leftJoin(book, eq(book.id, checkin.bookId))
     .where(and(inArray(checkin.userId, circle.map((p) => p.id)), gte(checkin.day, addDays(today(), -14))))
     .orderBy(desc(checkin.day), desc(checkin.createdAt))
-    .limit(12);
-  return rows.map(({ book: read, ...row }) => {
+    .limit(200);
+  // O mesmo livro lido em vários momentos do dia é uma linha só, com a soma. Cada check-in continua em logs.
+  const groups = Map.groupBy(rows, (r) => `${r.userId} ${r.day} ${r.book?.id ?? ""}`);
+  return [...groups].slice(0, 12).map(([key, logs]) => {
+    const { userId: who, name, image, day, book: read } = logs[0]!;
     const here = read && shelf.some((b) => b.id === read.id);
     // O que o amigo lê eu já vejo na página dele, se o livro não estiver escondido.
-    const seen = read && (here || (read.open && friends.some((f) => f.id === row.userId)));
-    return { ...row, won: row.won.flatMap(wonByKey), isMine: row.userId === userId, book: seen ? { title: read.title, author: read.author, coverUrl: read.coverUrl, href: here ? `/livro/${read.id}` : null } : null };
+    const seen = read && (here || (read.open && friends.some((f) => f.id === who)));
+    const sum = (field: "minutes" | "pages" | "chapters" | "blocks") => logs.reduce((n, l) => n + l[field], 0);
+    return {
+      key,
+      name,
+      image,
+      day,
+      minutes: sum("minutes"),
+      pages: sum("pages"),
+      chapters: sum("chapters"),
+      blocks: sum("blocks"),
+      goalMet: logs.some((l) => l.goalMet),
+      won: [...new Set(logs.flatMap((l) => l.won))].flatMap(wonByKey),
+      logs: logs.map(({ id, minutes, pages, chapters, blocks, goalMet, note, createdAt }) => ({ id, minutes, pages, chapters, blocks, goalMet, note, createdAt })),
+      isMine: who === userId,
+      book: seen ? { title: read.title, author: read.author, coverUrl: read.coverUrl, href: here ? `/livro/${read.id}` : null } : null,
+    };
   });
 }
+export type FeedItem = Awaited<ReturnType<typeof getFeed>>[number];
 
 // ---- Disputas (challenge) ----
 

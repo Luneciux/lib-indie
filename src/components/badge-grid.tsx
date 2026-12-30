@@ -22,24 +22,51 @@ export function BadgeGrid({ badges, name }: { badges: Badge[]; name?: string }) 
               </>
             }
           >
-            <p>
-              {b.about}. {name ?? "Você"} tem {amount(b.now, b)}.
-            </p>
-            <ul className="tiers">
-              {b.tiers.map((t, i) => (
-                <li key={t.goal}>
-                  <Medal icon={b.icon} tone={b.tone} level={i < b.level ? i + 1 : 0} />
-                  <span>
-                    <b>{t.name}</b>
-                    <small>{amount(t.goal, b)}</small>
-                  </span>
-                  {i < b.level && <span className="pill">Ganha</span>}
-                </li>
-              ))}
-            </ul>
+            <Tiers badge={b} name={name} />
           </Sheet>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** As que a pessoa ainda não começou: só o desenho, em pouco espaço. Tocar mostra como ganhar. */
+export function BadgesToWin({ badges }: { badges: Badge[] }) {
+  if (!badges.length) return null;
+  return (
+    <div className="to-win">
+      <h3>Para conquistar</h3>
+      <ul>
+        {badges.map((b) => (
+          <li key={b.id}>
+            <Sheet title={b.label} triggerClass="to-win-one" triggerLabel={`${b.label}. ${b.about}`} trigger={<Medal icon={b.icon} tone={b.tone} level={0} />}>
+              <Tiers badge={b} />
+            </Sheet>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Tiers({ badge: b, name }: { badge: Badge; name?: string }) {
+  return (
+    <>
+      <p>
+        {b.about}. {name ?? "Você"} tem {amount(b.now, b)}.
+      </p>
+      <ul className="tiers">
+        {b.tiers.map((t, i) => (
+          <li key={t.goal}>
+            <Medal icon={b.icon} tone={b.tone} level={i < b.level ? i + 1 : 0} />
+            <span>
+              <b>{t.name}</b>
+              <small>{amount(t.goal, b)}</small>
+            </span>
+            {i < b.level && <span className="pill">Ganha</span>}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
