@@ -40,6 +40,7 @@ async function AppMenu() {
       triggerLabel="Menu"
       items={[
         { label: "Leitura em grupo", hint: "Check-in, disputas e badges", href: "/leitura" },
+        { label: "Metas e trilhas", hint: "Um capítulo por dia, com quiz e platina", href: "/leitura/meta" },
         { label: "Pomodoro", hint: "Só o cronômetro", href: "/pomodoro" },
         { label: "Amigos", hint: "O que eles leram, querem ler e têm", href: "/amigos" },
         ...(solo ? [{ label: "Família e casa", hint: "Dividir a estante com quem mora com você ou é da família", href: "/familia" }] : [{ label: "Minhas listas", href: "/listas" }]),

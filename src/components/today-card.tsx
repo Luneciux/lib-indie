@@ -4,6 +4,7 @@ import { goalText, type Goal } from "@/lib/goals";
 import { CheckinForm, type OpenBook } from "./checkin-form";
 import { Cover } from "./cover";
 import { FocusLink } from "./focus-link";
+import { MiniTrail } from "./mini-trail";
 import { Sheet } from "./sheet";
 import { Week } from "./streak-card";
 
@@ -47,6 +48,18 @@ export function TodayCard({ me, week, books, goals }: Props) {
           <CheckinForm books={open} />
         </Sheet>
       </div>
+      {goal && goal.chapters > 0 ? (
+        <Link href={`/leitura/meta/${goal.bookId}`} className="today-trail">
+          <MiniTrail chapters={goal.chapters} done={goal.done} />
+          <span>Abrir a trilha</span>
+        </Link>
+      ) : (
+        now && !goal && (
+          <Link href={`/leitura/meta/${now.id}`} className="today-trail">
+            <span>Criar uma meta para este livro</span>
+          </Link>
+        )
+      )}
       <Link href="/leitura" className="today-streak">
         <b>{week.streak ? `${week.streak} ${week.streak === 1 ? "dia seguido" : "dias seguidos"}` : "Sua semana"}</b>
         <small>{status}</small>

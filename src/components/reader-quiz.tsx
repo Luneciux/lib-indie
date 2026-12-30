@@ -153,7 +153,7 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
             <b>{type.name}</b>
             <p>{type.text}</p>
           </div>
-          <p className="hint">As sugestões do início já seguem o seu gosto. Para mudar, abra o menu e toque em Meu perfil de leitor.</p>
+          <p className="hint">As sugestões do início já seguem o seu gosto. Para mudar, abra o seu perfil.</p>
         </div>
         <Link href="/" className="button main">
           Ir para a estante
