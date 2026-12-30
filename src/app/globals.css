@@ -1313,3 +1313,12 @@ progress.thick { height: .55rem; margin: 0; }
 /* No celular, três por linha: a lista do perfil é longa. */
 @media (max-width: 40rem) { .shelf.tight { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem .7rem; } }
 @media (min-width: 40rem) { .characters > .faces { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+
+/* Quiz que ainda não existe: escolher como criar. */
+.quiz-start, .quiz-ways { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.quiz-start { width: 100%; max-width: 42rem; margin-inline: auto; }
+.quiz-way { width: 100%; padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: 1.4rem; background: var(--card); color: var(--ink); text-align: left; cursor: pointer; }
+.quiz-way:disabled { opacity: .6; cursor: default; }
+.quiz-way > span { display: grid; gap: .2rem; }
+.quiz-way b { font-size: 1.1rem; }
+.quiz-way small { color: var(--soft); font-size: .92rem; line-height: 1.35; }

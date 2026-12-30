@@ -1,44 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { answerQuiz } from "@/app/actions";
 import type { Won } from "@/lib/badges";
-import { formatReturn } from "@/lib/dates";
 import { Medal } from "./medal";
-
-/** Pede as perguntas para a IA, uma vez por livro. */
-export function QuizMaker({ bookId, chapter }: { bookId: string; chapter: number }) {
-  const router = useRouter();
-  const [error, setError] = useState("");
-  const [pending, start] = useTransition();
-  const make = () =>
-    start(async () => {
-      setError("");
-      try {
-        const response = await fetch("/api/quiz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ livro: bookId, capitulo: chapter }) });
-        const data = (await response.json()) as { error?: string; until?: string };
-        if (data.until) return setError(`O limite grátis da IA acabou por agora. Volta ${formatReturn(new Date(data.until))}.`);
-        if (data.error) return setError(data.error);
-        router.refresh();
-      } catch {
-        setError("Não deu para criar o quiz. Confira a internet e tente de novo.");
-      }
-    });
-  return (
-    <section className="ask">
-      <p>{chapter ? "A IA cria até cinco perguntas sobre este capítulo. Com 3 em 5 você passa, e dá para tentar de novo." : "A IA cria até cinco perguntas sobre o livro. Elas valem para todo mundo que ler, e você responde uma vez só."}</p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="button" className="button main" disabled={pending} onClick={make}>
-        {pending ? "Criando as perguntas…" : "Criar o quiz"}
-      </button>
-    </section>
-  );
-}
 
 type Questions = { text: string; options: string[] }[];
 

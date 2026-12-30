@@ -15,6 +15,7 @@ import * as lib from "@/lib/library";
 import { rank } from "@/lib/ranking";
 import { strength, yearWeeks } from "@/lib/squares";
 import { answerQuiz, getQuiz, keepQuiz, missingQuizzes, quizKey, quizProgress, quizSpot, removeQuiz, voidQuestion, writeQuiz } from "@/lib/quiz";
+import { parseQuiz, quizAsk } from "@/lib/quiz-import";
 import { confirmed, questionsIn } from "@/lib/quiz-score";
 import { cleanRules, detailOf, rulesOf, scoreBy, unitOf } from "@/lib/rules";
 import * as reads from "@/lib/reading";
@@ -230,6 +231,23 @@ test("lê as perguntas da IA e recusa as incompletas", () => {
   expect(confirmed(JSON.stringify({ respostas: [0] }), read!)).toBeNull();
 });
 
+test("quem chega primeiro cria o quiz sem passar pela IA do app", async () => {
+  const [{ id: bookId }] = (await lib.addBooks(db, "ana", [{ title: "Vento Norte", author: "Lia Prado" }])) as [{ id: string }];
+  await saveGoal(db, "ana", bookId, { ...goal, chapters: 3, done: 1, names: "A chegada" });
+  expect(await getQuiz(db, "ana", await quizSpot(db, "ana", bookId, 1))).toEqual({ state: "new" });
+  expect(quizAsk({ title: "Vento Norte", author: "Lia Prado" }, { number: 1, name: "A chegada", total: 3 })).toContain('1 ("A chegada")');
+  const written = [1, 2, 3].map((n) => ({ pergunta: `E${n}`, certa: "sim", erradas: ["a", "b", "c"] }));
+  // As IAs respondem com texto em volta, por capítulo ou só com a lista.
+  const pasted = parseQuiz(`Claro!\n\`\`\`json\n${JSON.stringify({ capitulos: [{ numero: 1, perguntas: written }] })}\n\`\`\``);
+  expect(pasted).toEqual(written);
+  expect(parseQuiz(JSON.stringify(written))).toEqual(written);
+  expect(parseQuiz('{“perguntas”: [{“pergunta”: “E1”, “certa”: “sim”}]}')).toEqual([{ pergunta: "E1", certa: "sim", erradas: ["", "", ""] }]);
+  expect([parseQuiz('{"perguntas": []}'), parseQuiz("não conheço")]).toEqual([[], null]);
+  await writeQuiz(db, "ana", bookId, pasted, 1);
+  expect(await getQuiz(db, "ana", await quizSpot(db, "ana", bookId, 1))).toMatchObject({ state: "mine" });
+  await expect(writeQuiz(db, "ana", bookId, pasted, 1)).rejects.toThrow("já tem perguntas");
+});
+
 test("quiz por capítulo, perguntas de quem leu e platina", async () => {
   const work = { title: "Vento Sul", author: "Lia Prado" };
   const [{ id: bookId }] = (await lib.addBooks(db, "ana", [work])) as [{ id: string }];
@@ -261,7 +279,7 @@ test("quiz por capítulo, perguntas de quem leu e platina", async () => {
   await expect(writeQuiz(db, "ana", bookId, written, 1)).rejects.toThrow("já tem perguntas");
   await writeQuiz(db, "ana", bookId, written, 3);
   expect(await getQuiz(db, "ana", spots[2]!)).toMatchObject({ state: "mine", answered: 0 });
-  await expect(answerQuiz(db, "ana", bookId, [0, 0, 0], 3)).rejects.toThrow("Você escreveu");
+  await expect(answerQuiz(db, "ana", bookId, [0, 0, 0], 3)).rejects.toThrow("Você criou");
   await removeQuiz(db, "ana", bookId, 3);
   expect(await getQuiz(db, "ana", spots[2]!)).toEqual({ state: "unknown" });
   await writeQuiz(db, "ana", bookId, written, 3);

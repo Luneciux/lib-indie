@@ -2,14 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { removeQuiz, voidQuestion } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
-import { QuizMaker, QuizRunner } from "@/components/quiz-runner";
-import { QuizWriter } from "@/components/quiz-writer";
+import { QuizRunner } from "@/components/quiz-runner";
+import { QuizStart } from "@/components/quiz-start";
 import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
+import { aiEnabled } from "@/lib/ai";
 import { getGoal } from "@/lib/goals";
 import { getBook, UserError } from "@/lib/library";
 import { getQuiz, quizProgress, quizSpot, type QuizView } from "@/lib/quiz";
+import { quizAsk } from "@/lib/quiz-import";
 import { requireUser } from "@/lib/session";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ capitulo?: string }> };
@@ -36,7 +38,7 @@ export default async function Quiz({ params, searchParams }: Props) {
   const settled = quiz && quiz.state !== "new" && quiz.state !== "open";
   const hidden = { bookId: id, chapter: String(chapter) };
   const name = chapter ? goal?.names[chapter - 1] || `Capítulo ${chapter}` : book.title;
-  const what = chapter ? "este capítulo" : "este livro";
+  const asked = chapter && goal ? { number: chapter, name: goal.names[chapter - 1] ?? "", total: goal.chapters } : null;
   const plain = (done: QuizView & { state: "done" }) => done.questions.map(({ text, options }) => ({ text, options }));
   return (
     <Screen
@@ -46,24 +48,16 @@ export default async function Quiz({ params, searchParams }: Props) {
       tagline={quiz?.state === "done" ? `${quiz.right} de ${quiz.total} no quiz` : chapter ? `Quiz do capítulo, ${book.title}` : "Quiz do livro"}
     >
       {typeof spot === "string" && <p className="empty">{spot}</p>}
-      {quiz?.state === "new" && <QuizMaker key={chapter} bookId={id} chapter={chapter} />}
-      {quiz?.state === "unknown" && (
-        <section className="card">
-          <h2>A IA não conhece bem {what}</h2>
-          <p>Em vez de inventar, ela deixou em branco. Você já leu, então pode escrever as perguntas para os próximos leitores.</p>
-          <Sheet title="Escrever o quiz" trigger="Escrever as perguntas" triggerClass="button main">
-            <QuizWriter key={chapter} bookId={id} chapter={chapter} />
-          </Sheet>
-          <p className="hint">Enquanto não houver quiz, {what} não segura a platina.</p>
-        </section>
+      {(quiz?.state === "new" || quiz?.state === "unknown") && (
+        <QuizStart key={chapter} bookId={id} chapter={chapter} prompt={quizAsk(book, asked)} ai={aiEnabled()} unknown={quiz.state === "unknown"} />
       )}
       {quiz?.state === "mine" && (
         <section className="card">
-          <h2>Você escreveu este quiz</h2>
+          <h2>Você criou este quiz</h2>
           <p>{quiz.answered ? (quiz.answered === 1 ? "Uma pessoa já respondeu." : `${quiz.answered} pessoas já responderam.`) : "Ninguém respondeu ainda."} Você não responde às suas perguntas, e elas não seguram a sua platina.</p>
           {!quiz.answered && (
             <Sheet title="Apagar o quiz" trigger="Apagar as perguntas" triggerClass="link">
-              <p>As perguntas somem, e você ou outra pessoa pode escrever de novo.</p>
+              <p>As perguntas somem, e você ou outra pessoa pode criar de novo.</p>
               <ActionForm action={removeQuiz} submit="Apagar as perguntas" pendingLabel="Apagando…" tone="danger" hidden={hidden} />
             </Sheet>
           )}
