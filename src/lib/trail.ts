@@ -3,7 +3,7 @@ export type Stop = { path: string; url: string; key?: string };
 
 const MOST = 30;
 /** Telas de passagem: a seta nunca volta para elas. */
-const PASSING = /^\/(entrar|casa|convite|ler)(\/|$)|\/(avaliar|resenha|fim)$|^\/familia\/juntar$/;
+const PASSING = /^\/(entrar|casa|convite|ler)(\/|$)|\/(avaliar|resenha|fim)$|^\/listas\/[^/]+\/(editar|adicionar)$|^\/familia\/juntar$/;
 
 /** Anota onde a pessoa está. Voltar a uma tela por onde ela já passou desfaz o que veio depois. */
 export function walk(trail: Stop[], here: Stop): Stop[] {

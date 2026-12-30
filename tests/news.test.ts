@@ -6,7 +6,9 @@ import { idOf, NEWS, newsByDay } from "@/lib/news";
 
 test("cada novidade, função e ferramenta leva a uma tela que existe", () => {
   const links = [...NEWS, ...TOOLS, ...FEATURES.flatMap((g) => g.items)].flatMap((x) => (x.href ? [x.href] : []));
-  expect(links.filter((href) => !existsSync(`src/app${href.replace(/[?#].*/, "")}/page.tsx`))).toEqual([]);
+  // As três listas prontas usam a tela das listas criadas.
+  const file = (href: string) => href.replace(/^\/listas\/(ja-li|quero-ler|estou-lendo)(?=$|[/?#])/, "/listas/[id]");
+  expect(links.filter((href) => !existsSync(`src/app${file(href).replace(/[?#].*/, "")}/page.tsx`))).toEqual([]);
 });
 
 test("nenhuma novidade se repete, e os dias vão do mais novo ao mais antigo", () => {

@@ -172,13 +172,13 @@ export const badgesOf = (stats: ReadingStats) =>
 
 export type Badge = ReturnType<typeof badgesOf>[number];
 /** key é o que fica guardado no check-in: o tipo e o nível. */
-export type Won = Pick<Badge, "id" | "icon" | "tone"> & { key: string; name: string };
+export type Won = Pick<Badge, "id" | "icon" | "tone"> & { key: string; name: string; /** O que a pessoa fez para ganhar: "25 livros". */ why: string };
 
 export const wonByKey = (key: string): Won[] => {
   const [id, level] = key.split(":");
   const kind = BADGES.find((b) => b.id === id);
   const tier = kind?.tiers[Number(level) - 1];
-  return kind && tier ? [{ key, id: kind.id, icon: kind.icon, tone: kind.tone, name: tier[1] }] : [];
+  return kind && tier ? [{ key, id: kind.id, icon: kind.icon, tone: kind.tone, name: tier[1], why: `${tier[0].toLocaleString("pt-BR")} ${tier[0] === 1 ? kind.one : kind.many}` }] : [];
 };
 
 /** As que apareceram entre um momento e outro. */

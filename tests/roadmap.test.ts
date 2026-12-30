@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { BIBLE, bibleToday, chapterNames, chaptersOf, type BiblePlan } from "@/lib/bible";
-import { addDays, defaultEnd, defaultStart, EVERY_DAY, isDay, nthDay, readingDays } from "@/lib/plan-days";
+import { addDays, daysText, defaultEnd, defaultStart, EVERY_DAY, isDay, nthDay, readingDays } from "@/lib/plan-days";
 import { balance, booksEnd, booksFit, booksToday, usualPages, type PlanBook } from "@/lib/roadmap";
 
 test("a Bíblia tem 66 livros e 1.189 capítulos, mais os deuterocanônicos à parte", () => {
@@ -8,6 +8,10 @@ test("a Bíblia tem 66 livros e 1.189 capítulos, mais os deuterocanônicos à p
   expect(BIBLE.filter((b) => b.part !== "deutero")).toHaveLength(66);
   expect([sum("antigo"), sum("novo")]).toEqual([929, 260]);
   expect(new Set(BIBLE.map((b) => b.id)).size).toBe(73);
+});
+
+test("os dias escolhidos, em palavras", () => {
+  expect([EVERY_DAY, [1, 2, 3, 4, 5], [0, 6], [5, 1, 3], [2], []].map(daysText)).toEqual(["Todos os dias", "De segunda a sexta", "Domingo e sábado", "Segunda, quarta e sexta", "Só terça", "Nenhum dia escolhido"]);
 });
 
 test("dias de leitura contam só os dias da semana escolhidos", () => {

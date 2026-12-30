@@ -33,11 +33,12 @@ export function Ranking({ me, scores, metric, one, many }: Props) {
                 <Medal key={b.key} icon={b.icon} tone={b.tone} />
               ))}
             >
-              <ul className="won">
+              <ul className="badge-grid">
                 {p.badges.map((b) => (
                   <li key={b.key}>
                     <Medal icon={b.icon} tone={b.tone} />
                     <b>{b.name}</b>
+                    <small>{b.why}</small>
                   </li>
                 ))}
               </ul>

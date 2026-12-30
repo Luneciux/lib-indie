@@ -10,7 +10,7 @@ import { answeredBy, chapterOf, platinums, quizKey } from "./quiz";
 import { perfect, rightOf } from "./quiz-score";
 import { rank } from "./ranking";
 import { openOnCheckin } from "./reading";
-import { cleanRules, ESSAY_MIN, rulesOf, scoreBy } from "./rules";
+import { cleanRules, ESSAY_MIN, RULES, rulesOf, scoreBy, type RuleId } from "./rules";
 import { groupWorks, titleKey } from "./title";
 
 // Check-ins e disputas de leitura. Só existe ranking dentro de uma disputa.
@@ -467,3 +467,89 @@ export async function getChallenge(db: Db, userId: string, id: string) {
   const found = await db.select().from(challenge).where(and(eq(challenge.id, id), joinedBy(userId)));
   return (await withScores(db, found))[0] ?? null;
 }
+
+/** De onde veio cada ponto da disputa: uma linha por pessoa, dia e livro. A soma das linhas é o placar. */
+export async function getChallengeLog(db: Db, userId: string, found: Challenge) {
+  const ids = found.scores.map((s) => s.id);
+  if (!ids.length) return [];
+  const { startsOn: from, endsOn: to } = found;
+  const rules = rulesOf(found);
+  const columns = { id: book.id, title: book.title, author: book.author, coverUrl: book.coverUrl, open: sql<boolean>`(${book.removedAt} is null and ${book.privacy} <> 'escondido' and not ${book.houseOnly})` };
+  const [logs, finished, quizzes, reviews, essays, shelf, friends, circle] = await Promise.all([
+    db
+      .select({ id: checkin.id, userId: checkin.userId, day: checkin.day, minutes: checkin.minutes, pages: checkin.pages, chapters: checkin.chapters, goalMet: checkin.goalMet, book: columns })
+      .from(checkin)
+      .leftJoin(book, eq(book.id, checkin.bookId))
+      .where(and(inArray(checkin.userId, ids), gte(checkin.day, from), lte(checkin.day, to)))
+      .orderBy(asc(checkin.createdAt)),
+    db
+      .select({ userId: reading.userId, at: reading.finishedAt, book: columns })
+      .from(reading)
+      .innerJoin(book, eq(book.id, reading.bookId))
+      .where(and(inArray(reading.userId, ids), sql`(${reading.finishedAt} at time zone 'America/Sao_Paulo')::date between ${from} and ${to}`, reallyRead))
+      .orderBy(asc(reading.finishedAt)),
+    db
+      .select({ userId: quizResult.userId, day: quizResult.day, key: quizResult.key, answers: quizResult.answers, questions: bookQuiz.questions })
+      .from(quizResult)
+      .innerJoin(bookQuiz, eq(bookQuiz.key, quizResult.key))
+      .where(and(inArray(quizResult.userId, ids), gte(quizResult.day, from), lte(quizResult.day, to))),
+    db.select({ userId: review.userId, at: review.createdAt, book: columns }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids), within(review.createdAt, from, to))).orderBy(asc(review.createdAt)),
+    db.select({ userId: essay.userId, at: essay.createdAt, book: columns }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay, within(essay.createdAt, from, to))).orderBy(asc(essay.createdAt)),
+    getShelf(db, userId),
+    getFriends(db, userId),
+    getCircle(db, userId),
+  ]);
+  type Read = NonNullable<(typeof logs)[number]["book"]>;
+  type Row = { who: string; day: string; book: Read | null; bible: boolean; counts: Partial<Record<RuleId, number>> };
+  const rows = new Map<string, Row>();
+  const add = (who: string, day: string, read: Read | null, bible: boolean, rule: RuleId, many: number) => {
+    if (!rules[rule] || !many) return;
+    const key = `${who} ${day} ${bible ? "biblia" : read ? titleKey(read.title) : ""}`;
+    const row = rows.get(key) ?? { who, day, book: read, bible, counts: {} };
+    row.counts[rule] = (row.counts[rule] ?? 0) + many;
+    rows.set(key, row);
+  };
+  /** O que vale uma vez só: o dia, a meta do dia, o livro. */
+  const seen = new Set<string>();
+  const once = (key: string) => !seen.has(key) && Boolean(seen.add(key));
+  for (const l of logs) {
+    const bible = l.id === dayCheckinId(l.userId, l.day, "biblia");
+    const count = (rule: RuleId, many: number) => add(l.userId, l.day, l.book, bible, rule, many);
+    count("pagina", l.pages);
+    count("minuto", l.minutes);
+    count("capitulo", l.chapters);
+    if (once(`dia ${l.userId} ${l.day}`)) count("dia", 1);
+    if (l.goalMet && once(`meta ${l.userId} ${l.day}`)) count("meta", 1);
+  }
+  const read = new Map<string, Read>();
+  for (const f of finished) {
+    const key = `${f.userId} ${titleKey(f.book.title)}`;
+    if (read.has(key)) continue;
+    read.set(key, f.book);
+    add(f.userId, dayOf(f.at!), f.book, false, "livro", 1);
+  }
+  for (const q of quizzes) {
+    const about = !chapterOf(q.key) && read.get(`${q.userId} ${q.key.split(":")[0]}`);
+    if (about) add(q.userId, q.day, about, false, "quiz", rightOf(q.questions, q.answers));
+  }
+  for (const r of reviews) if (once(`avaliacao ${r.userId} ${titleKey(r.book.title)}`)) add(r.userId, dayOf(r.at), r.book, false, "avaliacao", 1);
+  for (const e of essays) if (once(`resenha ${e.userId} ${titleKey(e.book.title)}`)) add(e.userId, dayOf(e.at), e.book, false, "resenha", 1);
+
+  const near = new Set(circle.map((p) => p.id));
+  return [...rows].map(([key, { who, day, book: about, bible, counts }]) => {
+    const here = about && shelf.some((b) => b.id === about.id);
+    // A mesma regra do resto do app: o nome do livro só aparece para quem já podia ver.
+    const shown = about && (who === userId || here || (about.open && friends.some((f) => f.id === who)));
+    const used = RULES.filter((r) => counts[r.id]);
+    return {
+      key,
+      who,
+      day,
+      title: shown ? about.title : about ? "Um livro" : bible && (who === userId || near.has(who)) ? "Bíblia" : "Leitura",
+      book: shown ? { title: about.title, author: about.author, coverUrl: about.coverUrl, href: here ? `/livro/${about.id}` : null } : null,
+      parts: used.map((r) => (r.id === "livro" ? "livro terminado" : r.id === "dia" ? "dia com leitura" : r.id === "meta" ? "meta batida" : `${counts[r.id]!.toLocaleString("pt-BR")} ${counts[r.id] === 1 ? r.one : r.many}`)).join(", "),
+      points: used.reduce((sum, r) => sum + rules[r.id]! * counts[r.id]!, 0),
+    };
+  }).sort((a, b) => b.day.localeCompare(a.day) || b.points - a.points);
+}
+export type LogRow = Awaited<ReturnType<typeof getChallengeLog>>[number];
