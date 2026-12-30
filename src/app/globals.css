@@ -1057,12 +1057,12 @@ a.card.notice small { color: var(--soft); }
 progress.thick { height: .55rem; margin: 0; }
 .plan-modes { display: grid; gap: .7rem; }
 .plan-modes button { gap: .1rem; padding: 1rem 1.25rem; text-align: left; cursor: pointer; }
-.plan-modes button:nth-child(1) { --tone: var(--coral); }
-.plan-modes button:nth-child(2) { --tone: var(--leaf); }
-.plan-modes button:nth-child(3) { --tone: var(--sky); }
+.plan-modes button:nth-of-type(1) { --tone: var(--coral); }
+.plan-modes button:nth-of-type(2) { --tone: var(--leaf); }
+.plan-modes button:nth-of-type(3) { --tone: var(--sky); }
 .plan-modes button b { font-size: 1.1rem; font-weight: 650; }
-.plan-modes button[aria-pressed=true] { background: color-mix(in srgb, var(--tone) 45%, var(--card)); border-color: transparent; }
-.plan-modes button[aria-pressed=true] small { color: inherit; }
+.plan-modes button { background: color-mix(in srgb, var(--tone) 45%, var(--card)); border-color: transparent; }
+.plan-modes button small { color: inherit; }
 .maker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .maker .dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; }
 .maker input[type=date] { min-width: 0; -webkit-appearance: none; appearance: none; }
@@ -1073,9 +1073,18 @@ progress.thick { height: .55rem; margin: 0; }
 .maker .form .row input { width: 1.5rem; }
 .maker .all { border-style: dashed; }
 .bible-pick summary { font-weight: 550; }
-.summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .7rem .7rem .7rem 1.2rem; border-radius: 1.8rem; background: var(--card); box-shadow: var(--lift); }
-.summary p { display: grid; gap: .1rem; font-size: .9rem; line-height: 1.35; }
-.summary .button { width: auto; min-height: 2.9rem; }
+.maker:focus { outline: none; }
+.maker .chips:empty { display: none; }
+.maker fieldset > .hint { margin-top: .6rem; }
+.steps { display: grid; gap: .5rem; }
+.plan-modes h2 { font-size: 1.5rem; }
+/* No celular, a barra do plano toma o lugar do menu, para nada boiar em cima das opções. */
+.summary { position: fixed; inset: auto 0 0; z-index: 5; display: grid; gap: .7rem; padding: .9rem 1.25rem calc(.9rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); }
+.summary p { display: grid; gap: .1rem; font-size: .95rem; line-height: 1.35; }
+.summary > div { display: flex; gap: .6rem; }
+.summary .button.quiet { width: auto; }
+.summary .button.main { flex: 1; }
+@media (max-width: 55.99rem) { body:has(.summary) .tabs { display: none; } .maker:has(.summary) { padding-bottom: 3rem; } }
 .sheet-save { position: sticky; bottom: .75rem; }
 
 .bible { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
@@ -1137,6 +1146,8 @@ progress.thick { height: .55rem; margin: 0; }
 .stop.done .stop-card .cover { opacity: .55; }
 @media (min-width: 56rem) {
   .plan-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .plan-modes h2 { grid-column: 1 / -1; }
+  .summary { position: sticky; bottom: 1.5rem; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: .8rem .8rem .8rem 1.4rem; border: 1px solid var(--line); border-radius: 2rem; box-shadow: var(--lift); }
   .bible > .button { max-width: 24rem; justify-self: center; }
   .bible-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 2.5rem; }
   .maker { width: 100%; max-width: 48rem; justify-self: center; }
