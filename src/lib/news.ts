@@ -2,6 +2,7 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-30", title: "Plano com páginas e casas", text: "Ao escolher os livros do plano, cada casa tem a sua lista e cada livro mostra quantas páginas tem.", href: "/planos/novo?modo=livros" },
   { day: "2026-12-30", title: "Crie o quiz do seu jeito", text: "Se o livro ainda não tem quiz, escolha: a IA do app cria, outra IA cria com um prompt pronto, ou você escreve as perguntas.", href: "/leitura/quiz" },
   { day: "2026-12-30", title: "Ferramentas no Início", text: "Um quadradinho para cada função: trilhas, disputas, quiz, timer, planos, retrospectiva e mais.", href: "/" },
   { day: "2026-12-30", title: "Meta dentro do livro", text: "Crie a meta na página do livro e veja ali a sua trilha. Todas as trilhas também têm uma tela só delas.", href: "/leitura/meta" },
