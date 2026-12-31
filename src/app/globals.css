@@ -1152,7 +1152,7 @@ progress.thick { height: .55rem; margin: 0; }
 .story-map .arrow { width: 1.2rem; transition: rotate .25s; }
 [aria-expanded=true] > .arrow { rotate: 180deg; }
 .era-ring { position: relative; display: grid; place-items: center; width: 3rem; height: 3rem; }
-.era-ring svg { position: absolute; inset: 0; rotate: -90deg; }
+.era-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
 .era-ring circle { fill: var(--card); stroke: color-mix(in srgb, var(--ink) 16%, transparent); stroke-width: 3.5; }
 .era-ring circle + circle { fill: none; stroke: var(--ink); stroke-dashoffset: 0; transition: stroke-dasharray .4s; }
 .era-ring i { position: relative; font-size: .78rem; font-style: normal; font-weight: 650; }
@@ -1174,7 +1174,7 @@ progress.thick { height: .55rem; margin: 0; }
 .runs li { display: grid; gap: .3rem; padding-left: .8rem; border-left: 3px solid color-mix(in srgb, var(--tone) 65%, transparent); }
 .runs li > div { display: flex; flex-wrap: wrap; gap: .4rem; }
 .runs button { min-width: 2.75rem; min-height: 2.75rem; padding: 0 .5rem; border: 2px solid transparent; border-radius: .9rem; background: color-mix(in srgb, var(--ink) 7%, transparent); font-variant-numeric: tabular-nums; }
-.runs button.for-today { border-color: var(--main); }
+.runs button.for-today[aria-pressed=false] { border-color: var(--main); }
 .runs button[aria-pressed=true] { background: var(--leaf); color: var(--on-block); font-weight: 650; }
 .runs button:disabled { cursor: default; }
 .debate { padding: .8rem 1rem; border: 1.5px dashed var(--field); border-radius: 1rem; font-size: .92rem; }

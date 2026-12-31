@@ -16,7 +16,8 @@ import { getFriendBooks } from "@/lib/friends";
 import { saveEssay } from "@/lib/essays";
 import { getPersonPhoto, setPersonFace } from "@/lib/person-photo";
 import { getProfile, getProfileEssays, getProfilePhoto, saveProfile } from "@/lib/profile";
-import { getActivity, isBible } from "@/lib/profile-activity";
+import { isBible } from "@/lib/bible";
+import { getActivity } from "@/lib/profile-activity";
 import * as reads from "@/lib/reading";
 import { setWish } from "@/lib/wishes";
 

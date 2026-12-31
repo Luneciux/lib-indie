@@ -144,7 +144,7 @@ const Ring = ({ done, total }: { done: number; total: number }) => (
   <span className="era-ring" role="img" aria-label={`${done} de ${total} capítulos`}>
     <svg viewBox="0 0 36 36" aria-hidden>
       <circle cx="18" cy="18" r="15" />
-      <circle cx="18" cy="18" r="15" pathLength={100} strokeDasharray={`${(done / total) * 100} 100`} />
+      {done > 0 && <circle cx="18" cy="18" r="15" pathLength={100} strokeDasharray={`${(done / total) * 100} 100`} />}
     </svg>
     <i>{done === total ? "✓" : done ? `${Math.max(1, Math.floor((done / total) * 100))}%` : total}</i>
   </span>
