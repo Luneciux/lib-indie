@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { getDb } from "@/db";
 import { getProfile, getProfileEssays } from "@/lib/profile";
 import { getActivity } from "@/lib/profile-activity";
-import { getTaste, showsBible } from "@/lib/taste";
+import { showsBible } from "@/lib/taste";
 import { Avatar } from "./avatar";
 import { BadgeGrid, BadgesToWin } from "./badge-grid";
 import { EssayList } from "./essay-list";
@@ -89,7 +89,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
         ))}
       </section>
 
-      {p.isMe && <ReaderCard taste={await getTaste(db, id)} />}
+      {p.isMe && <ReaderCard userId={id} />}
 
       <section className="card">
         <h2>Ritmo de leitura</h2>

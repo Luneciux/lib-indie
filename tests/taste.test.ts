@@ -4,14 +4,15 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
-import { readerType } from "@/lib/reader-type";
-import { nextReads, toBuy } from "@/lib/suggestions";
+import { AXES, chooseDuels, cleanPicks, DUELS, DUELS_PER_GAME } from "@/lib/reader-traits";
+import { buildReader, KINDS } from "@/lib/reader-type";
+import { nextReads, readSignal, toBuy } from "@/lib/suggestions";
 import { setBibleBooks } from "@/lib/bible-reads";
 import { cleanThemes, GENRES } from "@/lib/genres";
-import { LOVED } from "@/lib/loved-books";
-import { getTaste, saveLoved, saveTaste, setChristian, showsBible } from "@/lib/taste";
+import { FIRST_COVERS, LOVED } from "@/lib/loved-books";
+import { getTaste, saveLoved, savePicks, saveTaste, setChristian, showsBible } from "@/lib/taste";
 
-const none = { genres: [], themes: [], authors: "", pace: "", size: "", habit: "", loved: [], christian: null };
+const none = { genres: [], themes: [], authors: "", pace: "", size: "", habit: "", loved: [], picks: [], christian: null };
 const item = (title: string, author: string, extra = {}) => ({
   id: title, title, author, coverUrl: null, genre: "", themes: [] as string[], withWhom: null, score: null, addedAt: 0, ...extra,
 });
@@ -25,8 +26,8 @@ test("toda conta passa pelas perguntas uma vez: pular também conta, e só valem
   expect(await getTaste(db, "ana")).toBeNull();
   await saveTaste(db, "ana", none);
   expect(await getTaste(db, "ana")).toEqual({ ...none, authors: [] });
-  await saveTaste(db, "ana", { genres: ["Romance", "Outros", "Inventado"], themes: ["Amor", "X"], authors: "Tolkien, tolkien,  Clarice  Lispector,", pace: "sempre", size: "enorme", habit: "um", loved: ["dom-casmurro", "inventado"], christian: true });
-  expect(await getTaste(db, "ana")).toEqual({ genres: ["Romance"], themes: ["Amor"], authors: ["Tolkien", "Clarice Lispector"], pace: "sempre", size: "", habit: "um", loved: ["dom-casmurro"], christian: true });
+  await saveTaste(db, "ana", { genres: ["Romance", "Outros", "Inventado"], themes: ["Amor", "X"], authors: "Tolkien, tolkien,  Clarice  Lispector,", pace: "sempre", size: "enorme", habit: "um", loved: ["dom-casmurro", "inventado"], picks: ["dom-casmurro>torto-arado", "duna>it"], christian: true });
+  expect(await getTaste(db, "ana")).toEqual({ genres: ["Romance"], themes: ["Amor"], authors: ["Tolkien", "Clarice Lispector"], pace: "sempre", size: "", habit: "um", loved: ["dom-casmurro"], picks: ["dom-casmurro>torto-arado"], christian: true });
   // Refazer e pular a parte da fé não apaga a resposta.
   await saveTaste(db, "ana", none);
   expect((await getTaste(db, "ana"))?.christian).toBe(true);
@@ -70,14 +71,64 @@ test("a lista de livros amados só usa gêneros e temas do app, sem id repetido"
   }
 });
 
-test("tipo de leitor", () => {
-  expect(readerType(["Fantasia", "Quadrinhos", "Romance"], "").name).toBe("Viajante de mundos");
-  expect(readerType(["Terror", "História"], "").name).toBe("Detetive de poltrona");
-  expect(readerType(["Terror", "História", "Romance", "Negócios"], "").name).toBe("Gosto sem fronteira");
-  expect(readerType([], "fases")).toMatchObject({ name: "Página em branco" });
+test("os estilos dos nomes existem na seleção, e as capas e os duelos apontam para livros dela", () => {
+  const ids = LOVED.map((b) => b.id);
+  const styles = LOVED.map((b) => b.style);
+  for (const kind of KINDS) for (const v of kind.variants) if ("styles" in v) expect(v.styles.some((s) => styles.includes(s)), v.name).toBe(true);
+  for (const id of [...FIRST_COVERS, ...DUELS.flatMap((d) => d.sides.map((s) => s.id))]) expect(ids).toContain(id);
+  // O lado esquerdo puxa mesmo para a esquerda.
+  for (const d of DUELS) {
+    const axis = AXES.findIndex((a) => a.key === d.axis);
+    const [left, right] = d.sides.map((s) => LOVED.find((b) => b.id === s.id)!.traits[axis]!);
+    expect(left!, d.sides[0].id).toBeLessThan(right!);
+  }
 });
 
-const taste = { genres: ["Poesia"], themes: ["Guerra"], authors: ["Cecília Meireles"], pace: "", size: "", habit: "", loved: null, christian: null };
+const told = { genres: [] as string[], loved: [] as string[], picks: [] as string[], pace: "" };
+
+test("o tipo de leitor fica mais específico com os livros", () => {
+  expect(buildReader({ ...told, genres: ["Terror", "História", "Romance", "Negócios"] }).name).toBe("Gosto sem fronteira");
+  expect(buildReader({ ...told, pace: "fases" })).toMatchObject({ name: "Página em branco", empty: true });
+  expect(buildReader({ ...told, loved: ["o-hobbit", "mistborn", "o-senhor-dos-aneis"] })).toMatchObject({ name: "Mapa aberto", tone: "lilac" });
+  expect(buildReader({ ...told, loved: ["e-nao-sobrou-nenhum", "um-estudo-em-vermelho"] }).name).toBe("Lupa e chá");
+  const mixed = buildReader({ ...told, loved: ["o-hobbit", "duna", "sapiens"], genres: ["Fantasia"] });
+  expect(mixed.mix.map((m) => m.name)).toEqual(["Viajante de mundos", "Mente curiosa"]);
+  expect(mixed.mix.reduce((sum, m) => sum + m.percent, 0)).toBe(100);
+});
+
+test("os duelos e as leituras mexem nos medidores", () => {
+  const world = (picks: string[]) => buildReader({ ...told, genres: ["Romance"], picks }).traits[0]!;
+  expect(world(["o-hobbit>capitaes-da-areia"])).toBeGreaterThan(world([]));
+  expect(world(["capitaes-da-areia>o-hobbit"])).toBeLessThan(world([]));
+  const items = [item("Duna", "Frank Herbert", { genre: "Ficção científica" }), item("Chato", "Fulano", { genre: "Terror" }), item("Outro", "Beltrano", { genre: "Poesia" })];
+  const signal = readSignal(items, [{ bookId: "Duna", score: 90 }, { bookId: "Chato", score: 20 }, { bookId: "Outro", score: null }]);
+  expect(signal).toEqual({ count: 3, genres: { Poesia: 0.5 }, known: { duna: 90 / 80 } });
+  expect(buildReader(told, signal).name).toBe("Tripulação do amanhã");
+});
+
+test("cada partida traz um duelo de cada eixo, perto do gosto, e não repete os já jogados", () => {
+  const first = chooseDuels(LOVED, ["o-hobbit"], []);
+  expect(first).toHaveLength(DUELS_PER_GAME);
+  expect(new Set(first.map((d) => d.axis)).size).toBe(AXES.length);
+  expect(first.some((d) => d.sides.some((s) => s.id === "o-hobbit"))).toBe(false);
+  const picks = first.map((d) => `${d.sides[0].id}>${d.sides[1].id}`);
+  expect(chooseDuels(LOVED, ["o-hobbit"], picks).filter((d) => first.includes(d))).toHaveLength(0);
+  expect(cleanPicks(["duna>it", ...picks, `${first[0]!.sides[1].id}>${first[0]!.sides[0].id}`])).toHaveLength(DUELS_PER_GAME);
+});
+
+test("jogar os duelos depois não mexe nas outras respostas", async () => {
+  const pglite = drizzle(new PGlite(), { schema });
+  await migrate(pglite, { migrationsFolder: "./drizzle" });
+  const db = pglite as unknown as Db;
+  await db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.com" });
+  await db.insert(schema.readerProfile).values({ userId: "ana", genres: ["Terror"], loved: ["it"] });
+  expect(await getTaste(db, "ana")).toMatchObject({ picks: null });
+  await savePicks(db, "ana", ["duna>steve-jobs"]);
+  await savePicks(db, "ana", ["steve-jobs>duna", "torto-arado>dom-casmurro"]);
+  expect(await getTaste(db, "ana")).toMatchObject({ genres: ["Terror"], loved: ["it"], picks: ["steve-jobs>duna", "torto-arado>dom-casmurro"] });
+});
+
+const taste = { genres: ["Poesia"], themes: ["Guerra"], authors: ["Cecília Meireles"], pace: "", size: "", habit: "", loved: null, picks: null, christian: null };
 
 test("o que a pessoa contou muda a ordem do que ler", () => {
   const items = [item("A", "Um Fulano", { genre: "Terror", addedAt: 9 }), item("B", "Dois Beltrano", { genre: "Poesia" }), item("C", "Cecília Meireles"), item("D", "Três Sicrano", { themes: ["Guerra"] })];
@@ -103,5 +154,15 @@ test("os livros que ama puxam o mesmo autor, e não voltam como sugestão", asyn
     Response.json({ docs: ["Dom Casmurro", "Helena"].map((title, i) => ({ title, author_name: ["Machado de Assis"], cover_i: i + 1, editions: { docs: [{ title, cover_i: i + 1, language: ["por"] }] } })) }),
   );
   const { books } = await toBuy([], [], 0, 0, loved);
-  expect(books.map((b) => b.title)).toEqual(["Helena"]);
+  expect(books.map((b) => b.title)).toContain("Helena");
+  expect(books.map((b) => b.title)).not.toContain("Dom Casmurro");
+  // A seleção do app completa, com o motivo.
+  expect(books.find((b) => b.title === "Vidas Secas")?.why).toBe("Clássico brasileiro, como Dom Casmurro");
+});
+
+test("o que li e não gostei segura os parecidos", () => {
+  const items = [item("Ruim", "Fulano", { genre: "Terror" }), item("Ruim 2", "Fulano", { genre: "Terror", addedAt: 9 }), item("Neutro", "Sicrano")];
+  const next = nextReads(items, [{ bookId: "Ruim", score: 10 }]);
+  expect(next.map((n) => n.title)).toEqual(["Neutro", "Ruim 2"]);
+  expect(next[1]!.fits).toBe(false);
 });

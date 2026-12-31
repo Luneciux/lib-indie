@@ -278,7 +278,7 @@ test("quiz por capítulo, perguntas de quem leu e platina", async () => {
   const questions = [0, 1, 2, 3, 0].map((answer, n) => ({ text: `P${n}`, options: ["a", "b", "c", "d"], answer }));
   await saveGoal(db, "ana", bookId, { ...goal, chapters: 3, done: 1 });
   await expect(quizSpot(db, "ana", bookId, 2)).rejects.toThrow("marcar o capítulo");
-  await expect(quizSpot(db, "ana", bookId, 4)).rejects.toThrow("não está na sua trilha");
+  await expect(quizSpot(db, "ana", bookId, 4)).rejects.toThrow("não está na sua meta");
   await check("ana", { bookId, chapters: 2 });
   const spots = await Promise.all([1, 2, 3].map((n) => quizSpot(db, "ana", bookId, n)));
   await keepQuiz(db, spots[0]!.key, questions);

@@ -5,11 +5,12 @@ import { bibleRead, readerProfile, roadmap } from "@/db/schema";
 import { cleanThemes, GENRES } from "./genres";
 import { clean } from "./library";
 import { LOVED } from "./loved-books";
+import { cleanPicks } from "./reader-traits";
 import { PACES, SIZES, HABITS, type Answer } from "./reader-type";
 
 // O que a pessoa contou sobre o seu jeito de ler. Só ela vê, e guia as sugestões.
 
-export type TasteInput = { genres: string[]; themes: string[]; authors: string; pace: string; size: string; habit: string; loved: string[] | null; christian: boolean | null };
+export type TasteInput = { genres: string[]; themes: string[]; authors: string; pace: string; size: string; habit: string; loved: string[] | null; picks: string[] | null; christian: boolean | null };
 export type Taste = Omit<TasteInput, "authors"> & { authors: string[] };
 
 const MAX_AUTHORS = 5;
@@ -19,8 +20,8 @@ const known = (options: Answer[], value: string) => (options.some((o) => o.value
 export const getTaste = cache(async (db: Db, userId: string): Promise<Taste | null> => {
   const [found] = await db.select().from(readerProfile).where(eq(readerProfile.userId, userId));
   if (!found) return null;
-  const { genres, themes, authors, pace, size, habit, loved, christian } = found;
-  return { genres, themes, authors, pace, size, habit, loved, christian };
+  const { genres, themes, authors, pace, size, habit, loved, picks, christian } = found;
+  return { genres, themes, authors, pace, size, habit, loved, picks, christian };
 });
 
 /** A leitura bíblica aparece para quem marcou cristianismo. Quem não respondeu, mas já usa, continua vendo. */
@@ -48,6 +49,13 @@ export async function saveLoved(db: Db, userId: string, chosen: string[]) {
   await db.insert(readerProfile).values({ userId, loved, genres }).onConflictDoUpdate({ target: readerProfile.userId, set: { loved, genres } });
 }
 
+/** Os palpites novos entram junto dos antigos. No mesmo duelo, vale o último. */
+export async function savePicks(db: Db, userId: string, chosen: string[]) {
+  const before = await getTaste(db, userId);
+  const picks = cleanPicks([...(before?.picks ?? []), ...(Array.isArray(chosen) ? chosen : [])]);
+  await db.insert(readerProfile).values({ userId, picks }).onConflictDoUpdate({ target: readerProfile.userId, set: { picks } });
+}
+
 const cleanLoved = (value: unknown) => LOVED.filter((b) => Array.isArray(value) && value.includes(b.id)).map((b) => b.id);
 
 export async function saveTaste(db: Db, userId: string, input: TasteInput) {
@@ -61,6 +69,7 @@ export async function saveTaste(db: Db, userId: string, input: TasteInput) {
     size: known(SIZES, input.size),
     habit: known(HABITS, input.habit),
     loved: cleanLoved(input.loved),
+    ...(Array.isArray(input.picks) && { picks: cleanPicks(input.picks) }),
     ...(typeof input.christian === "boolean" && { christian: input.christian }),
     updatedAt: new Date(),
   };
