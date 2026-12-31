@@ -74,6 +74,12 @@ export const NEWS: News[] = [
 
 export const idOf = (n: News) => `${n.day} ${n.title}`;
 
+/** As últimas para a apresentação. Da leitura bíblica entra só uma, para mostrar um pouco de tudo. */
+export function latestNews(news = NEWS, most = 3) {
+  const bible = news.find((n) => n.bible);
+  return news.filter((n) => n.href !== "/novidades" && (!n.bible || n === bible)).slice(0, most);
+}
+
 /** As novidades de cada dia, do mais novo para o mais antigo. */
 export function newsByDay(news = NEWS) {
   const days = new Map<string, News[]>();
