@@ -8,7 +8,7 @@ import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
 import * as reads from "@/lib/reading";
 import { booksIn, firstPeriod, monthsOf, periodName, periodsOf, summarize, type RetroBook } from "@/lib/retro";
-import { getRetroBooks, getRetroCard, getYearShelf, saveYear } from "@/lib/retro-books";
+import { getHomeBooks, getRetroBooks, getYearShelf, pickMemory, saveYear } from "@/lib/retro-books";
 
 const book = (title: string, months: string[], more: Partial<RetroBook> = {}): RetroBook => ({
   id: title, title, author: "", coverUrl: null, genre: "", score: null, months, hidden: false, ...more,
@@ -59,9 +59,9 @@ test("livros lidos: uma vez por obra, no mês de São Paulo, sem o que ainda lei
 
   const books = await getRetroBooks(db, "ana");
   // O cartão do início nunca mostra livro escondido.
-  expect((await getRetroCard(db, "bia"))).toBeNull();
+  expect((await getHomeBooks(db, "bia"))).toEqual({ retro: null, pile: null, memory: null });
   await db.update(schema.book).set({ coverUrl: "/capa/1" });
-  const card = await getRetroCard(db, "ana");
+  const { retro: card } = await getHomeBooks(db, "ana");
   expect(card!.books.map((b) => b.title)).not.toContain("Diário");
   expect(card!.books.length).toBeGreaterThan(0);
 
@@ -113,4 +113,12 @@ test("escolher os do ano: marca os novos, tira os outros, e quem está lendo con
   expect((await db.select().from(schema.readYear)).map((r) => r.bookId)).toEqual([fresh!.id]);
   await expect(saveYear(db, "ana", 1999, [])).rejects.toThrow("Ano inválido.");
   expect(untouched).toBeDefined();
+});
+
+test("lembrança: um ano atrás, depois um ano que passou, depois nota alta", () => {
+  const [exact, past, loved, dull] = [book("A", ["2025-12"]), book("B", ["2024"]), book("C", ["2026-03"], { score: 92 }), book("D", ["2026-04"], { score: 60 })];
+  expect(pickMemory([dull, loved, past, exact], "2026-12-31")).toMatchObject({ book: { title: "A" }, top: "Há um ano" });
+  expect(pickMemory([dull, loved, past], "2026-12-31")).toMatchObject({ book: { title: "B" }, text: "Você leu em 2024" });
+  expect(pickMemory([dull, loved], "2026-12-31")).toMatchObject({ book: { title: "C" }, text: "Você deu nota 9,2" });
+  expect(pickMemory([dull], "2026-12-31")).toBeNull();
 });

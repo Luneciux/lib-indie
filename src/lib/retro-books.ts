@@ -1,9 +1,12 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { reading, readYear, review } from "@/db/schema";
+import { pagesKey, storedPages } from "./book-pages";
+import { today } from "./dates";
 import { getShelf, UserError } from "./library";
 import { setRead } from "./reading";
 import { booksIn, firstPeriod, monthsOf, periodsOf, YEARS_BACK, type RetroBook } from "./retro";
+import { formatScore } from "./review-score";
 import { groupWorks } from "./title";
 
 const monthOf = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
@@ -28,6 +31,7 @@ async function getWorks(db: Db, userId: string) {
     const covered = copies.find((c) => c.coverUrl);
     return {
       copies: copies.map((c) => c.id),
+      keys: copies.map(({ title, author, isbn }) => ({ title, author, isbn })),
       done,
       said,
       reading: readings.some((r) => mine(r) && !r.at),
@@ -78,11 +82,51 @@ export async function saveYear(db: Db, userId: string, year: number, picked: str
   });
 }
 
-/** O ano em que a retrospectiva abre e três capas dele, as de nota maior primeiro. Os escondidos não contam. */
-export async function getRetroCard(db: Db, userId: string) {
-  const books = (await getRetroBooks(db, userId)).filter((b) => !b.hidden);
-  const year = firstPeriod(periodsOf(books, thisMonth()), thisMonth());
-  if (!year || year === "tudo") return null;
-  const best = booksIn(books, year).filter((b) => b.coverUrl).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  return { year, books: best.slice(0, 3).map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl })) };
+/** Páginas de um livro que nenhum catálogo soube dizer. */
+const USUAL_PAGES = 250;
+
+export type Pile = { year: string; books: { id: string; title: string; author: string; pages: number }[]; pages: number; /** Algum livro entrou com o tamanho comum. */ guessed: boolean };
+
+/** Um livro para lembrar: de um ano atrás, de um ano que já passou ou um de que gostei muito. Muda a cada dia. */
+export function pickMemory(books: RetroBook[], day: string) {
+  const [year, month] = [Number(day.slice(0, 4)), day.slice(0, 7)];
+  const back = (b: RetroBook) => b.months.filter((m) => m.length === 7 && m.slice(5) === month.slice(5) && Number(m.slice(0, 4)) < year).sort().at(-1);
+  const old = (b: RetroBook) => b.months.filter((m) => m && Number(m.slice(0, 4)) < year).sort().at(-1);
+  const seed = Math.floor(Date.parse(`${day}T12:00:00Z`) / 86_400_000);
+  const groups = [books.filter(back), books.filter(old), books.filter((b) => (b.score ?? 0) >= 80)];
+  const group = groups.find((g) => g.length);
+  if (!group) return null;
+  const book = group[seed % group.length]!;
+  const [then, past] = [back(book), old(book)];
+  const years = then ? year - Number(then.slice(0, 4)) : 0;
+  if (years) return { book, top: years === 1 ? "Há um ano" : `Há ${years} anos`, text: "você terminou este" };
+  if (past) return { book, top: "Lembra deste?", text: `Você leu em ${past.slice(0, 4)}` };
+  return { book, top: "Lembra deste?", text: `Você deu nota ${formatScore(book.score!)}` };
+}
+
+const face = ({ id, title, author, coverUrl }: RetroBook) => ({ id, title, author, coverUrl });
+
+/** O que a tela inicial mostra do que já li: o cartão da retrospectiva, a pilha do ano e uma lembrança. Os escondidos não contam. */
+export async function getHomeBooks(db: Db, userId: string) {
+  const works = (await getWorks(db, userId)).filter((w) => w.done.length && !w.book.hidden);
+  const books = works.map((w) => w.book);
+  const found = firstPeriod(periodsOf(books, thisMonth()), thisMonth());
+  const year = found === "tudo" ? null : found;
+  const mine = year ? booksIn(books, year) : [];
+  const best = mine.filter((b) => b.coverUrl).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const memory = pickMemory(books.filter((b) => b.coverUrl), today());
+
+  const keys = new Map(works.map((w) => [w.book.id, w.keys]));
+  const known = await storedPages(db, mine.flatMap((b) => keys.get(b.id)!));
+  const sized = mine.map((b) => ({ id: b.id, title: b.title, author: b.author, found: keys.get(b.id)!.map((k) => known.get(pagesKey(k))?.count).find(Boolean) }));
+  const pile: Pile | null =
+    year && mine.length > 1
+      ? {
+          year,
+          books: sized.map(({ found, ...b }) => ({ ...b, pages: found ?? USUAL_PAGES })),
+          pages: sized.reduce((n, b) => n + (b.found ?? USUAL_PAGES), 0),
+          guessed: sized.some((b) => !b.found),
+        }
+      : null;
+  return { retro: year ? { year, books: best.slice(0, 3).map(face) } : null, pile, memory: memory && { ...memory, book: face(memory.book) } };
 }

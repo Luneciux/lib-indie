@@ -26,7 +26,8 @@ import { ReadingRow } from "@/components/reading-row";
 import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
 import { WishReel } from "@/components/wish-reel";
-import { Showcase } from "@/components/showcase";
+import { Showcase, type ShowcaseItem } from "@/components/showcase";
+import { YearPile } from "@/components/year-pile";
 import { getDb } from "@/db";
 import { getChallengeInvites, getWeek } from "@/lib/checkins";
 import { getGoals } from "@/lib/goals";
@@ -35,7 +36,8 @@ import { getLoanNotices } from "@/lib/lending";
 import { booksMissingInfo, booksMissingIsbn, getNotices } from "@/lib/library";
 import { Recommended } from "@/components/recommended";
 import { friendsOfMine, recommendations } from "@/lib/friends";
-import { getRetroCard } from "@/lib/retro-books";
+import { getHomeBooks } from "@/lib/retro-books";
+import { favoriteCard, raffleCard, streakCard, todayCard, weave, type HomeCard } from "@/lib/home-cards";
 import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { getSetup } from "@/lib/setup";
@@ -61,7 +63,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!setup.ready) redirect("/casa");
   // Uma vez para cada conta, também as que já existiam.
   if (!taste) redirect("/leitor");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, retro] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, { retro, pile, memory }] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -77,7 +79,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getChallengeInvites(getDb(), user.id),
     getGoals(getDb(), user.id),
     getRoadmaps(getDb(), user.id),
-    getRetroCard(getDb(), user.id),
+    getHomeBooks(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -111,6 +113,16 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   const away = items.filter((b) => b.withWhom && !b.withMe);
   const recent = [...items].sort((a, b) => b.addedAt - a.addedAt);
   const showcase = groupCopies(recent.filter((b) => b.coverUrl)).slice(0, 9);
+  const favorite = await favoriteCard(getDb(), user.id, items);
+  const cards = [
+    todayCard(plans),
+    retro && { kind: "retro" as const, ...retro },
+    raffleCard(readShelf, items),
+    streakCard(week),
+    favorite,
+    // O mesmo livro não aparece em dois cartões.
+    memory && !(favorite?.kind === "favorito" && favorite.book.id === memory.book.id) && { kind: "lembranca" as const, ...memory },
+  ].filter((c): c is HomeCard => Boolean(c));
   // Os que ainda estão na fila da busca automática não entram.
   const bare = items.filter((b) => b.isMine && !b.coverUrl && !missing.some((m) => m.id === b.id));
 
@@ -126,7 +138,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       block
       hero={
         showcase.length >= 3 && (
-          <Showcase retro={retro} books={showcase.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
+          <Showcase items={weave<ShowcaseItem, ShowcaseItem>(cards, showcase.map(({ id, title, author, coverUrl }) => ({ kind: "livro", id, title, author, coverUrl })))} />
         )
       }
       title={<Greeting name={user.name} />}
@@ -144,6 +156,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       )}
       <PlansToday plans={plans} />
       {taste.loved === null && <LovedInvite />}
+      {pile && <YearPile pile={pile} />}
       <Tools bible={bible} />
       <InstallCard />
       <Link href="/buscar" className="button main">
