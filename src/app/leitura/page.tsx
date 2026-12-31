@@ -9,7 +9,7 @@ import { Sheet } from "@/components/sheet";
 import { YearSquares } from "@/components/year-squares";
 import { StreakCard } from "@/components/streak-card";
 import { getDb } from "@/db";
-import { badgesOf, levelOf } from "@/lib/badges";
+import { badgesOf } from "@/lib/badges";
 import { getChallengeInvites, getChallenges, getCircle, getFeed, getReadDays, getStats, getWeek } from "@/lib/checkins";
 import { addDays, formatDay, today } from "@/lib/dates";
 import { getGoals } from "@/lib/goals";
@@ -37,7 +37,6 @@ export default async function Leitura() {
     getReadDays(db, user.id, addDays(today(), -370)),
     showsBible(db, user.id),
   ]);
-  const level = levelOf(stats.points);
   const badges = badgesOf(stats);
   const won = badges.reduce((n, b) => n + b.level, 0);
   const total = badges.reduce((n, b) => n + b.tiers.length, 0);
@@ -46,19 +45,9 @@ export default async function Leitura() {
     <Screen block back="/" title="Leitura em grupo" tagline="Leia, marque o dia e mantenha a sequência">
       <ChallengeInvites invites={invites} />
       <StreakCard me={user.id} week={week} books={readingOf(shelf).map(({ readingId, title }) => ({ id: readingId!, title }))} goals={goals} />
-      <section className="card level">
-        <p className="big-score">{level.level}</p>
-        <div>
-          <b>Nível {level.level}</b>
-          <progress max={level.to - level.from} value={stats.points - level.from} aria-label="Caminho até o próximo nível" />
-          <small>
-            {stats.points.toLocaleString("pt-BR")} pontos. Faltam {(level.to - stats.points).toLocaleString("pt-BR")} para o nível {level.level + 1}
-          </small>
-        </div>
-        <Sheet title="Escolha o livro" trigger="Nova meta de leitura" triggerClass="button quiet">
-          <GoalPicker books={shelf.filter((b) => !goals.some((g) => g.bookId === b.readingId)).sort((a, b) => Number(b.reading) - Number(a.reading)).map((b) => ({ id: b.readingId ?? b.id, title: b.title, author: b.author, coverUrl: b.coverUrl, reading: b.reading }))} />
-        </Sheet>
-      </section>
+      <Sheet title="Escolha o livro" trigger="Nova meta de leitura" triggerClass="button quiet">
+        <GoalPicker books={shelf.filter((b) => !goals.some((g) => g.bookId === b.readingId)).sort((a, b) => Number(b.reading) - Number(a.reading)).map((b) => ({ id: b.readingId ?? b.id, title: b.title, author: b.author, coverUrl: b.coverUrl, reading: b.reading }))} />
+      </Sheet>
 
       <YearSquares today={today()} days={days} />
 

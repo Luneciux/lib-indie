@@ -975,7 +975,7 @@ details.outside { width: 100%; text-align: left; }
 .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 .stats .card { gap: .1rem; }
-.stats b { font-size: 2rem; font-weight: 650; line-height: 1.15; letter-spacing: -.02em; }
+.stats .card > b { font-size: 2rem; font-weight: 650; line-height: 1.15; letter-spacing: -.02em; }
 .columns { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); height: 11rem; }
 .columns li { position: relative; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
 .columns i { width: min(1.4rem, calc(100% - 2px)); height: calc((100% - 2rem) * var(--n) / var(--top)); border-radius: 4px 4px 0 0; background: var(--main); }
@@ -1418,7 +1418,6 @@ progress.thick { height: .55rem; margin: 0; }
 .account-photo img { object-fit: cover; }
 .numbers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: 0; padding: 0; list-style: none; }
 .numbers b { font-size: 1.15rem; }
-.level > .pair { grid-column: 1 / -1; }
 @media (min-width: 56rem) { .year-foot + .button { justify-self: start; } }
 .my-essays { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
 .my-essays .card { grid-template-columns: 4rem minmax(0, 1fr); align-items: start; text-decoration: none; }

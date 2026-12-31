@@ -19,7 +19,7 @@ export function Ranking({ me, scores, metric, one, many }: Props) {
           <span className="who">
             <b>{p.id === me ? "Você" : p.name}</b>
             <small>
-              {p.points.toLocaleString("pt-BR")} {p.points === 1 ? one : many}, nível {p.level}
+              {p.points.toLocaleString("pt-BR")} {p.points === 1 ? one : many}
             </small>
             {p.detail && <small>{p.detail}</small>}
             <i style={{ width: `${(p.points / top) * 100}%` }} />

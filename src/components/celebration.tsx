@@ -1,14 +1,21 @@
 import type { CheckinResult } from "@/app/actions";
+import { LevelFire } from "./level-tile";
 import { Medal } from "./medal";
 
-/** O que aparece depois do check-in: a sequência e as badges que vieram com ele. */
+/** O que aparece depois do check-in: a sequência, o XP, o nível novo e as badges que vieram com ele. */
 export function Celebration({ result }: { result: CheckinResult }) {
-  const { streak = 0, badges = [], points = 0, goalMet } = result;
+  const { streak = 0, badges = [], points = 0, levelUp, goalMet } = result;
   return (
     <div className="celebration" role="status">
       <p className="big-score">{streak || "✓"}</p>
       <h2>{streak > 1 ? `${streak} dias seguidos lendo` : streak === 1 ? "Primeiro dia da sequência" : "Check-in feito"}</h2>
-      {(goalMet || points > 0) && <p>{[goalMet && "Meta do dia batida", points > 0 && `+${points} pontos`].filter(Boolean).join(", ")}</p>}
+      {(goalMet || points > 0) && <p>{[goalMet && "Meta do dia batida", points > 0 && `+${points} XP`].filter(Boolean).join(", ")}</p>}
+      {levelUp && (
+        <p className="level-up">
+          <LevelFire level={levelUp} />
+          <b>Subiu para o nível {levelUp}</b>
+        </p>
+      )}
       {badges.length > 0 && (
         <>
           <p>{badges.length === 1 ? "Você ganhou uma badge" : `Você ganhou ${badges.length} badges`}</p>

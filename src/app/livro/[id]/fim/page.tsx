@@ -61,7 +61,7 @@ export default async function Fim({ params }: { params: Promise<{ id: string }> 
           {book.title}
           {finish.day !== today() && <small>Em {formatDay(finish.day)}</small>}
         </p>
-        {finish.points > 0 && <p className="finish-points">+{finish.points} pontos</p>}
+        {finish.points > 0 && <p className="finish-points">+{finish.points} XP</p>}
         <ul className="finish-numbers">
           {numbers.map((x) => (
             <li key={x.label}>

@@ -136,8 +136,8 @@ export function ClearForm({ parts, tudo, hoje }: { parts: readonly Part[]; tudo:
               : lost === "falhou"
                 ? "Não deu para calcular os pontos que você perde."
                 : lost.points || lost.badges.length
-                ? `Você perde ${[lost.points && `${lost.points.toLocaleString("pt-BR")} ${lost.points === 1 ? "ponto" : "pontos"}`, lost.badges.length && `${lost.badges.length === 1 ? "o nível atual da badge" : "o nível atual das badges"} ${lost.badges.map((b) => b.name).join(", ")}`].filter(Boolean).join(" e ")}.`
-                : "Você não perde pontos nem badges."}{" "}
+                ? `Você perde ${[lost.points && `${lost.points.toLocaleString("pt-BR")} XP`, lost.badges.length && `${lost.badges.length === 1 ? "o nível atual da badge" : "o nível atual das badges"} ${lost.badges.map((b) => b.name).join(", ")}`].filter(Boolean).join(" e ")}.`
+                : "Você não perde XP nem badges."}{" "}
             Não dá para desfazer.
           </p>
         )}

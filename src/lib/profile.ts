@@ -6,7 +6,6 @@ import { essaysOf } from "./essays";
 import { checkFace } from "./face";
 import { friendsOfMine, getFamilyBooks, getFriendBooks } from "./friends";
 import { clean, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
-import { average } from "./review-score";
 
 export const MAX_ABOUT = 200;
 
@@ -63,7 +62,6 @@ export async function getProfile(db: Db, viewerId: string, id: string) {
   if (!account || !books) return null;
   const { email, about, photoId, accountImage, ...rest } = account;
   const ownPhoto = photoId !== null || isCharacter(account.image);
-  const scores = books.read.flatMap((b) => b.score ?? []);
   const genres = new Map<string, number>();
   const done = books.read.filter((b) => !b.reading);
   for (const { genre } of done.length ? done : books.has) if (genre) genres.set(genre, (genres.get(genre) ?? 0) + 1);
@@ -83,7 +81,6 @@ export async function getProfile(db: Db, viewerId: string, id: string) {
     families: household.families.filter((f) => f.members.some((m) => m.id === id)).map((f) => f.name),
     books: { ...books, read: done },
     reading: books.read.filter((b) => b.reading),
-    average: average(scores),
     genres: [...genres].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name),
   };
 }

@@ -1,7 +1,7 @@
 import { and, eq, gte } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, checkin } from "@/db/schema";
-import { badgesOf, levelOf } from "./badges";
+import { badgesOf, levelOf, POINTS } from "./badges";
 import { getStats, ofBible, type ReadDay } from "./checkins";
 import { addDays, today } from "./dates";
 
@@ -24,24 +24,36 @@ export async function getDaysByKind(db: Db, userId: string, from: string) {
   return { bible: [...days.bible.values()], books: [...days.books.values()] };
 }
 
-/** Nível, sequência, badges e quadradinhos. */
-export async function getActivity(db: Db, id: string) {
+/** Nível, sequência, badges e quadradinhos. As badges de empréstimo só vão para a família, que já vê os empréstimos. */
+export async function getActivity(db: Db, id: string, { family = true } = {}) {
   const now = today();
   const [stats, days] = await Promise.all([
     getStats(db, id),
     getDaysByKind(db, id, addDays(now, -370)),
   ]);
-  const badges = badgesOf(stats);
+  const badges = badgesOf(stats).filter((b) => family || !b.loans);
+  const [day, goal, chapter] = [stats.days * POINTS.day, stats.goals * POINTS.goal, stats.chapters * POINTS.chapter];
   return {
     today: now,
     level: levelOf(stats.points),
     points: stats.points,
+    /** De onde veio o XP. */
+    xp: [
+      { label: "Dia lido", each: POINTS.day, sum: day },
+      { label: "Meta do dia batida", each: POINTS.goal, sum: goal },
+      { label: "Capítulo marcado", each: POINTS.chapter, sum: chapter },
+      { label: "Livro terminado", each: POINTS.book, sum: stats.points - day - goal - chapter },
+    ],
     streak: stats.streak,
     best: stats.best,
     challenges: stats.challenges,
     wins: stats.wins,
     days,
     badges: badges.filter((b) => b.level).sort((a, b) => b.level - a.level),
+    /** As que ainda não começou. */
+    toWin: badges.filter((b) => b.now === 0),
+    /** Começou, mas falta para a primeira. */
+    started: badges.filter((b) => b.now > 0 && !b.level),
     won: badges.reduce((n, b) => n + b.level, 0),
   };
 }

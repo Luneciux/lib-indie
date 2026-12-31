@@ -858,7 +858,7 @@ export async function deleteEssay(_: Result, form: FormData): Promise<Result> {
 
 // ---- Check-ins e disputas de leitura ----
 
-export type CheckinResult = Result & { streak?: number; badges?: Won[]; points?: number; goalMet?: boolean };
+export type CheckinResult = Result & { streak?: number; badges?: Won[]; points?: number; levelUp?: number; goalMet?: boolean };
 
 export async function saveCheckin(input: checkins.CheckinInput): Promise<CheckinResult> {
   let saved: CheckinResult = {};

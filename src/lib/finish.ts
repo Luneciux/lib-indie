@@ -2,14 +2,13 @@ import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import type { Db } from "@/db";
 import { checkin, reading } from "@/db/schema";
 import { badgesOf, newBadges, POINTS, wonByKey } from "./badges";
-import { dayCheckinId, deleteCheckin, getStats, getWeek } from "./checkins";
+import { dayCheckinId, deleteCheckin, FINISHED_NOTE, getStats, getWeek } from "./checkins";
 import { dayOf, today } from "./dates";
 import { getBook, UserError } from "./library";
 import { getCopies } from "./reading";
 
 // Terminar um livro: a leitura fecha, o dia entra na sequência e as badges ficam guardadas para a festa.
 
-const NOTE = "Terminei o livro";
 /** Quem nunca marcou nada do livro ganha uma leitura que começa um instante antes do fim. */
 const INSTANT = 1;
 /** Dois toques seguidos no botão são um fim só. */
@@ -40,7 +39,7 @@ export async function finishBook(db: Db, userId: string, bookId: string) {
   }
 
   const id = finishCheckinId(userId, read, now);
-  await db.insert(checkin).values({ id, userId, bookId: read, day: today(), note: NOTE }).onConflictDoNothing();
+  await db.insert(checkin).values({ id, userId, bookId: read, day: today(), note: FINISHED_NOTE }).onConflictDoNothing();
   const won = newBadges(before, badgesOf(await getStats(db, userId)));
   if (won.length) await db.update(checkin).set({ won: won.map((b) => b.key) }).where(eq(checkin.id, id));
 }

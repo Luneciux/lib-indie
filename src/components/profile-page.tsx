@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
 import { getDb } from "@/db";
-import { formatDate } from "@/lib/dates";
-import { excerpt } from "@/lib/essays";
 import { getProfile, getProfileEssays } from "@/lib/profile";
 import { getActivity } from "@/lib/profile-activity";
-import { formatScore } from "@/lib/review-score";
 import { getTaste, showsBible } from "@/lib/taste";
 import { Avatar } from "./avatar";
-import { BadgeGrid } from "./badge-grid";
-import { Cover } from "./cover";
+import { BadgeGrid, BadgesToWin } from "./badge-grid";
+import { EssayList } from "./essay-list";
+import { LevelTile } from "./level-tile";
 import { MoreList } from "./more-list";
 import { BookOf, KINDS } from "./person-books";
 import { ProfileEditor } from "./profile-editor";
@@ -20,6 +19,8 @@ import { SignOut } from "./sign-out";
 import { YearSquares } from "./year-squares";
 
 const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
+/** Quantas resenhas aparecem sem pedir para ver todas. */
+const LATEST = 3;
 const EMPTY = {
   read: "Nenhum livro marcado como lido ainda.",
   wants: "Nada na lista de quero ler ainda.",
@@ -31,7 +32,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
   const db = getDb();
   const p = await getProfile(db, viewerId, id);
   if (!p) notFound();
-  const [game, essays] = await Promise.all([getActivity(db, id), getProfileEssays(db, viewerId, p)]);
+  const [game, essays] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p)]);
   const first = p.name.split(" ")[0]!;
   const numbers = [
     { label: game.streak === 1 ? "dia seguido" : "dias seguidos", value: game.streak },
@@ -41,7 +42,6 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
   ].filter((n) => n !== false);
   const stats = [
     { label: p.books.read.length === 1 ? "livro lido" : "livros lidos", value: p.books.read.length },
-    { label: "nota média", value: p.average === null ? "–" : formatScore(p.average) },
     { label: "quer ler", value: p.books.wants.length },
     { label: p.books.has.length === 1 ? "livro na estante" : "livros na estante", value: p.books.has.length },
   ];
@@ -78,23 +78,21 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
       }
     >
       <section className="stats" aria-label="Números">
-        {stats.map((s) => (
-          <p key={s.label} className="card">
-            <b>{s.value}</b>
-            <small>{s.label}</small>
-          </p>
+        {stats.map((s, i) => (
+          <Fragment key={s.label}>
+            {i === 1 && <LevelTile level={game.level} points={game.points} xp={game.xp} name={p.isMe ? undefined : first} />}
+            <p className="card">
+              <b>{s.value}</b>
+              <small>{s.label}</small>
+            </p>
+          </Fragment>
         ))}
       </section>
 
       {p.isMe && <ReaderCard taste={await getTaste(db, id)} />}
 
-      <section className="card level">
-        <p className="big-score">{game.level.level}</p>
-        <div>
-          <b>Nível {game.level.level}</b>
-          <progress max={game.level.to - game.level.from} value={game.points - game.level.from} aria-label="Caminho até o próximo nível" />
-          <small>{game.points.toLocaleString("pt-BR")} pontos de leitura</small>
-        </div>
+      <section className="card">
+        <h2>Ritmo de leitura</h2>
         <ul className="numbers">
           {numbers.map((n) => (
             <li key={n.label}>
@@ -138,37 +136,23 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
       )}
 
       {(p.isMe || game.won > 0) && (
-        <section className="group">
+        <section className="group" id="badges">
           <h2>{game.won === 1 ? "1 badge" : `${game.won} badges`}</h2>
           {game.won > 0 ? <BadgeGrid badges={game.badges} name={p.isMe ? undefined : first} /> : <p className="hint">As que você ganhar lendo aparecem aqui.</p>}
-          {p.isMe && (
-            <Link href="/leitura#badges" className="button quiet">
-              Ver as que faltam
-            </Link>
-          )}
+          {p.isMe && <BadgesToWin badges={[...game.started, ...game.toWin]} />}
         </section>
       )}
 
       {(p.isMe || essays.length > 0) && (
         <section className="group">
-          <h2>{essays.length === 1 ? "1 resenha" : essays.length ? `${essays.length} resenhas` : "Resenhas"}</h2>
+          <h2>{essays.length > LATEST ? "Últimas resenhas" : "Resenhas"}</h2>
           {essays.length === 0 && <p className="hint">Abra um livro que você leu e conte o que achou, em texto ou áudio.</p>}
-          <ul className="my-essays">
-            {essays.map((e) => (
-              <li key={e.bookId}>
-                <Link href={e.href} className="card">
-                  <Cover title={e.book.title} author={e.book.author} url={e.book.coverUrl} />
-                  <span>
-                    <b>{e.title}</b>
-                    <small>
-                      {e.book.title}, {formatDate(e.createdAt)}
-                    </small>
-                    <span>{excerpt(e.body, 140)}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <EssayList essays={essays.slice(0, LATEST)} />
+          {essays.length > LATEST && (
+            <Sheet title={p.isMe ? "Suas resenhas" : `Resenhas de ${first}`} trigger={`Ver as ${essays.length} resenhas`} triggerClass="button quiet">
+              <EssayList essays={essays} />
+            </Sheet>
+          )}
         </section>
       )}
 
