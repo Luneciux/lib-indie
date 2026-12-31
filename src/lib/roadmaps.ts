@@ -119,6 +119,12 @@ export async function updateRoadmap(db: Db, userId: string, id: string, input: P
   await db.update(roadmap).set(values).where(mine(userId, id));
 }
 
+/** Só adianta: um plano que já começou não muda. */
+export async function startRoadmapNow(db: Db, userId: string, id: string) {
+  const plan = await requirePlan(db, userId, id);
+  if (plan.startsOn > now()) await db.update(roadmap).set({ startsOn: now() }).where(mine(userId, id));
+}
+
 export const deleteRoadmap = (db: Db, userId: string, id: string) => db.delete(roadmap).where(mine(userId, id));
 
 export async function addPlanBooks(db: Db, userId: string, id: string, choices: PlanChoice[]) {

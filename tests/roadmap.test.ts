@@ -1,4 +1,7 @@
 import { expect, test } from "vitest";
+import { planMap } from "@/lib/bible-map";
+import { STORIES } from "@/lib/bible-stories";
+import { MOMENTS } from "@/lib/bible-timeline";
 import { BIBLE, bibleToday, chapterNames, chaptersOf, type BiblePlan } from "@/lib/bible";
 import { addDays, daysText, defaultEnd, defaultStart, EVERY_DAY, isDay, nthDay, readingDays } from "@/lib/plan-days";
 import { balance, booksEnd, booksFit, booksToday, usualPages, type PlanBook } from "@/lib/roadmap";
@@ -81,13 +84,22 @@ test("na ordem dos acontecimentos entra cada capítulo da Bíblia, uma vez só",
   expect(keys.at(-1)).toBe("ap 22");
 });
 
+test("todo momento tem explicação, e na ordem da Bíblia nenhum capítulo fica de fora do mapa", () => {
+  expect(MOMENTS.map((m) => m.id).sort()).toEqual(Object.keys(STORIES).sort());
+  const all = { books: BIBLE.map((b) => b.id), again: false, startsOn: "2027-01-01", today: "2027-01-01", due: [] };
+  for (const timeline of [true, false]) expect(planMap({ ...all, timeline }, []).reduce((n, e) => n + e.total, 0)).toBe(1326);
+});
+
 test("o plano cronológico diz o momento, só com os livros escolhidos e sem o que já foi lido", () => {
   const p = bibleToday({ ...plan, books: ["2sm", "sl"], timeline: true }, [{ book: "2sm", chapter: 1, day: null }, { book: "2sm", chapter: 2, day: "2027-01-01" }], "2027-01-01");
   expect(p.today[0]).toMatchObject({ book: "sl", chapter: 90 });
   expect(p.total).toBe(24 + 150 - 1);
-  const fall = p.moments!.find((m) => m.title.startsWith("O pecado"))!;
-  expect(fall.chapters).toMatch(/^2 Samuel 11 e 12, Salmos 51, Salmos 32/);
-  expect(p.moments!.reduce((n, m) => n + m.done, 0)).toBe(1);
+  const map = planMap({ books: ["2sm", "sl"], timeline: true, again: false, startsOn: "2027-01-01", today: "2027-01-01", due: p.today }, [{ book: "2sm", chapter: 1, day: null }, { book: "2sm", chapter: 2, day: "2027-01-01" }]);
+  const moments = map.flatMap((e) => e.moments);
+  expect(moments.find((m) => m.id === "bateseba")!.runs.map((r) => `${r.name} ${r.chapters.map((c) => c.chapter)}`)).toEqual(["2 Samuel 11,12", "Salmos 51,32,6,38"]);
+  expect(moments.find((m) => m.id === "hebrom")!.runs[0]!.chapters.map((c) => c.state)).toEqual(["lido", "hoje", "falta", "falta"]);
+  expect(map.reduce((n, e) => n + e.total, 0)).toBe(174);
+  expect(moments.every((m) => m.story)).toBe(true);
 });
 
 test("Antigo e Novo juntos terminam juntos, e cada um na sua ordem", () => {

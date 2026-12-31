@@ -730,6 +730,10 @@ export async function markPassage(slices: Slice[], done: boolean): Promise<Resul
   );
 }
 
+export async function markPassages(passages: { book: string; chapters: number[] }[], mark: "hoje" | "desfazer"): Promise<Result> {
+  return run((userId) => bibleReads.markPassages(getDb(), userId, passages.map((p) => ({ book: String(p.book), chapters: p.chapters.map(Number) })), mark === "desfazer" ? "desfazer" : "hoje"));
+}
+
 export async function setBibleBooks(read: string[], unread: string[]): Promise<Result> {
   return run((userId) => bibleReads.setBibleBooks(getDb(), userId, read.map(String), unread.map(String)));
 }
@@ -747,6 +751,11 @@ export async function updatePlan(id: string, settings: plans.PlanSettings): Prom
   const result = await run((userId) => plans.updateRoadmap(getDb(), userId, id, settings));
   if (result.error) return result;
   redirect(`/planos/${id}`);
+}
+
+/** O plano que ia começar outro dia começa hoje. */
+export async function startPlanNow(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => plans.startRoadmapNow(getDb(), userId, field(form, "id")));
 }
 
 export async function deletePlan(_: Result, form: FormData): Promise<Result> {

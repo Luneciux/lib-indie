@@ -3,6 +3,7 @@ import { Cover } from "@/components/cover";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { formatDay } from "@/lib/dates";
+import { planKind } from "@/lib/plan-kind";
 import { getRoadmaps, isOver } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
 import { showsBible } from "@/lib/taste";
@@ -16,19 +17,22 @@ export default async function Planos() {
         <ul className="plans">
           {plans.map((p) => {
             const [done, total] = [(p.books?.read ?? 0) + (p.bible?.done ?? 0), (p.books?.total ?? 0) + (p.bible?.total ?? 0)];
+            const kind = planKind(p);
             const started = p.today >= p.startsOn;
             return (
               <li key={p.id}>
                 <Link href={`/planos/${p.id}`} className="card">
                   <span>
                     <b>{p.name}</b>
+                    <span>{kind.title}</span>
+                    {kind.text && <small>{kind.text}</small>}
                     <small>
                       {isOver(p)
                         ? "Terminado"
                         : [
                             !started && `Começa em ${formatDay(p.startsOn)}`,
                             p.books && `${p.books.done.length} de ${p.items.length} ${p.items.length === 1 ? "livro" : "livros"}`,
-                            p.bible && `${p.bible.done} de ${p.bible.total} capítulos`,
+                            p.bible && `${p.bible.done.toLocaleString("pt-BR")} de ${p.bible.total.toLocaleString("pt-BR")} capítulos`,
                           ]
                             .filter(Boolean)
                             .join(" · ")}
