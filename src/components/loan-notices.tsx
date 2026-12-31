@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { leaveQueue, returnBook } from "@/app/actions";
+import { leaveQueue, lendBook, returnBook } from "@/app/actions";
 import type { LoanNotices as Notices } from "@/lib/lending";
 import { ActionForm } from "./action-form";
 import { Cover } from "./cover";
@@ -46,11 +46,11 @@ export function LoanNotices({ notices, me }: { notices: Notices; me: string }) {
       {notices.turns.map((b) => (
         <section key={b.id} className="card notice">
           <Due book={b} link={!b.friend}>
-            <h2>{b.friend ? `Você pediu ${b.title} para ${b.ownerName}` : `É a sua vez de ler ${b.title}`}</h2>
+            <h2>{b.friend || b.asked ? `Você pediu ${b.title} para ${b.ownerName}` : `É a sua vez de ler ${b.title}`}</h2>
             <small>
-              {b.friend
+              {b.friend || b.asked
                 ? "O livro está livre. Combine com a pessoa, que marca o empréstimo quando entregar."
-                : `Está livre com ${b.ownerName}. Combine com a pessoa e marque o empréstimo na página do livro.`}
+                : `Está livre com ${b.ownerName}. Combine com a pessoa, que marca o empréstimo quando entregar.`}
             </small>
           </Due>
           <ActionForm action={leaveQueue} submit="Não quero mais" pendingLabel="Saindo…" tone="quiet" hidden={{ bookId: b.id }} />
@@ -60,10 +60,16 @@ export function LoanNotices({ notices, me }: { notices: Notices; me: string }) {
         <section key={b.id} className="card notice">
           <Due book={b}>
             <h2>
-              {b.first} quer ler {b.title}
+              {b.canLend ? `${b.first} pediu ${b.title} emprestado` : `${b.first} quer ler ${b.title}`}
             </h2>
-            <small>{b.more > 0 ? `E mais ${b.more} na fila. ` : ""}{b.holder ? `Agora está ${b.holderId === me ? "com você" : `com ${b.holder}`}.` : "O livro é seu e está em casa. Toque para emprestar."}</small>
+            <small>{b.more > 0 ? `E mais ${b.more} na fila. ` : ""}{b.holder ? `Agora está ${b.holderId === me ? "com você" : `com ${b.holder}`}.` : b.canLend ? "O livro está em casa. Quando entregar, marque aqui." : "O livro é seu e está em casa."}</small>
           </Due>
+          {b.canLend && (
+            <div className="answers">
+              <ActionForm action={leaveQueue} submit="Agora não" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: b.id, userId: b.firstId }} />
+              <ActionForm action={lendBook} submit="Emprestei" pendingLabel="Um instante…" hidden={{ bookId: b.id, borrower: `user:${b.firstId}` }} />
+            </div>
+          )}
         </section>
       ))}
     </>
