@@ -67,7 +67,7 @@ export const FEATURES: FeatureGroup[] = [
       { title: "Festa ao terminar", text: "Os dias, os minutos, os pontos e as badges de cada livro que você acaba, com sugestões do próximo." },
       { title: "Metas por livro", text: "Capítulos, minutos ou páginas por dia. O livro vira uma trilha.", href: "/leitura/meta" },
       { title: "Planos de leitura", text: "Escolha um ritmo, como um livro por semana. O app olha as páginas e diz quanto ler por dia. Os planos em andamento ficam no Início.", href: "/planos" },
-      { title: "Sorteio e pilha do ano", text: "No carrossel do Início, toque no ? para sortear um livro que você ainda não leu. Mais abaixo, os livros que leu no ano aparecem empilhados.", href: "/" },
+      { title: "Sorteio da próxima leitura", text: "No carrossel do Início, toque no ? para sortear um livro que você ainda não leu.", href: "/" },
       { title: "Bíblia por capítulo", text: "Um quadradinho por capítulo lido, e um plano só com o que falta, na ordem dos livros ou dos acontecimentos, com um mapa que explica cada época. Há também seis planos prontos, como o M'Cheyne. Aparece para quem marca cristianismo no perfil de leitor.", href: "/biblia" },
       { title: "Disputas", text: "Crie um grupo e escolha as regras: páginas, livros, metas, capítulos, leitura da Bíblia, quiz, avaliações ou resenhas. O placar fica só lá dentro.", href: "/leitura#disputas" },
       { title: "Quiz do livro", text: "Até cinco perguntas sobre o livro que você terminou. Quem chega primeiro escolhe: a IA do app cria, outra IA cria ou a pessoa escreve.", href: "/leitura/quiz" },

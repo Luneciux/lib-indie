@@ -27,7 +27,7 @@ import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
 import { WishReel } from "@/components/wish-reel";
 import { Showcase, type ShowcaseItem } from "@/components/showcase";
-import { YearPile } from "@/components/year-pile";
+// import { YearPile } from "@/components/year-pile";
 import { getDb } from "@/db";
 import { getChallengeInvites, getWeek } from "@/lib/checkins";
 import { getGoals } from "@/lib/goals";
@@ -63,7 +63,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!setup.ready) redirect("/casa");
   // Uma vez para cada conta, também as que já existiam.
   if (!taste) redirect("/leitor");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, { retro, pile, memory }] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, { retro, /* pile, */ memory }] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -156,7 +156,8 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       )}
       <PlansToday plans={plans} />
       {taste.loved === null && <LovedInvite />}
-      {pile && <YearPile pile={pile} />}
+      {/* A pilha do ano está guardada, a pedido, até ser repensada. Para voltar, descomente aqui e no import, e em { retro, memory }.
+      {pile && <YearPile pile={pile} />} */}
       <Tools bible={bible} />
       <InstallCard />
       <Link href="/buscar" className="button main">
