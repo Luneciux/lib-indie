@@ -765,10 +765,10 @@ export async function previewReady(id: string, dates: { startsOn: string; endsOn
   return readyRoute(ready.id, { startsOn, endsOn, weekdays, again: Boolean(dates.again) }, await bibleReads.getBibleReads(getDb(), user.id));
 }
 
-export async function createPlan(settings: plans.PlanSettings, books: plans.PlanChoice[]): Promise<Result> {
+export async function createPlan(settings: plans.PlanSettings, books: plans.PlanChoice[], keepOrder = false): Promise<Result> {
   let id = "";
   const result = await run(async (userId) => {
-    id = await plans.createRoadmap(getDb(), userId, settings, books);
+    id = await plans.createRoadmap(getDb(), userId, settings, books, Boolean(keepOrder));
   });
   if (result.error) return result;
   redirect(`/planos/${id}`);

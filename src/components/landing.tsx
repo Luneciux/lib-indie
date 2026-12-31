@@ -151,7 +151,7 @@ export function Landing() {
       <section className="feature">
         <div>
           <h2>Um pouco por dia, e a sequência cresce</h2>
-          <p>Marque o dia em que você leu e ponha uma meta no livro: ele vira uma trilha de capítulos. As badges vão chegando, e quem lê tudo e passa nos quizzes platina o livro.</p>
+          <p>Marque o dia em que você leu e ponha uma meta no livro: ele vira um caminho de capítulos. As badges vão chegando, e quem lê tudo e passa nos quizzes platina o livro.</p>
         </div>
         <div className="art art-days" aria-hidden>
           <span className="landing-days">

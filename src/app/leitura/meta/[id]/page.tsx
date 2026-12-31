@@ -33,7 +33,7 @@ export default async function Meta({ params }: { params: Promise<{ id: string }>
 
   if (!goal)
     return (
-      <Screen block back="/leitura" title={book.title} tagline="Quanto você quer ler por dia?">
+      <Screen block back="/planos" title={book.title} tagline="Quanto você quer ler por dia?">
         <section className="card goal-new">
           <GoalForm bookId={id} units={units} />
         </section>
@@ -53,7 +53,7 @@ export default async function Meta({ params }: { params: Promise<{ id: string }>
   return (
     <Screen
       block
-      back="/leitura"
+      back="/planos"
       title={book.title}
       tagline={goalText(goal)}
       menu={
@@ -69,7 +69,7 @@ export default async function Meta({ params }: { params: Promise<{ id: string }>
               danger: true,
               panel: (
                 <>
-                  <p>A trilha some. Os seus check-ins e a sequência continuam.</p>
+                  <p>Os capítulos marcados somem. Os seus check-ins e a sequência continuam.</p>
                   <ActionForm action={removeGoal} submit="Apagar a meta" pendingLabel="Apagando…" tone="danger" hidden={{ bookId: id }} />
                 </>
               ),

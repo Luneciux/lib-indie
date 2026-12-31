@@ -7,6 +7,7 @@ import { getBibleReads, getBibleStops } from "./bible-reads";
 import type { bookInfo } from "./book-info";
 import { pagesKey, searchPages, storedPages } from "./book-pages";
 import { setDayCheckin } from "./checkins";
+import { trailPages } from "./knowledge-trails";
 import { cleanCoverUrl, isPhotoCover } from "./covers";
 import { today as now } from "./dates";
 import { clean, getShelf, UserError } from "./library";
@@ -79,7 +80,9 @@ async function cleanChoices(db: Db, userId: string, choices: PlanChoice[]) {
     const title = here?.title ?? clean(c.title, 300);
     if (!title) throw new UserError("O livro precisa de um título.");
     const cover = here ? here.coverUrl : c.coverUrl;
-    return { bookId: here?.id ?? null, title, author: here?.author ?? clean(c.author, 300), coverUrl: cover && isPhotoCover(cover) ? cover : cleanCoverUrl(cover) };
+    const author = here?.author ?? clean(c.author, 300);
+    const pages = here ? null : trailPages({ title, author });
+    return { bookId: here?.id ?? null, title, author, coverUrl: cover && isPhotoCover(cover) ? cover : cleanCoverUrl(cover), ...(pages && { pages, pagesFrom: "cerca" as const, pagesCheckedAt: new Date() }) };
   });
 }
 
@@ -99,14 +102,15 @@ async function requireItem(db: Db, userId: string, itemId: string) {
   return found;
 }
 
-export async function createRoadmap(db: Db, userId: string, input: PlanSettings, choices: PlanChoice[]) {
+/** Com keepOrder, os livros ficam na ordem em que vieram, como em uma trilha. */
+export async function createRoadmap(db: Db, userId: string, input: PlanSettings, choices: PlanChoice[], keepOrder = false) {
   const values = cleanSettings(input);
   if (values.pace !== null && !choices.length) throw new UserError("Escolha pelo menos um livro.");
   if (choices.length > MAX_BOOKS) throw new UserError(`São no máximo ${MAX_BOOKS} livros por plano.`);
   const books = values.pace === null ? [] : await cleanChoices(db, userId, choices);
   if ((await db.select({ id: roadmap.id }).from(roadmap).where(eq(roadmap.userId, userId))).length >= MAX_PLANS) throw new UserError(`São no máximo ${MAX_PLANS} planos. Apague um que já acabou.`);
   return db.transaction(async (tx) => {
-    const [plan] = await tx.insert(roadmap).values({ ...values, userId }).returning({ id: roadmap.id });
+    const [plan] = await tx.insert(roadmap).values({ ...values, userId, autoOrder: !keepOrder }).returning({ id: roadmap.id });
     if (books.length) await tx.insert(roadmapBook).values(books.map((b, position) => ({ ...b, roadmapId: plan!.id, position })));
     return plan!.id;
   });

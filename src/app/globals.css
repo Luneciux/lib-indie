@@ -1150,13 +1150,17 @@ a.card.notice small { color: var(--soft); }
 /* Planos de leitura e Bíblia */
 progress.thick { height: .55rem; margin: 0; }
 .plan-modes { display: grid; gap: .7rem; }
-.plan-modes button { gap: .1rem; padding: 1rem 1.25rem; text-align: left; cursor: pointer; }
-.plan-modes button:nth-of-type(1) { --tone: var(--coral); }
-.plan-modes button:nth-of-type(2) { --tone: var(--leaf); }
-.plan-modes button:nth-of-type(3) { --tone: var(--sky); }
-.plan-modes button b { font-size: 1.1rem; font-weight: 650; }
-.plan-modes button { background: color-mix(in srgb, var(--tone) 45%, var(--card)); border-color: transparent; }
-.plan-modes button small { color: inherit; }
+.plan-modes > .card { gap: .1rem; align-content: start; padding: 1rem 1.25rem; color: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.plan-modes > button.single { --tone: var(--lilac); }
+.plan-modes > .card b { font-size: 1.1rem; font-weight: 650; }
+.plan-modes > .card { background: color-mix(in srgb, var(--tone) 45%, var(--card)); border-color: transparent; }
+.plan-modes > .card small { color: inherit; }
+.know { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.know h2 small { display: block; color: var(--soft); font-size: .85rem; font-weight: 550; }
+.know .rows { gap: 1.4rem; }
+.know .rows > li { display: grid; gap: .5rem; }
+.know .row input { width: 1.5rem; height: 1.5rem; }
+.stage-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; color: var(--soft); font-size: .95rem; }
 .ready { display: grid; gap: .5rem; }
 .ready button { display: grid; gap: .1rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 1.1rem; background: var(--card); text-align: start; line-height: 1.35; cursor: pointer; }
 .ready button b { font-size: 1.05rem; font-weight: 650; }
@@ -1373,11 +1377,11 @@ progress.thick { height: .55rem; margin: 0; }
   .bible > .pair.sticky { bottom: 1.5rem; justify-self: center; min-width: 24rem; }
   .maker { width: 100%; max-width: 48rem; justify-self: center; }
   .maker .days { max-width: 24rem; }
-  .screen:has(> .path) > :not(.head), .plans, .screen:has(> .plans) > .button { width: 100%; max-width: 48rem; justify-self: center; }
+  .screen:has(> .path) > :not(.head), .plans, .screen:has(> :is(.plans, #livros)) > :is(.button, .group) { width: 100%; max-width: 48rem; justify-self: center; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .chapters-today button, .chapter-grid button, .square { transition: scale .15s, background .25s; }
-  :is(.chapters-today button, .chapter-grid button, .stop-card, .plan-modes button):active { scale: .96; }
+  :is(.chapters-today button, .chapter-grid button, .stop-card, .plan-modes > .card):active { scale: .96; }
   .chapters-today button[aria-pressed=true] svg { animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
   .stop.now::before { animation: beat 2s ease-in-out infinite; }
 }

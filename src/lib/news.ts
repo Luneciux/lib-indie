@@ -2,6 +2,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-31", title: "Uma trilha para aprender a programar", text: "Em Novo plano, toque em Aprender um assunto: cinco livros em quatro etapas, com o motivo de cada um e o que você já leu ou já tem. Vira um plano na ordem certa.", href: "/planos/novo" },
+  { day: "2026-12-31", title: "Planos e metas em um lugar só", text: "As metas dos livros agora ficam em Planos, com o mesmo progresso. E cada livro de um plano leva aos capítulos e ao quiz dele.", href: "/planos" },
   { day: "2026-12-31", title: "Seu nível pega fogo", text: "O nível agora é seu e mora no perfil: a chama cresce com o XP e, do nível 10 em diante, vira estrela. Toque nela para ver de onde vem cada ponto.", href: "/perfil" },
   { day: "2026-12-31", title: "Dezesseis tipos novos de badge", text: "Fênix para quem volta a ler, Malabarista para quem lê vários no mesmo dia, Fim da saga, Paladar exigente e mais. O que você já fez conta.", href: "/perfil#badges" },
   { day: "2026-12-31", title: "Passe o livro para o dono", text: "Um livro de outra pessoa está na sua estante? No menu dele, toque em Passar para outro dono. Ele vai para a estante dela e, se ainda está com você, fica como emprestado.", href: "/buscar" },

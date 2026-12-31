@@ -73,7 +73,7 @@ export default async function Quiz({ params, searchParams }: Props) {
             </Link>
           )}
           <Link href={`/leitura/meta/${id}`} className="button quiet">
-            Voltar à trilha
+            Voltar aos capítulos
           </Link>
         </div>
       )}

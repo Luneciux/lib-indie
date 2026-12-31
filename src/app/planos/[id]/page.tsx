@@ -13,6 +13,7 @@ import { getDb } from "@/db";
 import { planMap } from "@/lib/bible-map";
 import { getBibleReads } from "@/lib/bible-reads";
 import { formatDay, formatShortDay } from "@/lib/dates";
+import { getGoals, type Goal } from "@/lib/goals";
 import { getCandidates } from "@/lib/plan-candidates";
 import { planKind } from "@/lib/plan-kind";
 import { getRoadmap, isOver, type PlanView } from "@/lib/roadmaps";
@@ -28,7 +29,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
   const plan = await getRoadmap(getDb(), user.id, id);
   if (!plan) notFound();
   const { books, bible } = plan;
-  const [candidates, reads] = await Promise.all([plan.pace === null ? [] : getCandidates(getDb(), user.id), bible ? getBibleReads(getDb(), user.id) : []]);
+  const [goals, candidates, reads] = await Promise.all([getGoals(getDb(), user.id), plan.pace === null ? [] : getCandidates(getDb(), user.id), bible ? getBibleReads(getDb(), user.id) : []]);
   const free = candidates.filter((c) => !plan.items.some((b) => sameWork(b, c)));
   // Com tudo já lido antes, não há o que mapear.
   // O plano pronto tem a ordem dele, com trechos e releituras: o mapa por capítulo não serve.
@@ -148,7 +149,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
             )}
             {books && <progress className="thick" value={books.read} max={books.total} aria-label="Páginas lidas no plano" />}
           </header>
-          {books ? <Path plan={plan} books={books} /> : <p className="empty">O plano está sem livros.</p>}
+          {books ? <Path plan={plan} books={books} goals={goals} /> : <p className="empty">O plano está sem livros.</p>}
           <Sheet title="Pôr mais livros" trigger="Pôr mais livros" triggerClass="button quiet">
             <AddPlanBooks planId={id} books={free} />
           </Sheet>
@@ -159,7 +160,8 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
 }
 
 /** O caminho do plano: o que já foi, o de agora e os próximos, mês a mês. */
-function Path({ plan, books }: { plan: PlanView; books: NonNullable<PlanView["books"]> }) {
+function Path({ plan, books, goals }: { plan: PlanView; books: NonNullable<PlanView["books"]>; goals: Goal[] }) {
+  const goalOf = (book: PlanView["items"][number]) => goals.find((g) => book.copies.includes(g.bookId));
   const order = books.schedule.map((s) => s.book.id);
   const current = plan.today >= plan.startsOn ? order[0] : undefined;
   const stops = [
@@ -188,6 +190,11 @@ function Path({ plan, books }: { plan: PlanView; books: NonNullable<PlanView["bo
                     <small>
                       {book.pagesFrom === "exata" || book.pagesFrom === "minha" ? `${book.pages} páginas` : book.pagesFrom ? `Cerca de ${book.pages} páginas` : `Páginas não encontradas, contei ${book.pages}`}
                     </small>
+                    {goalOf(book)?.chapters ? (
+                      <small>
+                        {goalOf(book)!.done} de {goalOf(book)!.chapters} capítulos
+                      </small>
+                    ) : null}
                     {!book.doneOn && book.page > 0 && <progress value={Math.min(book.page, book.pages)} max={book.pages} aria-label={`Parei na página ${book.page}`} />}
                   </span>
                 </>
@@ -198,6 +205,7 @@ function Path({ plan, books }: { plan: PlanView; books: NonNullable<PlanView["bo
                   Abrir o livro
                 </Link>
               )}
+              <BookExtras book={book} goal={goalOf(book)} now={book.open || book.id === current} />
               {book.doneOn ? (
                 <>
                   {book.bookId && (
@@ -226,4 +234,42 @@ function Path({ plan, books }: { plan: PlanView; books: NonNullable<PlanView["bo
       ))}
     </ol>
   );
+}
+
+/** Os capítulos e o quiz de um livro do plano, ou onde achar o livro. */
+function BookExtras({ book, goal, now }: { book: PlanView["items"][number]; goal: Goal | undefined; now: boolean }) {
+  if (!book.bookId)
+    return book.doneOn ? null : (
+      <>
+        <p className="hint">Este livro não está na estante. Quando entrar, dá para dividir em capítulos e responder ao quiz.</p>
+        <Link href={`/descobrir?q=${encodeURIComponent(book.title)}`} className="button quiet">
+          Procurar o livro
+        </Link>
+      </>
+    );
+  if (book.doneOn)
+    return (
+      <Link href={`/leitura/quiz/${book.bookId}`} className="button quiet">
+        Quiz do livro
+      </Link>
+    );
+  if (goal)
+    return (
+      <>
+        <Link href={`/leitura/meta/${goal.bookId}`} className="button quiet">
+          {goal.chapters ? "Capítulos" : "Meta do livro"}
+        </Link>
+        {goal.chapters > 0 && goal.done > 0 && (
+          <Link href={`/leitura/quiz/${goal.bookId}?capitulo=${goal.done}`} className="button quiet">
+            Quiz do capítulo {goal.done}
+          </Link>
+        )}
+      </>
+    );
+  // Criar a meta põe o livro em Estou lendo, então ela só aparece no livro da vez.
+  return now ? (
+    <Link href={`/leitura/meta/${book.bookId}`} className="button quiet">
+      Dividir em capítulos
+    </Link>
+  ) : null;
 }

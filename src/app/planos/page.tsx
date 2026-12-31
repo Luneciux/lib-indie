@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Cover } from "@/components/cover";
+import { MiniTrail } from "@/components/mini-trail";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { formatDay } from "@/lib/dates";
+import { getGoals, goalText } from "@/lib/goals";
 import { planKind } from "@/lib/plan-kind";
 import { getRoadmaps, isOver } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
@@ -10,9 +12,11 @@ import { showsBible } from "@/lib/taste";
 
 export default async function Planos() {
   const user = await requireUser("/planos");
-  const [plans, bible] = await Promise.all([getRoadmaps(getDb(), user.id), showsBible(getDb(), user.id)]);
+  const [plans, bible, goals] = await Promise.all([getRoadmaps(getDb(), user.id), showsBible(getDb(), user.id), getGoals(getDb(), user.id)]);
+  /** Em que planos em andamento o livro da meta também está. */
+  const alsoIn = (bookId: string) => plans.filter((p) => !isOver(p) && p.items.some((b) => b.copies.includes(bookId))).map((p) => p.name);
   return (
-    <Screen block back="/" title="Planos de leitura" tagline="Escolha o que quer ler e em que ritmo. O app diz quanto ler por dia.">
+    <Screen block back="/" title="Planos e metas" tagline="Aprenda um assunto, leia os seus livros ou um livro só. O app diz quanto ler por dia.">
       {plans.length > 0 && (
         <ul className="plans">
           {plans.map((p) => {
@@ -52,8 +56,39 @@ export default async function Planos() {
           })}
         </ul>
       )}
+      {goals.length > 0 && (
+        <section className="group" id="livros">
+          <h2>Um livro só</h2>
+          <ul className="goal-list">
+            {goals.map((g) => (
+              <li key={g.bookId}>
+                <Link href={`/leitura/meta/${g.bookId}`} className="card goal-top">
+                  <Cover title={g.title} author={g.author} url={g.coverUrl} />
+                  <div>
+                    <b>{g.title}</b>
+                    <progress max={g.perDay} value={Math.min(g.today, g.perDay)} aria-label="Meta de hoje" />
+                    <small>{goalText(g)}</small>
+                    {g.chapters > 0 && (
+                      <>
+                        <MiniTrail chapters={g.chapters} done={g.done} />
+                        <small>
+                          {g.done} de {g.chapters} capítulos lidos
+                        </small>
+                      </>
+                    )}
+                    {alsoIn(g.bookId).length > 0 && <small>Também no plano {alsoIn(g.bookId).join(" e ")}</small>}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <Link href="/planos/novo" className="button main">
         Novo plano
+      </Link>
+      <Link href="/leitura/quiz" className="button quiet">
+        Quiz dos livros que li
       </Link>
       {bible && (
         <Link href="/biblia" className="button quiet">

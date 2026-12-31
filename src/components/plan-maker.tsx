@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createPlan, updatePlan } from "@/app/actions";
 import { BIBLE, bibleToday, PARTS, type ChapterRead } from "@/lib/bible";
 import { formatDay, formatShortDay } from "@/lib/dates";
@@ -10,16 +10,18 @@ import { daysText, defaultEnd, EVERY_DAY, isDay, nthDay, readingDays } from "@/l
 import { CHOICES, CLASSIC, readyPlan, type ReadyPlan, type RouteId } from "@/lib/ready-plans";
 import { booksEnd, booksFit, PACES } from "@/lib/roadmap";
 import type { PlanSettings } from "@/lib/roadmaps";
+import { TRAILS } from "@/lib/knowledge-trails";
 import { ReadyRoute } from "./ready-route";
 import { BookChooser, fill, type Candidate } from "./book-chooser";
 import { useKept } from "./way-back";
 
 const MODES = [
-  { value: "livros", label: "Livros", hint: "Você escolhe os livros e o ritmo. O app diz quantas páginas ler por dia" },
+  { value: "livros", label: "Ler meus livros", hint: "Você escolhe os livros e o ritmo. O app diz quantas páginas ler por dia" },
   { value: "biblia", label: "Bíblia", hint: "Alguns capítulos por dia: ela toda, só o que falta ou os livros que você escolher" },
   { value: "juntos", label: "Livros e Bíblia", hint: "As duas leituras no mesmo plano, um pouco de cada por dia" },
 ] as const;
 export type PlanMode = (typeof MODES)[number]["value"];
+const TONES = { livros: "var(--coral)", biblia: "var(--leaf)", juntos: "var(--sky)" };
 
 const DAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const MAIN = BIBLE.filter((b) => b.part !== "deutero").map((b) => b.id);
@@ -33,6 +35,8 @@ type Props = {
   books?: Candidate[];
   /** A leitura bíblica está ligada. */
   bible: boolean;
+  /** A escolha de um livro só, que vira uma meta. */
+  single?: ReactNode;
   /** Para mudar um plano que já existe. Os livros dele mudam na tela do plano. */
   editing?: { id: string; settings: PlanSettings; count: number };
 };
@@ -66,7 +70,7 @@ function classic(old: PlanSettings | undefined): RouteId | null {
 }
 
 /** Monta um plano: o que ler, em que ritmo e em quais dias. Um novo vai por passos, e mudar um que existe é uma tela só. */
-export function PlanMaker({ mode: first, start, today, reads, books = [], bible: withBible, editing }: Props) {
+export function PlanMaker({ mode: first, start, today, reads, books = [], bible: withBible, single, editing }: Props) {
   const old = editing?.settings;
   const readKeys = useMemo(() => {
     const set = new Set(reads.map((r) => `${r.book} ${r.chapter}`));
@@ -105,7 +109,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
 
   const hasBooks = mode !== "biblia";
   const hasBible = mode !== "livros";
-  const steps = [...(withBible ? ["modo"] : []), ...(hasBible ? ["biblia"] : []), ...(hasBible && ready ? ["roteiro"] : []), ...(hasBooks ? ["livros"] : []), "quando"];
+  const steps = ["modo", ...(hasBible ? ["biblia"] : []), ...(hasBible && ready ? ["roteiro"] : []), ...(hasBooks ? ["livros"] : []), "quando"];
   // O passo fica no endereço, para o voltar do celular ir ao passo anterior em vez de sair.
   const asked = Number(useSearchParams().get("passo")) || 0;
   // Enquanto salva, a tela fica parada no último passo.
@@ -215,8 +219,15 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
       {!editing && step === "modo" && (
         <div className="plan-modes" role="group" aria-label="O que você quer ler">
           <h2>O que você quer ler?</h2>
-          {MODES.map((m) => (
-            <button key={m.value} type="button" className="card" onClick={() => { set({ mode: m.value }); go(1); }}>
+          {TRAILS.map((t) => (
+            <Link key={t.id} href={`/planos/trilha/${t.id}`} className="card" style={{ "--tone": "var(--yellow)" } as CSSProperties}>
+              <b>Aprender um assunto</b>
+              <small>Uma trilha de livros em etapas. A primeira: {t.name.toLowerCase()}</small>
+            </Link>
+          ))}
+          {single}
+          {MODES.filter((m) => withBible || m.value === "livros").map((m) => (
+            <button key={m.value} type="button" className="card" style={{ "--tone": TONES[m.value] } as CSSProperties} onClick={() => { set({ mode: m.value }); go(1); }}>
               <b>{m.label}</b>
               <small>{m.hint}</small>
             </button>

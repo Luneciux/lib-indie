@@ -119,7 +119,7 @@ export const BADGES: Kind[] = [
     tiers: [[1, "Estreia"], [5, "Bom de leitura"], [10, "Devorador"], [25, "Traça de livro"], [50, "Biblioteca viva"], [100, "Lenda"]],
   },
   {
-    id: "platina", label: "Platina", about: "Leia todos os capítulos da trilha de um livro, passe no quiz de cada um e responda ao do livro", tone: "sky", one: "livro", many: "livros",
+    id: "platina", label: "Platina", about: "Leia todos os capítulos da meta de um livro, passe no quiz de cada um e responda ao do livro", tone: "sky", one: "livro", many: "livros",
     icon: "M8 4h8l4 5-8 11L4 9zM4 9h16M9.5 9L12 20l2.5-11M8 4l1.5 5L12 4l2.5 5L16 4",
     value: (s) => s.platinum,
     tiers: [[1, "Platinado"], [3, "Coleção de platina"], [10, "Mestre da platina"], [25, "Platina eterna"]],

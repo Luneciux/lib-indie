@@ -14,6 +14,7 @@ import { addDays, EVERY_DAY } from "@/lib/plan-days";
 import { setWish } from "@/lib/wishes";
 import { finishReading, getReadShelf, setRead } from "@/lib/reading";
 import * as plans from "@/lib/roadmaps";
+import { TRAILS } from "@/lib/knowledge-trails";
 
 let db: Db;
 const base = (): plans.PlanSettings => ({ name: "2027", startsOn: today(), weekdays: EVERY_DAY, pace: null, bible: [], bibleEndsOn: null, bibleMixed: false, bibleAgain: false });
@@ -217,4 +218,14 @@ test("plano pronto: marcar guarda capítulo e versículo, e desmarcar volta", as
   expect(await getBibleReads(db, "ana")).toEqual([]);
   expect((await passages()).today).toEqual(first.today);
   await expect(markPassage(db, "ana", [{ book: "gn", chapter: 1, from: 1, to: 99, end: true }], true)).rejects.toThrow("não existe");
+});
+
+test("a trilha fica na ordem em que veio e já sabe as páginas", async () => {
+  const books = TRAILS[0]!.stages.flatMap((s) => s.books);
+  const id = await plans.createRoadmap(db, "ana", { ...base(), pace: 1 }, books.map(({ title, author }) => ({ title, author, coverUrl: null, bookId: null })), true);
+  const plan = (await plans.getRoadmap(db, "ana", id))!;
+  expect(plan.autoOrder).toBe(false);
+  expect(plan.unchecked).toBe(0);
+  expect(plan.items.map((b) => [b.title, b.pages])).toEqual(books.map((b) => [b.title, b.pages]));
+  expect(plan.books!.schedule.map((s) => s.book.title)).toEqual(books.map((b) => b.title));
 });

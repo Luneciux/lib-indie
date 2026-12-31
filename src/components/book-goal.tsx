@@ -12,7 +12,7 @@ export const GoalExample = () => (
     <figcaption>Exemplo</figcaption>
     <MiniTrail chapters={12} done={2} />
     <b>1 capítulo por dia</b>
-    <small>Cada capítulo lido acende uma parada da trilha.</small>
+    <small>Cada capítulo lido acende uma parada do caminho.</small>
   </figure>
 );
 
@@ -44,7 +44,7 @@ export function BookGoal({ bookId, goal, reading }: { bookId: string; goal: Goal
         )}
       </div>
       <Link href={`/leitura/meta/${goal.bookId}`} className="button quiet">
-        {goal.chapters > 0 ? "Abrir a trilha" : "Abrir a meta"}
+        {goal.chapters > 0 ? "Abrir os capítulos" : "Abrir a meta"}
       </Link>
     </section>
   );

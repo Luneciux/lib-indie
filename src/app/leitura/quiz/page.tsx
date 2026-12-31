@@ -46,7 +46,7 @@ export default async function Quizzes() {
           </MoreList>
         ) : (
           <p className="hint">
-            O quiz do livro abre quando você termina de ler. Quer responder a cada capítulo? <Link href="/leitura/meta">Crie uma trilha</Link>.
+            O quiz do livro abre quando você termina de ler. Quer responder a cada capítulo? <Link href="/planos/novo">Crie uma meta com os capítulos</Link>.
           </p>
         )}
       </section>

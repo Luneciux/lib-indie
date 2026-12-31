@@ -30,7 +30,7 @@ export async function quizSpot(db: Db, userId: string, bookId: string, number = 
     return { book: found, key: quizKey(found), chapter: null };
   }
   const goal = await getGoal(db, userId, bookId);
-  if (!goal || !Number.isInteger(number) || number < 1 || number > goal.chapters) throw new UserError("Este capítulo não está na sua trilha.");
+  if (!goal || !Number.isInteger(number) || number < 1 || number > goal.chapters) throw new UserError("Este capítulo não está na sua meta.");
   if (number > goal.done) throw new UserError("O quiz abre quando você marcar o capítulo como lido.");
   const chapter = { number, name: goal.names[number - 1] ?? "" };
   return { book: found, chapter, key: chapterKey(found, chapter, goal.chapters) };

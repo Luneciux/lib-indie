@@ -51,7 +51,7 @@ export function TodayCard({ me, week, books, goals }: Props) {
       {goal && goal.chapters > 0 ? (
         <Link href={`/leitura/meta/${goal.bookId}`} className="today-trail">
           <MiniTrail chapters={goal.chapters} done={goal.done} />
-          <span>Abrir a trilha</span>
+          <span>Abrir os capítulos</span>
         </Link>
       ) : (
         now && !goal && (
