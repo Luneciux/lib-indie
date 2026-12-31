@@ -30,6 +30,14 @@ export async function markChapters(db: Db, userId: string, book: string, chapter
   if (mark !== "nunca") await tellDays(db, userId, [today()]);
 }
 
+/** Marca capítulos de vários livros de uma vez, como os de um momento da história. */
+export async function markPassages(db: Db, userId: string, passages: { book: string; chapters: number[] }[], mark: "hoje" | "desfazer") {
+  const byBook = new Map<string, number[]>();
+  for (const p of passages) byBook.set(p.book, [...(byBook.get(p.book) ?? []), ...p.chapters]);
+  for (const [book, chapters] of byBook) checked(book, chapters);
+  for (const [book, chapters] of byBook) await markChapters(db, userId, book, chapters, mark);
+}
+
 /** Desmarca de vez, e acerta os check-ins dos dias em que estes capítulos contaram. */
 async function forget(db: Db, userId: string, book: string, chapters: number[]) {
   const gone = await db.delete(bibleRead).where(and(eq(bibleRead.userId, userId), eq(bibleRead.book, book), inArray(bibleRead.chapter, chapters))).returning({ day: bibleRead.day });

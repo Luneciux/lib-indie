@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Fragment, type CSSProperties } from "react";
-import { balancePlan, deletePlan, removePlanBook, reopenPlanBook, setPlanPages } from "@/app/actions";
+import { Fragment } from "react";
+import { balancePlan, deletePlan, removePlanBook, reopenPlanBook, setPlanPages, startPlanNow } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { HistoryMap } from "@/components/history-map";
 import { Cover } from "@/components/cover";
 import { AddPlanBooks, MoveButtons, PageHunter } from "@/components/plan-parts";
 import { PageForms, PlanToday } from "@/components/plan-today";
 import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
-import { BIBLE, bibleProgress } from "@/lib/bible";
+import { planMap } from "@/lib/bible-map";
 import { getBibleReads } from "@/lib/bible-reads";
 import { formatDay, formatShortDay } from "@/lib/dates";
 import { getCandidates } from "@/lib/plan-candidates";
-import { paceLabel } from "@/lib/roadmap";
+import { planKind } from "@/lib/plan-kind";
 import { getRoadmap, isOver, type PlanView } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
 import { sameWork } from "@/lib/title";
@@ -29,7 +30,8 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
   const { books, bible } = plan;
   const [candidates, reads] = await Promise.all([plan.pace === null ? [] : getCandidates(getDb(), user.id), bible ? getBibleReads(getDb(), user.id) : []]);
   const free = candidates.filter((c) => !plan.items.some((b) => sameWork(b, c)));
-  const chapters = bibleProgress(plan.bibleAgain ? reads.filter((r) => r.day !== null && r.day >= plan.startsOn) : reads);
+  // Com tudo já lido antes, não há o que mapear.
+  const map = bible?.total ? planMap({ books: plan.bibleBooks, timeline: plan.bibleTimeline, again: plan.bibleAgain, startsOn: plan.startsOn, today: plan.today, due: bible.today }, reads) : null;
   const over = isOver(plan);
   const late = books?.late || bible?.late;
   const hurry = books && books.started && !books.late && books.perDay > books.planned * 1.15;
@@ -38,7 +40,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
       block
       back="/planos"
       title={plan.name}
-      tagline={[books && `${plan.items.length} ${plan.items.length === 1 ? "livro" : "livros"}, ${paceLabel(plan.pace!)}`, bible && `${thousands(bible.total)} capítulos da Bíblia`].filter(Boolean).join(" · ")}
+      tagline={[planKind(plan).title, books && `${plan.items.length} ${plan.items.length === 1 ? "livro" : "livros"}`, bible && `${thousands(bible.total)} capítulos`].filter(Boolean).join(" · ")}
       menu={
         <Sheet
           title={plan.name}
@@ -103,41 +105,31 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
               <progress className="thick" value={bible.done} max={bible.total} aria-label="Capítulos lidos no plano" />
             </>
           )}
-          {bible.moments && bible.moments.length > 0 && (
+        </section>
+      )}
+
+      {bible && map && (
+        <section className="map-section">
+          <h2>{plan.bibleTimeline ? "O mapa da história" : "O mapa da leitura"}</h2>
+          {bible.started ? (
+            <p className="hint">Toque em uma parte para abrir e nos capítulos para marcar o que leu hoje.</p>
+          ) : (
+            <div className="start-now">
+              <p className="hint">Dá para explorar desde já. Para marcar capítulos, o plano precisa ter começado.</p>
+              <ActionForm action={startPlanNow} submit="Começar hoje" pendingLabel="Começando…" tone="quiet" hidden={{ id }} />
+            </div>
+          )}
+          <HistoryMap eras={map} open={bible.started} />
+          {plan.bibleTimeline && (
             <details>
-              <summary>Linha do tempo</summary>
-              <ol className="stops">
-                {bible.moments.map((m, i) => (
-                  <li key={m.title} className={m.done === m.total ? "stop done" : i === bible.moments!.findIndex((x) => x.done < x.total) ? "stop now" : "stop"}>
-                    <span className="moment">
-                      <b>{m.title}</b>
-                      <small>{m.chapters}</small>
-                      <small>
-                        {m.done} de {m.total}
-                      </small>
-                    </span>
-                  </li>
-                ))}
-              </ol>
+              <summary>De onde vem esta ordem</summary>
+              <p className="hint">
+                A sequência foi montada para este app e comparada com planos cronológicos conhecidos. As explicações seguem uma leitura conservadora, próxima da tradição batista reformada, e as datas são aproximadas. Quando há mais de uma posição séria, o momento traz O que se discute.
+              </p>
             </details>
           )}
-          <details>
-            <summary>Livros da Bíblia no plano</summary>
-            <ul className="bible-books small">
-              {BIBLE.filter((b) => plan.bibleBooks.includes(b.id)).map((b) => (
-                <li key={b.id} style={{ "--read": `${(chapters.get(b.id)! / b.chapters) * 100}%` } as CSSProperties} className={chapters.get(b.id) === b.chapters ? "full" : undefined}>
-                  <span className="bible-book">
-                    <b>{b.name}</b>
-                    <small>
-                      {chapters.get(b.id)} de {b.chapters}
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-          <Link href="/biblia" className="button quiet">
-            Ver e marcar capítulos
+          <Link href="/biblia" className="link">
+            Marcar livros que eu já tinha lido
           </Link>
         </section>
       )}
