@@ -99,7 +99,7 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
                 )}
               </span>
               <span className="pill">
-                {rules[r.id]} {rules[r.id] === 1 ? "ponto" : "pontos"}
+                {rules[r.id]!.toLocaleString("pt-BR")} {rules[r.id] === 1 ? "ponto" : "pontos"}
               </span>
             </li>
           ))}

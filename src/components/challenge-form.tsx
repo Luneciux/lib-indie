@@ -29,6 +29,7 @@ export function ChallengeForm({ people, current, bible }: Props) {
       </label>
       <fieldset className="invitees rule-list">
         <legend>O que vale ponto, e quanto</legend>
+        <p className="hint">Pode ser menos de 1, como 0,25 por página.</p>
         {RULES.filter((r) => r.id !== "biblia" || bible || rules.biblia).map((r) => {
           const points = rules[r.id] || undefined;
           return (
@@ -40,7 +41,7 @@ export function ChallengeForm({ people, current, bible }: Props) {
                   {r.about && <small>{r.about}</small>}
                 </span>
               </label>
-              <input name={`points-${r.id}`} type="number" inputMode="numeric" min={1} max={1000} defaultValue={points ?? r.points} aria-label={`Pontos: ${r.label}`} />
+              <input name={`points-${r.id}`} inputMode="decimal" required pattern="(?=.*[1-9])(1000|\d{1,3}([.,]\d{1,2})?)" title="De 0,01 a 1000, com até duas casas depois da vírgula" maxLength={7} autoComplete="off" defaultValue={String(points ?? r.points).replace(".", ",")} aria-label={`Pontos: ${r.label}`} />
             </div>
           );
         })}

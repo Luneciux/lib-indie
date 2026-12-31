@@ -32,6 +32,7 @@ import { finishBook } from "@/lib/finish";
 import { createResetToken } from "@/lib/reset-link";
 import { isAdmin } from "@/lib/usage";
 import { safePath } from "@/lib/safe-path";
+import { readPoints } from "@/lib/rules";
 import { requireUser } from "@/lib/session";
 import * as setup from "@/lib/setup";
 import { saveLoved, savePicks, saveTaste, setChristian, type TasteInput } from "@/lib/taste";
@@ -909,7 +910,7 @@ export async function deleteCheckin(_: Result, form: FormData): Promise<Result> 
 
 const challengeFrom = (form: FormData): checkins.ChallengeInput => ({
   name: field(form, "name"),
-  rules: Object.fromEntries(form.getAll("rule").map((id) => [String(id), Number(field(form, `points-${id}`))])),
+  rules: Object.fromEntries(form.getAll("rule").map((id) => [String(id), readPoints(field(form, `points-${id}`))])),
   startsOn: field(form, "startsOn"),
   endsOn: field(form, "endsOn"),
   people: form.getAll("people").map(String),

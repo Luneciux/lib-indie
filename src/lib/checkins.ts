@@ -13,7 +13,7 @@ import { answeredBy, chapterOf, platinums, quizKey } from "./quiz";
 import { perfect, rightOf } from "./quiz-score";
 import { rank } from "./ranking";
 import { openOnCheckin } from "./reading";
-import { cleanRules, countsBibleApart, ESSAY_MIN, RULES, rulesOf, scoreBy, type RuleId } from "./rules";
+import { cents, cleanRules, countsBibleApart, ESSAY_MIN, RULES, rulesOf, scoreBy, type RuleId } from "./rules";
 import { groupWorks, titleKey } from "./title";
 
 // Check-ins e disputas de leitura. Só existe ranking dentro de uma disputa.
@@ -394,7 +394,7 @@ function challengeValues(input: ChallengeInput) {
   const name = clean(input.name, 60);
   if (!name) throw new UserError("Dê um nome para a disputa.");
   const rules = cleanRules({ biblia: 0, ...input.rules });
-  if (!rules) throw new UserError("Escolha o que vale ponto, de 1 a 1000 cada.");
+  if (!rules) throw new UserError("Escolha o que vale ponto, de 0,01 a 1000 cada, com até duas casas depois da vírgula.");
   const { startsOn, endsOn } = input;
   if (!isDay(startsOn) || !isDay(endsOn)) throw new UserError("Escolha o começo e o fim da disputa.");
   if (endsOn < startsOn) throw new UserError("O fim precisa ser depois do começo.");
@@ -603,7 +603,7 @@ export async function getChallengeLog(db: Db, userId: string, found: Challenge) 
       title: shown ? about.title : about ? "Um livro" : bible && (who === userId || near.has(who)) ? "Bíblia" : "Leitura",
       book: shown ? { title: about.title, author: about.author, coverUrl: about.coverUrl, href: here ? `/livro/${about.id}` : null } : null,
       parts: used.map((r) => (r.id === "livro" ? "livro terminado" : r.id === "dia" ? "dia com leitura" : r.id === "meta" ? "meta batida" : `${counts[r.id]!.toLocaleString("pt-BR")} ${counts[r.id] === 1 ? r.one : r.many}`)).join(", "),
-      points: used.reduce((sum, r) => sum + rules[r.id]! * counts[r.id]!, 0),
+      points: cents(used.reduce((sum, r) => sum + rules[r.id]! * counts[r.id]!, 0)),
     };
   }).sort((a, b) => b.day.localeCompare(a.day) || b.points - a.points);
 }

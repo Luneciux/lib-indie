@@ -18,7 +18,7 @@ import { strength, yearWeeks } from "@/lib/squares";
 import { answerQuiz, getQuiz, quizKey, quizProgress, quizSpot, removeQuiz, voidQuestion, writeQuiz } from "@/lib/quiz";
 import { parseQuiz, quizAsk } from "@/lib/quiz-import";
 import { cleanList, enough } from "@/lib/quiz-score";
-import { cleanRules, detailOf, rulesOf, scoreBy, unitOf } from "@/lib/rules";
+import { cleanRules, readPoints, rulesText, detailOf, rulesOf, scoreBy, unitOf } from "@/lib/rules";
 import * as reads from "@/lib/reading";
 
 let db: Db;
@@ -178,12 +178,20 @@ test("os quadradinhos vão até hoje e ficam mais fortes com mais leitura", () =
 
 test("as regras da disputa dizem o que conta e quanto vale", async () => {
   await expect(c.createChallenge(db, "ana", { ...plan, rules: {}, people: [] })).rejects.toThrow("Escolha o que vale");
-  expect([cleanRules({ pagina: 0 }), cleanRules({ pagina: 1.5 }), cleanRules({ pagina: Number.NaN }), cleanRules({ outra: 5 })]).toEqual([null, null, null, null]);
+  expect([cleanRules({ pagina: 0 }), cleanRules({ pagina: 1.255 }), cleanRules({ pagina: Number.NaN }), cleanRules({ outra: 5 })]).toEqual([null, null, null, null]);
   await check("ana", { minutes: 40, pages: 30, chapters: 2 });
   const id = await c.createChallenge(db, "ana", { ...plan, rules: { pagina: 2, dia: 10 }, people: [] });
   const [ana] = (await c.getChallenge(db, "ana", id))!.scores;
   expect(ana!.pontos).toBe(70);
   expect(detailOf({ pagina: 2, dia: 10 }, ana!)).toBe("30 páginas, 1 dia");
+  // Ponto quebrado: 0,1 três vezes é 0,3, sem sobra que desfaça um empate.
+  expect(["0,25", " 0.25 ", "50", "", "abc"].map(readPoints)).toEqual([0.25, 0.25, 50, NaN, NaN]);
+  expect(cleanRules({ pagina: 0.29, livro: 0.01 })).toEqual({ pagina: 0.29, livro: 0.01 });
+  const half = await c.createChallenge(db, "ana", { ...plan, rules: { pagina: 0.25, capitulo: 0.1, dia: 0.1 }, people: [] });
+  const found = (await c.getChallenge(db, "ana", half))!;
+  expect(found.scores[0]!.pontos).toBe(7.8);
+  expect((await c.getChallengeLog(db, "ana", found)).map((r) => r.points)).toEqual([7.8]);
+  expect(rulesText({ pagina: 0.25, livro: 50 })).toBe("Página lida vale 0,25; livro terminado vale 50");
   // As disputas criadas antes das regras seguem a medida que guardavam.
   expect(scoreBy(rulesOf({ metric: "minutos", rules: null }), ana!)).toBe(40);
   expect([unitOf({ pagina: 1 }).many, unitOf({ pagina: 2 }).many]).toEqual(["páginas", "pontos"]);

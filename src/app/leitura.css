@@ -177,8 +177,8 @@ body:has(.focus) { background: #0f0f11; }
 @media (max-width: 400px) { .rule-list + .answers { grid-template-columns: minmax(0, 1fr); } }
 .rule-list > div { display: grid; grid-template-columns: minmax(0, 1fr) 5.2rem; align-items: center; gap: .8rem; padding: .3rem 0; }
 .rule-list .check span { display: grid; line-height: 1.3; }
-.rule-list input[type=number] { text-align: center; }
-.rule-list > div:not(:has(:checked)) input[type=number] { visibility: hidden; }
+.rule-list input[name^=points] { text-align: center; }
+.rule-list > div:not(:has(:checked)) input[name^=points] { visibility: hidden; }
 .rules { display: grid; gap: .8rem; }
 .rules li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .rules li > span:first-child { display: grid; line-height: 1.3; }
