@@ -7,7 +7,7 @@ const FILES = "arquivos";
 const PAGES = "paginas";
 const IMAGES = "imagens";
 export const OFFLINE_PAGE = "/sem-internet";
-const STAMP = "offline-guardado";
+const STAMP = "offline-guardado-em";
 const OWNER = "offline-dono";
 const VERSION = "offline-versao";
 /** De quanto em quanto tempo as telas são guardadas de novo, ao abrir o app. */
@@ -49,8 +49,11 @@ export function lastSaved(): Saved | null {
   }
 }
 
-/** Os arquivos que uma tela usa: scripts, estilos e fontes. */
-export const assetsIn = (text: string) => [...new Set([...text.matchAll(/static\/(?:chunks|css|media)\/[\w~./-]+\.(?:js|css|woff2)/g)].map(([path]) => `/_next/${path}`))];
+/** Os arquivos que uma tela usa: scripts, estilos e fontes. Na Vercel eles ficam em static/immutable. */
+export const assetsIn = (text: string) => [...new Set([...text.matchAll(/static\/(?:immutable\/)?(?:chunks|css|media)\/[\w~./-]+\.(?:js|css|woff2)/g)].map(([path]) => `/_next/${path}`))];
+
+/** As fontes de um estilo, que as cita por um caminho relativo a ele. */
+export const fontsIn = (css: string, path: string) => [...new Set([...css.matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)].map(([, font]) => new URL(font!, `https://x${path}`).pathname))];
 
 /** Uma tela que quebrou no servidor, ou que só manda para outra, não serve de cópia. */
 export const isWhole = (html: string) => html.includes("</html>") && !/\$RX\("|NEXT_REDIRECT|__next_error__/.test(html);
@@ -68,11 +71,13 @@ async function keepFile(cache: Cache, path: string, again = false) {
 
 async function keepAssets(html: string) {
   const files = await caches.open(FILES);
+  const assets = assetsIn(html);
+  // Sem os scripts, a tela abriria morta. Se o endereço deles mudar de novo, é melhor falhar aqui.
+  if (!assets.length) throw new Error("Tela sem arquivos reconhecidos");
   await Promise.all(
-    assetsIn(html).map(async (path) => {
+    assets.map(async (path) => {
       const response = await keepFile(files, path);
-      // As fontes são citadas dentro dos estilos, por um caminho relativo.
-      if (path.endsWith(".css")) await Promise.all([...new Set([...(await response.text()).matchAll(/media\/[\w~.-]+\.woff2/g)].map(([font]) => `/_next/static/${font}`))].map((font) => keepFile(files, font)));
+      if (path.endsWith(".css")) await Promise.all(fontsIn(await response.text(), path).map((font) => keepFile(files, font)));
     }),
   );
 }
