@@ -17,6 +17,8 @@ export type Candidate = {
   house: { id: string; name: string; mine: boolean } | null;
   /** null: ninguém sabe. Sem valor: falta procurar. */
   pages?: Pages | null;
+  /** Por que combina com a pessoa. */
+  why?: string | null;
   /** Para escolher uma série desde o começo. */
   series: { id: string; position: number } | null;
 };
@@ -180,6 +182,7 @@ function House({ name, alone, first, books, chosen, found, ask, onToggle }: Hous
                         {pages.count} páginas
                       </small>
                     )}
+                    {!b.read && b.why && <small className="fits">{b.why}</small>}
                     {alone && !b.bookId && <small>Fora da estante</small>}
                   </span>
                   <input type="checkbox" checked={chosen.includes(b.key)} onChange={() => onToggle(b.key)} />

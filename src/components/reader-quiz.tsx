@@ -1,22 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type CSSProperties } from "react";
-import { saveReader } from "@/app/actions";
+import { useState, useTransition } from "react";
+import { saveDuels, saveReader } from "@/app/actions";
 import { GENRES, THEMES } from "@/lib/genres";
-import { HABITS, PACES, readerType, SIZES, type Answer } from "@/lib/reader-type";
-import { LOVED } from "@/lib/loved-books";
+import { chooseDuels, pickOf, readPick, type Duel } from "@/lib/reader-traits";
+import { buildReader, HABITS, PACES, SIZES, type Answer, type ReadSignal } from "@/lib/reader-type";
+import { FIRST_COVERS, LOVED, type LovedBook } from "@/lib/loved-books";
 import type { Taste } from "@/lib/taste";
 import { Cover } from "./cover";
+import { DuelGame } from "./duel-game";
+import { ReaderPortrait } from "./reader-portrait";
 
-const STEPS = 4;
+const STEPS = 5;
 const CHRISTIAN = "Cristianismo";
 const STYLES = GENRES.filter((g) => g !== "Outros").flatMap((g) => (g === "Religião" ? [g, CHRISTIAN] : [g]));
-/** Quantas capas aparecem no começo, e quantas entram a cada toque em mostrar mais. */
+/** Quantas capas entram a cada toque em mostrar mais. */
 const BATCH = 12;
+/** Quantas parecidas entram quando a pessoa toca em uma capa, e quantas das que ela já leu abrem a lista. */
+const ALIKE = 3;
 
-/** Perguntas curtas, de tocar. Dá para pular, e no fim aparece o tipo de leitor. */
-export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { initial: Taste; first: boolean; /** Só as capas e os gêneros, para quem já respondeu o resto. */ onlyBooks?: boolean; /** Os gêneros vieram da estante. */ guessed: boolean }) {
+type Props = {
+  initial: Taste;
+  first: boolean;
+  /** Os gêneros vieram da estante. */
+  guessed: boolean;
+  /** O que ela já leu, para o resultado. */
+  read: ReadSignal;
+  /** Uma etapa só, para quem já respondeu o resto: as capas com os gêneros, ou os duelos. */
+  only?: "livros" | "duelos" | null;
+};
+
+/** Quem já tocou nestes livros também costuma gostar daqueles: mesmo autor, estilo, gênero e assuntos. */
+const alike = (a: LovedBook, b: LovedBook) => (a.author === b.author ? 2 : 0) + (a.style === b.style ? 2 : 0) + (a.genre === b.genre ? 1 : 0) + a.themes.filter((t) => b.themes.includes(t)).length * 0.7;
+
+/** Perguntas curtas, de tocar. Dá para pular, e no fim aparece o retrato do leitor. */
+export function ReaderQuiz({ initial, first, guessed, read, only = null }: Props) {
+  const onlyBooks = only === "livros";
   const [step, setStep] = useState(0);
   // Ao salvar, a página volta dizendo que já não é a primeira vez.
   const [newcomer] = useState(first);
@@ -25,12 +45,20 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
   const [authors, setAuthors] = useState(initial.authors.join(", "));
   const [ways, setWays] = useState({ pace: initial.pace, size: initial.size, habit: initial.habit });
   const [loved, setLoved] = useState(initial.loved ?? []);
-  const [shown, setShown] = useState(() => LOVED.slice(0, BATCH).map((b) => b.id));
+  const [shown, setShown] = useState(() => [...new Set([...Object.keys(read.known).slice(0, ALIKE), ...FIRST_COVERS])]);
+  const [picks, setPicks] = useState(initial.picks ?? []);
+  // Os duelos são escolhidos quando a etapa abre, pelo que ela já tocou, e não mudam no meio do jogo.
+  const [duels, setDuels] = useState<Duel[]>(() => (only === "duelos" ? chooseDuels(LOVED, initial.loved ?? [], initial.picks ?? [], initial.genres) : []));
+  const [duelAt, setDuelAt] = useState(0);
   const [christian, setChristian] = useState(initial.christian ?? false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
   const go = (to: number) => {
+    if (to === 1 && step === 0) {
+      setDuels(chooseDuels(LOVED, loved, initial.picks ?? [], genres));
+      setDuelAt(0);
+    }
     setStep(to);
     window.scrollTo({ top: 0 });
   };
@@ -40,20 +68,43 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
     const on = !loved.includes(id);
     const next = on ? [...loved, id] : loved.filter((l) => l !== id);
     setLoved(next);
+    // Cada toque traz mais alguns do mesmo jeito, no fim da lista.
+    if (on) setShown((all) => [...all, ...LOVED.filter((b) => !all.includes(b.id) && !next.includes(b.id) && alike(b, book) >= 1).sort((a, b) => alike(b, book) - alike(a, book)).slice(0, ALIKE).map((b) => b.id)]);
     if (on) setGenres((all) => (all.includes(book.genre) ? all : [...all, book.genre]));
     else if (!initial.genres.includes(book.genre) && !LOVED.some((b) => next.includes(b.id) && b.genre === book.genre)) setGenres((all) => all.filter((g) => g !== book.genre));
   };
-  /** As próximas capas são as mais parecidas com as que a pessoa já tocou. */
+  /** Mostrar outros abre o leque: vêm primeiro os gêneros que menos apareceram. */
   const more = () => {
-    const chosen = LOVED.filter((b) => loved.includes(b.id));
-    const near = (b: (typeof LOVED)[number]) =>
-      chosen.reduce((sum, c) => sum + (c.author === b.author ? 2 : 0) + (c.genre === b.genre ? 2 : 0) + c.themes.filter((t) => b.themes.includes(t)).length, 0);
-    const rest = LOVED.filter((b) => !shown.includes(b.id)).sort((a, b) => near(b) - near(a));
-    setShown([...shown, ...rest.slice(0, BATCH).map((b) => b.id)]);
+    const seen = new Map<string, number>();
+    for (const b of LOVED) if (shown.includes(b.id)) seen.set(b.genre, (seen.get(b.genre) ?? 0) + 1);
+    const rest = LOVED.filter((b) => !shown.includes(b.id));
+    const next: string[] = [];
+    while (next.length < BATCH && next.length < rest.length) {
+      const b = rest.filter((r) => !next.includes(r.id)).reduce((x, y) => ((seen.get(y.genre) ?? 0) < (seen.get(x.genre) ?? 0) ? y : x));
+      next.push(b.id);
+      seen.set(b.genre, (seen.get(b.genre) ?? 0) + 1);
+    }
+    setShown([...shown, ...next]);
   };
+  /** Um palpite por duelo. Sem palpite: tanto faz. */
+  const pick = (d: Duel, winner: string | null) => {
+    const [a, b] = d.sides;
+    const others = picks.filter((p) => { const { winner: w, loser: l } = readPick(p); return ![pickOf(a.id, b.id), pickOf(b.id, a.id)].includes(pickOf(w, l)); });
+    const next = winner ? [...others, pickOf(winner, winner === a.id ? b.id : a.id)] : others;
+    setPicks(next);
+    if (duelAt < duels.length - 1) setDuelAt(duelAt + 1);
+    else if (only === "duelos") finishDuels(next);
+    else go(2);
+  };
+  const finishDuels = (all: string[]) =>
+    start(async () => {
+      const result = await saveDuels(all);
+      if (result.error) return setError(result.error);
+      go(STEPS);
+    });
   const save = (skip: boolean) =>
     start(async () => {
-      const result = await saveReader(skip ? { genres: [], themes: [], authors: "", pace: "", size: "", habit: "", loved: [], christian: null } : { genres, themes, authors, ...ways, loved, christian });
+      const result = await saveReader(skip ? { genres: [], themes: [], authors: "", pace: "", size: "", habit: "", loved: [], picks: [], christian: null } : { genres, themes, authors, ...ways, loved, picks, christian });
       if (result.error) return setError(result.error);
       if (skip || onlyBooks) window.location.assign("/");
       else go(STEPS);
@@ -84,7 +135,7 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
   const covers = (
     <>
       <h2>Toque nos livros que você ama</h2>
-      <p className="hint">Leu, gostou, tocou. É assim que a gente entende o seu estilo.</p>
+      <p className="hint">Leu, gostou, tocou. A cada toque aparecem outros parecidos no fim da lista.</p>
       <ul className="loved">
         {/* Os que ela já tinha escolhido aparecem sempre. */}
         {LOVED.filter((b) => initial.loved?.includes(b.id) && !shown.includes(b.id))
@@ -102,7 +153,7 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
       </ul>
       {shown.length < LOVED.length && (
         <button type="button" className="button quiet" onClick={more}>
-          {loved.length ? "Mostrar mais parecidos" : "Mostrar outros"}
+          Mostrar outros estilos
         </button>
       )}
     </>
@@ -145,16 +196,35 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
       </div>
     );
 
+  const game = duels[duelAt] && <DuelGame key={duelAt} duel={duels[duelAt]} at={duelAt} many={duels.length} busy={pending} onPick={(winner) => pick(duels[duelAt]!, winner)} />;
+
+  if (only === "duelos" && step !== STEPS)
+    return (
+      <div className="quiz">
+        <div className="quiz-step">{game}</div>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {duelAt > 0 ? (
+          <button type="button" className="link" disabled={pending} onClick={() => setDuelAt(duelAt - 1)}>
+            Voltar
+          </button>
+        ) : (
+          <Link href="/perfil#leitor" className="link">
+            Voltar sem mudar
+          </Link>
+        )}
+      </div>
+    );
+
   if (step === STEPS) {
-    const type = readerType(genres, ways.pace);
+    const reader = buildReader({ genres, loved, picks, pace: ways.pace }, read);
     return (
       <div className="quiz">
         <div className="quiz-step" role="status">
-          <div className="quiz-type" style={{ "--tone": `var(--${type.tone})` } as CSSProperties}>
-            <small>Seu tipo de leitor</small>
-            <b>{type.name}</b>
-            <p>{type.text}</p>
-          </div>
+          <ReaderPortrait reader={reader} />
           {newcomer && (
             <section className="card book-pace">
               <h2>Em quanto tempo você lê um livro?</h2>
@@ -178,14 +248,15 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
       <progress value={step + 1} max={STEPS} aria-label={`Pergunta ${step + 1} de ${STEPS}`} />
       <div className="quiz-step" key={step}>
         {step === 0 && covers}
-        {step === 1 && (
+        {step === 1 && game}
+        {step === 2 && (
           <>
             <h2>O que você gosta de ler?</h2>
             <p className="hint">{loved.length ? "Já marcamos os gêneros dos livros que você tocou. Mude como quiser." : guessed ? "Já marcamos os que mais aparecem nos seus livros. Mude como quiser." : "Marque quantos quiser."}</p>
             {styles}
           </>
         )}
-        {step === 2 && (
+        {step === 3 && (
           <>
             <h2>O que prende você em uma história?</h2>
             {many("Assuntos", THEMES, themes, setThemes)}
@@ -196,7 +267,7 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
             </label>
           </>
         )}
-        {step === 3 && (
+        {step === 4 && (
           <>
             <h2>E como você lê?</h2>
             {one("pace", "Seu ritmo", PACES)}
@@ -210,11 +281,13 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
           {error}
         </p>
       )}
+      {step !== 1 && (
       <button type="button" className="button main" disabled={pending} onClick={() => (step < STEPS - 1 ? go(step + 1) : save(false))}>
         {pending ? "Salvando…" : step < STEPS - 1 ? "Continuar" : "Ver meu tipo de leitor"}
       </button>
+      )}
       {step > 0 ? (
-        <button type="button" className="link" disabled={pending} onClick={() => go(step - 1)}>
+        <button type="button" className="link" disabled={pending} onClick={() => (step === 1 && duelAt > 0 ? setDuelAt(duelAt - 1) : go(step - 1))}>
           Voltar
         </button>
       ) : first ? (

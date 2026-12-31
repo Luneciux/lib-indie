@@ -8,17 +8,22 @@ import { getShelf } from "./library";
 import { getMyReads, getReadShelf } from "./reading";
 import { getShelfItems } from "./shelf-items";
 import { nextReads } from "./suggestions";
+import { getTaste } from "./taste";
 import { groupWorks, sameWork } from "./title";
 import { getWishList } from "./wishes";
 
+/** Quantos lugares um livro fora do tamanho preferido perde na fila. */
+const SIZE_WAIT = 15;
+
 /** O que pode entrar em um plano, do que a pessoa mais quer ler para o fim: Quero ler, o que combina com ela, o resto e o que já leu. */
 export async function getCandidates(db: Db, userId: string): Promise<Candidate[]> {
-  const [shelf, wishes, { items, houses, members }, reads, works, corrected] = await Promise.all([
+  const [shelf, wishes, { items, houses, members }, reads, works, taste, corrected] = await Promise.all([
     getReadShelf(db, userId),
     getWishList(db, userId),
     getShelfItems(db, userId),
     getMyReads(db, userId),
     worksOf(db, userId),
+    getTaste(db, userId),
     db
       .select({ title: roadmapBook.title, author: roadmapBook.author, pages: roadmapBook.pages })
       .from(roadmapBook)
@@ -40,12 +45,16 @@ export async function getCandidates(db: Db, userId: string): Promise<Candidate[]
     const home = houses.find((h) => h.id === id);
     return home ? { id: home.id, name: home.name, mine: home.id === myHouse } : null;
   };
-  const suggested = nextReads(items, reads);
+  // As minhas leituras, as minhas notas e o perfil de leitor.
+  const suggested = nextReads(items, reads, taste);
   const own = shelf.map((b): Candidate & { rank: number } => {
     const copies = items.filter((i) => sameWork(i, b));
     const set = copies.find((c) => c.set && c.set.kind !== "colecao")?.set;
     const wish = wishes.findIndex((w) => sameWork(w, b));
     const place = suggested.findIndex((s) => sameWork(s, b));
+    const pages = pagesOf(b.id, b);
+    // De quem prefere curtos, os grandes esperam um pouco. E o contrário.
+    const far = place >= 0 && pages && (taste?.size === "curtos" ? pages.count > 350 : taste?.size === "longos" && pages.count < 200) ? SIZE_WAIT : 0;
     return {
       key: b.id,
       title: b.title,
@@ -55,15 +64,16 @@ export async function getCandidates(db: Db, userId: string): Promise<Candidate[]
       read: b.read && !b.reading,
       wanted: wish >= 0,
       house: homeOf(copies),
-      pages: pagesOf(b.id, b),
+      pages,
+      why: place >= 0 && suggested[place]!.fits ? suggested[place]!.why : null,
       series: set ? { id: set.id, position: set.position } : null,
-      rank: b.reading ? -1 : wish >= 0 ? wish : place >= 0 ? 1000 + place : 1e6,
+      rank: b.reading ? -1 : (wish >= 0 ? 0 : 1000) + (place >= 0 ? place + far : wish >= 0 ? 500 + wish : 1e6),
     };
   });
   const outside = wishes.flatMap((w, i) =>
     shelf.some((b) => sameWork(b, w))
       ? []
-      : [{ key: wishKey(w), title: w.title, author: w.author, coverUrl: w.coverUrl, bookId: null, read: false, wanted: true, house: null, pages: pagesOf(wishKey(w), w), series: null, rank: 5000 + i }],
+      : [{ key: wishKey(w), title: w.title, author: w.author, coverUrl: w.coverUrl, bookId: null, read: false, wanted: true, house: null, pages: pagesOf(wishKey(w), w), why: null, series: null, rank: 5000 + i }],
   );
   return [...own, ...outside].sort((a, b) => a.rank - b.rank).map(({ rank: _, ...b }) => b);
 }

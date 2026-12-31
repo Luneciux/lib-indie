@@ -133,6 +133,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
 
   const bible = !hasBible ? [] : ready ? MAIN : scope === "falta" ? missing : scope === "toda" ? MAIN : picked;
   const bibleAgain = ready ? Boolean(ready.loops) || !skip : scope === "toda" || (scope === "escolher" && again);
+  const readCount = books.filter((b) => b.read).length;
   const count = editing ? editing.count : chosen.length;
   // Livros e Bíblia sem nenhum livro escolhido é um plano só da Bíblia.
   const usesBooks = hasBooks && (Boolean(editing) || count > 0);
@@ -364,6 +365,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
                   </button>
                 )}
               </div>
+              <p className="hint">A escolha olha {readCount > 0 ? `${readCount === 1 ? "o livro que você já leu" : `os ${readCount} livros que você já leu`}, as suas notas` : "as notas da família"} e o seu perfil de leitor. O que está em Quero ler vem primeiro.</p>
               <BookChooser books={books} chosen={chosen} onChange={(keys) => set({ chosen: keys })} />
             </>
           )}
