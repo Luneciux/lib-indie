@@ -78,3 +78,21 @@
 .reader-search input { flex: 1; min-width: 0; }
 .reader-search li button { display: grid; gap: .15rem; width: 100%; padding: .7rem 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); line-height: 1.45; text-align: left; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .bible-reader > header { transition: none; } }
+
+/* A NVI traz títulos, poesia em versos e estilos próprios. Aqui só muda o jeito de mostrar. */
+.reader-flow .nvi-line { text-indent: 0; white-space: pre-line; }
+.reader-flow .nvi-line:is([data-kind=p], [data-kind=po], [data-kind=lh], [data-kind^=pi]) { text-indent: 1.3em; }
+.reader-flow .nvi-line:is([data-kind=q2], [data-kind=qm2], [data-kind=li2]) { padding-left: 2em; }
+.reader-flow .nvi-line:is([data-kind=q], [data-kind=q1], [data-kind=qm], [data-kind=qm1], [data-kind=li], [data-kind=li1], [data-kind=mi], [data-kind^=pm], [data-kind^=pi]) { padding-left: 1em; }
+.reader-flow .nvi-line:is([data-kind=q3], [data-kind=li3]) { padding-left: 3em; }
+.reader-flow .nvi-line:is([data-kind=qr], [data-kind=pr], [data-kind=pmr], [data-kind=cls]) { text-align: right; }
+.reader-flow .nvi-line:is([data-kind=qc], [data-kind=pc]) { text-align: center; }
+.reader-flow .nvi-line[data-kind=d] { margin-bottom: .6rem; color: var(--soft); font-style: italic; font-size: .9em; }
+.reader-flow .nvi-line[data-head] { margin: 1.1em 0 .25em; font-weight: 650; line-height: 1.35; break-after: avoid; }
+.reader-flow .nvi-line[data-head]:is([data-kind=cl], [data-kind=r], [data-kind=sr], [data-kind=mr], [data-kind=sp], [data-kind=qa]) { margin-top: .5em; color: var(--soft); font-weight: 500; font-style: italic; font-size: .85em; }
+.reader-flow .nvi-line[data-kind=s1] + .nvi-line[data-kind=r] { margin-top: 0; }
+[data-style~=nd], [data-style~=sc] { font-variant-caps: small-caps; }
+:is([data-style~=it], [data-style~=tl], [data-style~=fq], [data-style~=fqa], [data-style~=qs], [data-style~=add], [data-style~=em], [data-style~=bk], [data-style~=qt]) { font-style: italic; }
+:is([data-style~=fr], [data-style~=bd]) { font-weight: 650; }
+.nvi-rights { max-width: 34rem; color: var(--soft); font-size: .8rem; line-height: 1.45; white-space: pre-line; }
+.bible-reader > footer > .nvi-credit { position: absolute; bottom: env(safe-area-inset-bottom); left: 50%; translate: -50%; padding: .2rem .8rem; border-radius: 1rem; background: var(--bg); color: var(--soft); font-size: .72rem; line-height: 1.3; white-space: nowrap; }

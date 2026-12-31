@@ -9,6 +9,7 @@ import { relatedBooks } from "@/lib/bible-shelf";
 import { getBibleReads, getBibleStops } from "@/lib/bible-reads";
 import { today } from "@/lib/dates";
 import { getShelf } from "@/lib/library";
+import { hasNvi } from "@/lib/nvi";
 import { getRoadmaps } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
 import { showsBible } from "@/lib/taste";
@@ -27,5 +28,5 @@ export default async function LerBiblia({ searchParams }: { searchParams: Promis
   const [reads, stops, roadmaps, shelf] = await Promise.all([getBibleReads(db, user.id), getBibleStops(db, user.id), getRoadmaps(db, user.id), getShelf(db, user.id)]);
   const plans = planReadings(roadmaps, reads, stops);
   const day = today();
-  return <BibleReader related={relatedBooks(shelf)} className={serif.variable} plans={plans} first={plans.find((p) => p.id === plano)?.id ?? null} readToday={reads.filter((r) => r.day === day).map(chapterKey)} />;
+  return <BibleReader nvi={hasNvi()} related={relatedBooks(shelf)} className={serif.variable} plans={plans} first={plans.find((p) => p.id === plano)?.id ?? null} readToday={reads.filter((r) => r.day === day).map(chapterKey)} />;
 }

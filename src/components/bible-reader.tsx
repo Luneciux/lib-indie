@@ -9,6 +9,7 @@ import { offlineOwner } from "@/lib/offline";
 import { flushMarks, keepMark, SENT, waitingMarks, withMarks, type Mark } from "@/lib/offline-marks";
 import { findPlace, type Hit, isReadable, loadBook, neighbor, numberOf, type Place, plain, READABLE, searchText, TRANSLATION, type ChapterText, type Verse } from "@/lib/bible-text";
 import type { Related } from "@/lib/bible-related";
+import { BIBLICA, type NviChapter, type Piece, sliceLines, versesIn } from "@/lib/nvi-text";
 import type { Original } from "@/lib/bible-words";
 import { RelatedShelf } from "./related-shelf";
 import { Sheet, useCloseSheet } from "./sheet";
@@ -16,13 +17,17 @@ import { ThemePicker } from "./theme-picker";
 import { BackArrow } from "./way-back";
 
 type Mode = "rolar" | "paginas";
-type Prefs = { mode: Mode; size: number; full: boolean; /** Mostra as palavras importantes no original. */ words: boolean };
+type Version = "blivre" | "nvi";
+/** A NVI vem um capítulo por vez, da internet, e não fica guardada. Sem ela, vale a Bíblia Livre. */
+type Nvi = { key: string; chapter: NviChapter | null };
+type Note = string | Original | Piece[];
+type Prefs = { mode: Mode; size: number; full: boolean; /** Mostra as palavras importantes no original. */ words: boolean; /** A tradução escolhida. */ version: Version };
 type OriginalOf = (book: string, chapter: number, verse: Verse) => Original | undefined;
 /** Onde a pessoa está. Com slice, é um trecho da leitura de hoje de um plano. */
 type Spot = Place & { plan?: string; slice?: number; /** Abre neste versículo. */ verse?: number; /** Abre no fim, para quem veio de trás. */ end?: boolean; /** Abre nesta altura do capítulo, de 0 a 1. */ at?: number };
 
 const SIZES = [1, 1.12, 1.25, 1.4, 1.6, 1.85];
-const PREFS: Prefs = { mode: "rolar", size: 2, full: true, words: true };
+const PREFS: Prefs = { mode: "rolar", size: 2, full: true, words: true, version: "blivre" };
 const FAIL = "Não deu certo. Tente de novo.";
 
 // Lugar, grifos e jeito de ler ficam só neste aparelho.
@@ -45,7 +50,7 @@ const nameOf = (p: Place) => `${bibleBook(p.book)!.name} ${p.chapter}`;
 const enterFull = () => void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
 const leaveFull = () => void (document.fullscreenElement && document.exitFullscreen().catch(() => {}));
 
-export function BibleReader({ plans: sentPlans, first, readToday: sentToday, related, className }: { plans: PlanReading[]; /** Abre na leitura de hoje deste plano. */ first: string | null; readToday: string[]; /** Os livros da estante sobre cada livro da Bíblia. */ related: Record<string, Related[]>; className: string }) {
+export function BibleReader({ plans: sentPlans, first, readToday: sentToday, related, nvi: canNvi, className }: { plans: PlanReading[]; /** Abre na leitura de hoje deste plano. */ first: string | null; readToday: string[]; /** Os livros da estante sobre cada livro da Bíblia. */ related: Record<string, Related[]>; /** O app tem a chave da NVI. */ nvi: boolean; className: string }) {
   /** O que foi marcado sem internet e ainda espera para ir ao servidor. */
   const [waiting, setWaiting] = useState<Mark[]>([]);
   const { plans: saved, readToday: savedToday } = useMemo(() => withMarks(sentPlans, sentToday, waiting), [sentPlans, sentToday, waiting]);
@@ -53,9 +58,10 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
   const [prefs, setPrefs] = useState(PREFS);
   const [marks, setMarks] = useState<Record<string, number[]>>({});
   const [text, setText] = useState<{ key: string; chapter: ChapterText | null } | "erro" | null>(null);
+  const [nvi, setNvi] = useState<Nvi | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState<number[]>([]);
-  const [note, setNote] = useState<string | Original | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const [originalOf, setOriginalOf] = useState<OriginalOf | null>(null);
   const [copied, setCopied] = useState(false);
   const [quiet, setQuiet] = useState(false);
@@ -122,6 +128,20 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
       gone = true;
     };
   }, [book, chapter, attempt]);
+  const wantsNvi = canNvi && prefs.version === "nvi" && Boolean(book && isReadable(book));
+  useEffect(() => {
+    if (!wantsNvi || !book || !chapter) return;
+    const stop = new AbortController();
+    const at = `${book} ${chapter}`;
+    setNvi(null);
+    fetch(`/api/nvi?livro=${book}&capitulo=${chapter}`, { cache: "no-store", signal: stop.signal })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`NVI: ${r.status}`);
+        setNvi({ key: at, chapter: (await r.json()) as NviChapter });
+      })
+      .catch(() => !stop.signal.aborted && setNvi({ key: at, chapter: null }));
+    return () => stop.abort();
+  }, [wantsNvi, book, chapter, attempt]);
   useEffect(() => {
     const sent = () => setWaiting(waitingMarks(offlineOwner()));
     addEventListener(SENT, sent);
@@ -131,9 +151,17 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
   useEffect(() => {
     if (prefs.words) import("@/lib/bible-words").then((m) => setOriginalOf(() => m.originalOf), () => {});
   }, [prefs.words]);
-  const ready = text && text !== "erro" && text.key === key ? text : null;
-  const verses = ready?.chapter?.verses.filter((v) => !slice || (numberOf(v) >= slice.from && (slice.end || numberOf(v) <= slice.to))) ?? [];
-  const isPart = Boolean(slice && ready?.chapter && verses.length < ready.chapter.verses.length);
+  const nviHere = wantsNvi && nvi?.key === key ? nvi : null;
+  /** A NVI não veio: aparece a Bíblia Livre, com o aviso. */
+  const fellBack = Boolean(nviHere && !nviHere.chapter);
+  const inNvi = wantsNvi && !fellBack;
+  const livre = text && text !== "erro" && text.key === key ? text : null;
+  const ready = inNvi ? nviHere : livre;
+  const lines = useMemo(() => (inNvi && nviHere?.chapter ? (slice ? sliceLines(nviHere.chapter.lines, slice.from, slice.end ? Infinity : slice.to) : nviHere.chapter.lines) : []), [inNvi, nviHere, slice]);
+  const numbers = inNvi ? versesIn(lines) : [];
+  const verses = (inNvi ? null : livre)?.chapter?.verses.filter((v) => !slice || (numberOf(v) >= slice.from && (slice.end || numberOf(v) <= slice.to))) ?? [];
+  const isPart = Boolean(slice && (inNvi ? nviHere?.chapter && numbers.length < versesIn(nviHere.chapter.lines).length : livre?.chapter && verses.length < livre.chapter.verses.length));
+  const lastVerse = inNvi ? numbers.at(-1) : verses.length ? numberOf(verses.at(-1)!) : undefined;
 
   const measure = useCallback(() => {
     const [box, flow] = [pane.current, columns.current];
@@ -235,6 +263,11 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
 
   const mine = (key && marks[key]) || [];
   const allMarked = picked.length > 0 && picked.every((n) => mine.includes(n));
+  const pick = (n: number) => {
+    if (getSelection()?.toString()) return;
+    setNote(null);
+    setPicked(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n].sort((a, b) => a - b));
+  };
   const paint = () => {
     const next = { ...marks, [key!]: allMarked ? mine.filter((n) => !picked.includes(n)) : [...new Set([...mine, ...picked])] };
     if (!next[key!]!.length) delete next[key!];
@@ -257,7 +290,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
     window.speechSynthesis?.cancel();
     setSpeaking(null);
   }, []);
-  useEffect(() => hush, [hush, spot]);
+  useEffect(() => hush, [hush, spot, inNvi]);
   /** A voz do próprio aparelho, um versículo por vez. Começa no que estiver escolhido. */
   const speak = () => {
     if (speaking !== null) return hush();
@@ -289,7 +322,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
   };
 
   const done = slice ? slice.done : Boolean(key && readToday.includes(key));
-  const label = spot ? (isPart ? `${nameOf(spot)}.${slice!.from} a ${slice!.end ? numberOf(verses.at(-1)!) : slice!.to}` : nameOf(spot)) : "";
+  const label = spot ? (isPart ? `${nameOf(spot)}.${slice!.from} a ${slice!.end ? lastVerse : slice!.to}` : nameOf(spot)) : "";
   const mark = () =>
     start(async () => {
       const here = spot!;
@@ -334,15 +367,18 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
           >
             <Picker spot={spot} plans={plans} onPlan={(p) => go(openPlan(p))} onPick={go} />
           </Sheet>
-          <Sheet title={TRANSLATION} trigger="BLivre" triggerClass="version" triggerLabel="Sobre esta tradução">
-            <About />
+          <Sheet title="Tradução" trigger={inNvi ? "NVI" : "BLivre"} triggerClass="version" triggerLabel={canNvi ? "Trocar a tradução" : "Sobre esta tradução"}>
+            {canNvi && <Versions now={prefs.version} onPick={(version) => (setPicked([]), setNote(null), change({ version }))} />}
+            {canNvi && prefs.version === "nvi" ? <AboutNvi copyright={nvi?.chapter?.copyright} /> : <About />}
           </Sheet>
         </div>
-        <button type="button" aria-label={speaking === null ? "Ouvir o capítulo" : "Parar de ouvir"} aria-pressed={speaking !== null} disabled={!verses.length} onClick={speak}>
-          <svg viewBox="0 0 24 24" aria-hidden>
-            {speaking === null ? <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" /> : <path d="M7 7h10v10H7z" />}
-          </svg>
-        </button>
+        {!inNvi && (
+          <button type="button" aria-label={speaking === null ? "Ouvir o capítulo" : "Parar de ouvir"} aria-pressed={speaking !== null} disabled={!verses.length} onClick={speak}>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              {speaking === null ? <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" /> : <path d="M7 7h10v10H7z" />}
+            </svg>
+          </button>
+        )}
         <Sheet title="Jeito de ler" triggerClass="letters" triggerLabel="Letra e jeito de ler" trigger={<span aria-hidden>AA</span>}>
           <div className="reader-prefs">
             <div className="chips wrap" role="group" aria-label="Como passar o texto">
@@ -370,20 +406,20 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
               <input type="checkbox" checked={prefs.words} onChange={(e) => change({ words: e.target.checked })} />
               <span>
                 Palavras importantes no original
-                <small>Pontilhadas no texto. Toque para ver o hebraico, o aramaico ou o grego.</small>
+                <small>Pontilhadas no texto{canNvi && " da Bíblia Livre"}. Toque para ver o hebraico, o aramaico ou o grego.</small>
               </span>
             </label>
             <ThemePicker />
           </div>
         </Sheet>
         <Sheet title="Buscar" trigger={<Lens />} triggerClass="lens" triggerLabel="Buscar na Bíblia">
-          <Search onPick={go} />
+          <Search onPick={go} other={inNvi} />
         </Sheet>
       </header>
 
       <div ref={pane} className="reader-pane" onScroll={scrolled} onTouchStart={touched} onTouchEnd={touched}>
         <div ref={columns} className="reader-flow">
-          {text === "erro" ? (
+          {text === "erro" && !inNvi ? (
             <div className="reader-end">
               <p role="alert">Não deu para baixar o texto. Veja a sua internet.</p>
               <button type="button" className="button quiet" onClick={() => (setText(null), setAttempt(attempt + 1))}>
@@ -401,9 +437,37 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
                 </p>
               )}
               {inPlans.length > 0 && <p className="reader-plan">Na leitura de hoje: {inPlans.map((p) => p.name).join(", ")}</p>}
-              {ready.chapter ? (
+              {fellBack && (
+                <p className="reader-plan" role="status">
+                  A NVI não abriu agora. Este é o texto da {TRANSLATION}.{" "}
+                  <button type="button" className="link" onClick={() => setAttempt(attempt + 1)}>
+                    Tentar de novo
+                  </button>
+                </p>
+              )}
+              {inNvi ? (
+                lines.map((line, i) => (
+                  <p key={i} className="nvi-line" data-kind={line.kind} data-head={line.head || undefined} role={line.head && /^(s|ms)\d?$/.test(line.kind) ? "heading" : undefined} aria-level={line.head && /^(s|ms)\d?$/.test(line.kind) ? 2 : undefined}>
+                    {line.parts.map((part, j) => {
+                      const n = part.verse;
+                      const words = <Pieces pieces={part.pieces} onNote={(note) => (setPicked([]), setNote(note))} />;
+                      if (n === null) return <Fragment key={j}>{words}</Fragment>;
+                      return (
+                        <span key={j} data-verse={n} className={mine.includes(n) ? "painted" : undefined} data-picked={picked.includes(n) || undefined} onClick={() => pick(n)}>
+                          {part.label && (
+                            <button type="button" className="verse-number" aria-label={`Versículo ${part.label}`} aria-pressed={picked.includes(n)}>
+                              {part.label}
+                            </button>
+                          )}
+                          {words}
+                        </span>
+                      );
+                    })}
+                  </p>
+                ))
+              ) : livre?.chapter ? (
                 <>
-                  {ready.chapter.title && !(isPart && slice!.from > 1) && <p className="psalm-title">{ready.chapter.title}</p>}
+                  {livre.chapter.title && !(isPart && slice!.from > 1) && <p className="psalm-title">{livre.chapter.title}</p>}
                   {paragraphs.map((list) => (
                     <p key={numberOf(list[0]!)}>
                       {list.map((v) => {
@@ -414,11 +478,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
                               data-verse={n}
                               className={mine.includes(n) ? "painted" : undefined}
                               data-picked={picked.includes(n) || speaking === n || undefined}
-                              onClick={() => {
-                                if (getSelection()?.toString()) return;
-                                setNote(null);
-                                setPicked(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n].sort((a, b) => a - b));
-                              }}
+                              onClick={() => pick(n)}
                             >
                               <button type="button" className="verse-number" aria-label={`Versículo ${v.n}`} aria-pressed={picked.includes(n)}>
                                 {v.n}
@@ -459,6 +519,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
                     Próximo: {nameOf(next)}
                   </button>
                 )}
+                {inNvi && nviHere?.chapter && <p className="nvi-rights">{nviHere.chapter.copyright}</p>}
                 <RelatedShelf about={bibleBook(spot.book)!.name} books={related[spot.book]} chapters={[spot.chapter]} />
               </div>
             </>
@@ -478,10 +539,16 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
             <button type="button" onClick={paint}>
               {allMarked ? "Tirar grifo" : "Grifar"}
             </button>
-            <button type="button" onClick={copy}>
-              Copiar
-            </button>
+            {!inNvi && (
+              <button type="button" onClick={copy}>
+                Copiar
+              </button>
+            )}
           </div>
+        ) : Array.isArray(note) ? (
+          <button type="button" className="reader-note" onClick={() => setNote(null)}>
+            <Pieces pieces={note} />
+          </button>
         ) : note && typeof note !== "string" ? (
           <OriginalCard original={note} onClose={() => setNote(null)} />
         ) : note ? (
@@ -502,6 +569,11 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
             <path d="M9 5l7 7-7 7" />
           </svg>
         </button>
+        {inNvi && (
+          <a className="nvi-credit" href={BIBLICA} target="_blank" rel="noreferrer">
+            NVI® © Biblica
+          </a>
+        )}
       </footer>
     </main>
   );
@@ -567,6 +639,32 @@ function Words({ verse, original, onNote }: { verse: Verse; original?: Original;
     } else if (part) parts.push(added ? <em key={i}>{part}</em> : part);
   });
   return parts;
+}
+
+/** O texto da NVI como veio: cada estilo da edição vira um data-style, e cada nota, um asterisco. */
+function Pieces({ pieces, onNote }: { pieces: Piece[]; onNote?: (note: Piece[]) => void }) {
+  return pieces.map((p, i) =>
+    "note" in p ? (
+      <button
+        key={i}
+        type="button"
+        className="note-mark"
+        aria-label="Ver a nota"
+        onClick={(e) => {
+          e.stopPropagation();
+          onNote?.(p.note);
+        }}
+      >
+        *
+      </button>
+    ) : p.style ? (
+      <span key={i} data-style={p.style}>
+        {p.text}
+      </span>
+    ) : (
+      p.text
+    ),
+  );
 }
 
 /** A palavra no original e o que ela muda na leitura. */
@@ -638,7 +736,7 @@ function Picker({ spot, plans, onPlan, onPick }: { spot: Spot | null; plans: Pla
 
 const SHOWN = 60;
 
-function Search({ onPick }: { onPick: (to: Spot) => void }) {
+function Search({ onPick, other }: { onPick: (to: Spot) => void; /** A pessoa lê em outra tradução. */ other: boolean }) {
   const close = useCloseSheet();
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [state, setState] = useState<"" | "buscando" | "erro">("");
@@ -670,6 +768,7 @@ function Search({ onPick }: { onPick: (to: Spot) => void }) {
           {state === "buscando" ? "Buscando…" : "Buscar"}
         </button>
       </form>
+      {other && <p className="hint">As palavras são buscadas na {TRANSLATION}. O versículo abre na NVI.</p>}
       {state === "erro" && (
         <p className="error" role="alert">
           Não deu para baixar o texto. Veja a sua internet.
@@ -697,6 +796,27 @@ function Search({ onPick }: { onPick: (to: Spot) => void }) {
     </div>
   );
 }
+
+function Versions({ now, onPick }: { now: Version; onPick: (version: Version) => void }) {
+  return (
+    <div className="chips wrap" role="group" aria-label="Tradução">
+      <button type="button" aria-pressed={now === "blivre"} onClick={() => onPick("blivre")}>
+        {TRANSLATION}
+      </button>
+      <button type="button" aria-pressed={now === "nvi"} onClick={() => onPick("nvi")}>
+        NVI
+      </button>
+    </div>
+  );
+}
+
+const AboutNvi = ({ copyright }: { copyright?: string }) => (
+  <>
+    <p>A Nova Versão Internacional, da <a href={BIBLICA} target="_blank" rel="noreferrer">Biblica</a>, entregue pela YouVersion.</p>
+    {copyright && <p className="nvi-rights">{copyright}</p>}
+    <p className="hint">Só abre com internet. Sem ela, aparece a {TRANSLATION}. Ouvir, copiar e ver as palavras no original ficam na {TRANSLATION}. Os grifos valem nas duas.</p>
+  </>
+);
 
 const About = () => (
   <>
