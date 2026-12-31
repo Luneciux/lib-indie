@@ -53,6 +53,7 @@ async function AppMenu() {
         ...(admin ? [{ label: "Painel de uso", hint: "Só você vê", href: "/painel" }] : []),
         { label: "Meu perfil de leitor", hint: "Os livros, os gêneros e o jeito de ler que guiam as sugestões", href: "/leitor" },
         { label: "Aparência", hint: "Claro ou escuro", panel: <ThemePicker /> },
+        { label: "Usar sem internet", hint: "O que abre sem sinal neste aparelho", href: "/sem-internet" },
         { label: "Instalar app", hint: "Na tela inicial do celular", panel: <InstallSteps /> },
         {
           label: "Conta",

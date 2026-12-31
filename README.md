@@ -38,6 +38,10 @@ App de celular para organizar a biblioteca de casa: o que você tem, com quem es
 - **Vários livros de uma vez**: por foto (`/foto`) ou colando títulos (`/adicionar/lista`). O que já está em casa, meu ou de quem mora comigo, não entra de novo, a não ser que a pessoa diga que é outra cópia (`src/lib/copies.ts`). Quando o título só parece, ela escolhe qual dos dois fica (`src/lib/near.ts`). Cada cópia é um livro na tabela `book`.
 - **IA (opcional)**: com `GROQ_API_KEY`, o app reconhece várias capas de uma vez (`src/lib/cover-match.ts`) faz as perguntas da avaliação e escreve a resenha pelo áudio (`src/lib/ai.ts`), no plano grátis do Groq. Quando o limite acaba, `ai_pause` guarda até quando, a tela avisa e oferece o prompt para outra IA. A leitura da foto da estante pelo Groq está em standby e volta com `GROQ_FOTO=ligado`; sem ela, a pessoa usa o prompt em uma IA de fora. A avaliação também tem o seu prompt (`src/lib/review-import.ts`).
 
+## Sem internet
+
+Só no app instalado. `src/lib/offline.ts` guarda no aparelho as telas da lista de `/api/offline`, com os arquivos delas, os textos da Bíblia e o leitor de PDF, a cada 2 horas de uso. `public/sw.js` entrega a cópia quando a rede falha ou passa de 8 segundos. Capítulos marcados sem sinal esperam em `src/lib/offline-marks.ts` e chegam por `/api/leitura-guardada`. Sair da conta apaga as telas. O `next dev` não liga nada disto: teste com `npm run build && npm start`. Não ligue o `experimental.useOffline` do Next: ele segura a navegação até a rede voltar, em vez de abrir a cópia.
+
 ## Rodar no computador
 
 Precisa de Node 22+ e um Postgres.

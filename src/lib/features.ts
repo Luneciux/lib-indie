@@ -99,6 +99,7 @@ export const FEATURES: FeatureGroup[] = [
     icon: "M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3M11 18h2",
     items: [
       { title: "Instalar como app", text: "Ele vai para a tela inicial e abre em tela cheia." },
+      { title: "Funciona sem internet", text: "No app instalado, a sua estante, a Bíblia e os PDFs abrem mesmo sem sinal, sem pedir login de novo.", href: "/sem-internet" },
       { title: "Claro ou escuro", text: "Você escolhe, ou o app segue o aparelho." },
       { title: "Leitor de PDF", text: "Abra o PDF de um livro e continue da página em que parou. O arquivo fica só no seu aparelho." },
       { title: "Avisos no sino", text: "Convites e pedidos ficam em um lugar só.", href: "/avisos" },

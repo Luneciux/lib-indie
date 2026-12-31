@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
-import { getBibleReads, getBibleStops, markChapters, markPassage, setBibleBooks } from "@/lib/bible-reads";
+import { getBibleReads, getBibleStops, markChapters, markPassage, saveMark, setBibleBooks } from "@/lib/bible-reads";
 import { today } from "@/lib/dates";
 import { saveGoal } from "@/lib/goals";
 import { byHouse } from "@/components/book-chooser";
@@ -42,6 +42,18 @@ test("marcar capítulos: hoje, antes e desfazer", async () => {
   expect(await getBibleReads(db, "ana")).toHaveLength(1);
   await expect(markChapters(db, "ana", "rt", [5], "hoje")).rejects.toThrow("não existe");
   expect(await getBibleReads(db, "bia")).toEqual([]);
+});
+
+test("o que foi lido sem internet entra no dia em que a pessoa leu", async () => {
+  const yesterday = addDays(today(), -1);
+  await saveMark(db, "ana", { day: yesterday, on: true, book: "rt", chapter: 1 });
+  await saveMark(db, "ana", { day: yesterday, on: true, book: "rt", chapter: 1 });
+  await saveMark(db, "ana", { day: yesterday, on: true, book: "sl", chapter: 119, slice: { book: "sl", chapter: 119, from: 1, to: 88, end: false } });
+  expect(await getBibleReads(db, "ana")).toEqual([{ book: "rt", chapter: 1, day: yesterday }]);
+  expect(await getBibleStops(db, "ana")).toEqual([{ book: "sl", chapter: 119, verse: 88, day: yesterday }]);
+  const checkins = await db.select().from(schema.checkin);
+  expect(checkins.map((c) => [c.day, c.chapters])).toEqual([[yesterday, 1]]);
+  for (const day of [addDays(today(), 1), addDays(today(), -90), "ontem"]) await expect(saveMark(db, "ana", { day, on: true, book: "rt", chapter: 2 })).rejects.toThrow("Dia inválido");
 });
 
 test("plano só com o que falta da Bíblia", async () => {

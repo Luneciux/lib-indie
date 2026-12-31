@@ -3,6 +3,7 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
   { day: "2026-12-31", title: "Bíblia arrumada no computador", text: "Na tela grande, o seu progresso e a leitura de hoje ficam ao lado, e os livros viram cartões separados por grupo: A Lei, Profetas, Cartas de Paulo.", href: "/biblia", bible: true },
+  { day: "2026-12-31", title: "O app sem internet", text: "Com o app instalado, a estante, os planos e os PDFs abrem sem sinal e sem pedir login. Quem lê a Bíblia aqui tem os 66 livros, e o que marcar como lido vai para a conta quando a internet voltar.", href: "/sem-internet" },
   { day: "2026-12-31", title: "A palavra no original", text: "No leitor da Bíblia, as palavras pontilhadas abrem o hebraico, o aramaico ou o grego e contam o que isso muda no versículo.", href: "/biblia/ler", bible: true },
   { day: "2026-12-31", title: "Livros da estante na leitura bíblica", text: "Está lendo Jonas e tem um livro sobre ele em casa ou na família? Ele aparece no fim do capítulo e no plano do dia.", href: "/biblia/ler", bible: true },
   { day: "2026-12-31", title: "Ler a Bíblia no app", text: "Sem a sua Bíblia por perto? Toque em Ler no app e leia em tela cheia, rolando ou em páginas. A leitura de hoje do plano já vem aberta, e você marca no fim. O texto é o da Bíblia Livre.", href: "/biblia/ler", bible: true },
