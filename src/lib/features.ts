@@ -35,7 +35,7 @@ export const FEATURES: FeatureGroup[] = [
     id: "emprestar", title: "Emprestar", about: "Com quem está, até quando e quem é o próximo", tone: "yellow",
     icon: "M4 8h15l-4-4M20 16H5l4 4",
     items: [
-      { title: "Quem está com o livro", text: "Empreste para a família, um amigo, outra conta do app ou só um nome.", href: "/emprestados" },
+      { title: "Quem está com o livro", text: "Empreste para a família, um amigo, outra conta do app ou só um nome. A capa mostra quem levou e quanto falta para voltar.", href: "/emprestados" },
       { title: "Prazo de devolução", text: "São 14 dias, ou o prazo que você escolher. Passou, o aviso aparece para quem está com o livro." },
       { title: "Pedir de volta", text: "Mande um mandado de busca antes do prazo." },
       { title: "Pedir emprestado", text: "Na página de um livro da família ou de um amigo, toque em Pedir emprestado. O dono recebe o aviso e marca quando entregar.", href: "/buscar" },

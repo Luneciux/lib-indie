@@ -6,6 +6,7 @@ import { idOf, NEWS } from "@/lib/news";
 import { Cover } from "./cover";
 import { FeatureGroups } from "./feature-groups";
 import { InstallCard } from "./install-app";
+import { Lent } from "./lent";
 import { Mark } from "./mark";
 import { Medal } from "./medal";
 import { Orbit, RING } from "./orbit";
@@ -65,13 +66,13 @@ export function Landing() {
       <section className="feature">
         <div>
           <h2>Emprestou? Você sabe com quem está</h2>
-          <p>Marque quem levou e até quando. A capa fica apagada na estante, com o nome da pessoa, até o livro voltar.</p>
+          <p>Marque quem levou e até quando. A capa mostra quem está com o livro e quanto falta para ele voltar.</p>
         </div>
         <div className="art art-shelf" aria-hidden>
           {["Vidas Secas", "A Hora da Estrela", "O Pequeno Príncipe"].map((t, i) => (
             <span key={t} className={i === 1 ? "tile away" : "tile"}>
               <C title={t} />
-              {i === 1 && <span className="tag">com a Bia</span>}
+              {i === 1 && <Lent name="Bia" note="volta em 5 dias" spent={0.6} />}
             </span>
           ))}
         </div>

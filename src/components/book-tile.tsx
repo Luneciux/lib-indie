@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatScore } from "@/lib/review-score";
 import type { ShelfItem } from "@/lib/shelf-filter";
 import { Cover } from "./cover";
+import { Lent } from "./lent";
 
 const PRIVACY = {
   casa: { label: "só a casa vê", icon: "M4 11l8-7 8 7M6 9.5V20h12V9.5" },
@@ -17,7 +18,7 @@ export function BookTile({ book }: { book: ShelfItem & { copies?: number } }) {
   const label = [
     book.title,
     book.withWhom && `com ${who}${book.outside ? ", de fora da família" : ""}`,
-    book.late && "atrasado",
+    book.loan?.note || (book.late && "atrasado"),
     privacy?.label,
     copies > 1 && `${copies} exemplares`,
     book.score !== null && `nota ${formatScore(book.score)}`,
@@ -35,7 +36,7 @@ export function BookTile({ book }: { book: ShelfItem & { copies?: number } }) {
       {book.score !== null && <span className="score">{formatScore(book.score)}</span>}
       {copies > 1 && <span className="copies">{copies} exemplares</span>}
       {book.withWhom && (
-        <span className={`tag${book.late ? " late" : ""}${book.outside ? " outside" : ""}`}>com {who}</span>
+        <Lent name={book.withWhom} label={book.withMe ? "Com você" : undefined} image={book.loan?.image} account={book.loan?.account} note={book.loan?.note} spent={book.loan?.spent} late={book.late} />
       )}
       <span className="caption">{book.title}</span>
     </Link>

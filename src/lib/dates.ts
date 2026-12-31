@@ -20,6 +20,21 @@ export const dueDay = (lentAt: Date, days: number) =>
 
 export const isLate = (dueOn: string | null) => dueOn !== null && dueOn < today();
 
+/** O tempo de um empréstimo: quanto falta, em palavras, e quanto do prazo já passou, de 0 a 1. */
+export function loanTime(lentAt: Date, dueOn: string, now = today()) {
+  const between = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+  const left = between(now, dueOn);
+  const start = dayOf(lentAt);
+  const total = between(start, dueOn);
+  const note =
+    left < 0 ? `atrasado ${-left} ${left === -1 ? "dia" : "dias"}`
+    : left === 0 ? "volta hoje"
+    : left === 1 ? "volta amanhã"
+    : left <= 30 ? `volta em ${left} dias`
+    : `até ${formatShortDay(dueOn)}`;
+  return { note, late: left < 0, spent: total > 0 ? Math.min(1, Math.max(0, between(start, now) / total)) : 1 };
+}
+
 /** "dezembro de 2026" */
 export const formatMonth = (date: Date) =>
   date.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone });

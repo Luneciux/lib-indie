@@ -43,6 +43,7 @@ export default async function Amigo({ params }: { params: Promise<{ id: string }
             <>
               <Cover title={b.title} author={b.author} url={b.coverUrl} />
               {b.score !== null && <span className="score">{formatScore(b.score)}</span>}
+              {b.lent && !b.read && <span className="lent"><small>emprestado</small></span>}
               {b.reading ? <span className="tag">lendo agora</span> : b.owned && <span className="copies">vocês têm</span>}
               <span className="caption">{b.title}</span>
             </>

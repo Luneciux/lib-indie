@@ -1,20 +1,26 @@
 import { eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
 import { bookSet, bookSetItem } from "@/db/schema";
-import { isLate } from "./dates";
-import { getHousehold, getShelf } from "./library";
+import { isLate, loanTime } from "./dates";
+import { borrowerImages, getHousehold, getShelf } from "./library";
 import { getLists } from "./lists";
 import { reviewsOf } from "./reading";
 import { average } from "./review-score";
 import type { ShelfItem } from "./shelf-filter";
 import { groupWorks } from "./title";
 
+function loanLook(loan: { borrowerId: string | null; lentAt: Date; dueOn: string | null }, image: string | null): ShelfItem["loan"] {
+  const time = loan.dueOn ? loanTime(loan.lentAt, loan.dueOn) : null;
+  return { image, account: loan.borrowerId !== null, note: time?.note ?? "", spent: time?.spent ?? 0 };
+}
+
 /** A estante pronta para as telas de início e busca. */
 export async function getShelfItems(db: Db, userId: string) {
-  const [books, { families, members, houses }, lists] = await Promise.all([
+  const [books, { families, members, houses }, lists, imageOf] = await Promise.all([
     getShelf(db, userId),
     getHousehold(db, userId),
     getLists(db, userId),
+    borrowerImages(db, userId),
   ]);
   const ids = books.map((b) => b.id);
   const [reviews, sets] = await Promise.all([
@@ -54,6 +60,7 @@ export async function getShelfItems(db: Db, userId: string) {
     withMe: b.loan?.borrowerId === userId,
     outside: b.loan?.outside ?? false,
     late: isLate(b.loan?.dueOn ?? null),
+    loan: b.loan && loanLook(b.loan, imageOf(b.loan)),
     lists: lists.filter((l) => l.bookIds.includes(b.id)).map((l) => l.id),
     score: scores.get(b.id) ?? null,
     set: setOf.get(b.id) ?? null,
