@@ -143,6 +143,19 @@ test("a data do plano fica parada, e pôr, tirar ou ler muda só as páginas por
   expect((await view()).booksEndsOn).toBe(addDays(today(), 13));
 });
 
+test("conferir as páginas marca cada livro e só refaz a ordem no fim", async () => {
+  const id = await plans.createRoadmap(db, "ana", { ...base(), pace: 4 }, ["A", "B", "C"].map(outside));
+  const items = async () => (await plans.getRoadmap(db, "ana", id))!.items;
+  const first = await items();
+  const sizes = [900, 100, 200];
+  for (const [i, book] of first.entries()) {
+    expect((await items()).map((b) => b.title)).toEqual(["A", "B", "C"]);
+    await plans.setPlanPages(db, "ana", book.id, sizes[i]!);
+    expect((await items()).filter((b) => b.pagesFrom === "minha")).toHaveLength(i + 1);
+  }
+  expect((await items()).map((b) => b.title)).not.toEqual(["A", "B", "C"]);
+});
+
 test("o que foi lido antes do plano não conta, e o livro de outra casa entra só pelo título", async () => {
   const [a] = await lib.addBooks(db, "ana", [{ title: "Antigo" }]);
   await setRead(db, "ana", [a!.id], []);

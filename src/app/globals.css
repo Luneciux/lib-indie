@@ -1289,6 +1289,7 @@ progress.thick { height: .55rem; margin: 0; }
 .stop-card .cover { border-radius: .4rem; }
 .stop-card > span:last-child { display: grid; line-height: 1.35; overflow-wrap: anywhere; }
 .stop.now .stop-card { border-color: var(--main); }
+.stop-card .pages-ok { justify-self: start; margin-top: .25rem; padding: .1rem .6rem; border-radius: 1rem; background: color-mix(in srgb, var(--leaf) 35%, var(--card)); color: var(--ink); font-weight: 600; }
 .plans .card > span:first-child > small + small { margin-top: .4rem; }
 /* O mapa da história: cada era é um nó colorido, e os momentos saem dela em ramos curvos. */
 .story-map, .story-map ol { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }

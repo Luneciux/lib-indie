@@ -216,7 +216,9 @@ const pageNumber = (value: number, least: number) => {
 export async function setPlanPages(db: Db, userId: string, itemId: string, pages: number) {
   const { item, plan } = await requireItem(db, userId, itemId);
   await db.update(roadmapBook).set({ pages: pageNumber(pages, 1), pagesFrom: "minha" }).where(eq(roadmapBook.id, item.id));
-  if (plan.autoOrder) await rebalance(db, userId, plan.id);
+  // Quem confere livro por livro perderia o lugar na lista: a ordem só se refaz quando todos estão conferidos.
+  const left = await db.select({ from: roadmapBook.pagesFrom, doneOn: roadmapBook.doneOn }).from(roadmapBook).where(eq(roadmapBook.roadmapId, plan.id));
+  if (plan.autoOrder && left.every((b) => b.from === "minha" || b.doneOn)) await rebalance(db, userId, plan.id);
 }
 
 const copiesOf = async (db: Db, userId: string, item: { bookId: string | null; title: string; author: string }) =>

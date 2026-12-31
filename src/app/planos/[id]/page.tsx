@@ -35,6 +35,8 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
   // O plano pronto tem a ordem dele, com trechos e releituras: o mapa por capítulo não serve.
   const map = bible?.total && !plan.bibleReady ? planMap({ books: plan.bibleBooks, timeline: plan.bibleTimeline, again: plan.bibleAgain, startsOn: plan.startsOn, today: plan.today, due: bible.today }, reads) : null;
   const over = isOver(plan);
+  const toCheck = plan.items.filter((b) => !b.doneOn);
+  const checked = toCheck.filter((b) => b.pagesFrom === "minha").length;
   const late = books?.late || bible?.late;
   const hurry = books && books.started && !books.late && books.perDay > books.planned * 1.15;
   return (
@@ -153,6 +155,11 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
             )}
             {books && <progress className="thick" value={books.read} max={books.total} aria-label="Páginas lidas no plano" />}
           </header>
+          {toCheck.length > 0 && (
+            <p className="hint">
+              {checked === toCheck.length ? "✓ Você conferiu as páginas de todos os livros." : checked > 0 ? `✓ Páginas conferidas em ${checked} de ${toCheck.length} livros.` : "Para conferir as páginas de um livro, toque nele e salve o número. Ele fica marcado com ✓."}
+            </p>
+          )}
           {books ? <Path plan={plan} books={books} goals={goals} /> : <p className="empty">O plano está sem livros.</p>}
           {books && books.schedule.length > 0 && <p className="hint">Pôr ou tirar um livro muda as páginas por dia. A data fica.</p>}
           <Sheet title="Pôr mais livros" trigger="Pôr mais livros" triggerClass="button quiet">
@@ -192,8 +199,8 @@ function Path({ plan, books, goals }: { plan: PlanView; books: NonNullable<PlanV
                   <span>
                     <b>{book.title}</b>
                     <small>{when}</small>
-                    <small>
-                      {book.pagesFrom === "exata" || book.pagesFrom === "minha" ? `${book.pages} páginas` : book.pagesFrom ? `Cerca de ${book.pages} páginas` : `Páginas não encontradas, contei ${book.pages}`}
+                    <small className={book.pagesFrom === "minha" ? "pages-ok" : undefined}>
+                      {book.pagesFrom === "minha" ? `✓ ${book.pages} páginas, conferido` : book.pagesFrom === "exata" ? `${book.pages} páginas` : book.pagesFrom ? `Cerca de ${book.pages} páginas` : `Páginas não encontradas, contei ${book.pages}`}
                     </small>
                     {goalOf(book)?.chapters ? (
                       <small>
