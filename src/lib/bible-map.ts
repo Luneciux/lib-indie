@@ -1,5 +1,5 @@
 // O mapa da leitura bíblica de um plano: eras, momentos e os capítulos de cada um. Só o servidor usa.
-import { BIBLE, bibleBook, chapterKey, type Chapter, type ChapterRead } from "./bible";
+import { bibleBook, chapterKey, type Chapter, type ChapterRead, SHELVES } from "./bible";
 import { STORIES } from "./bible-stories";
 import { chaptersIn, ERAS, type Era } from "./bible-timeline";
 
@@ -11,28 +11,14 @@ export type MapRun = { book: string; name: string; chapters: MapChapter[] };
 export type MapMoment = { id: string; title: string; story?: string; doubt?: string; skeptic?: string; runs: MapRun[]; done: number; total: number };
 export type MapEra = { id: string; title: string; when?: string; tone: Era["tone"]; moments: MapMoment[]; done: number; total: number };
 
-/** Para quem lê na ordem da Bíblia: os livros agrupados como no índice. */
-const SHELVES: [string, Era["tone"], string, string][] = [
-  ["A Lei", "sky", "gn", "dt"],
-  ["Livros históricos", "leaf", "js", "et"],
-  ["Poesia e sabedoria", "yellow", "jo", "ct"],
-  ["Profetas maiores", "coral", "is", "dn"],
-  ["Profetas menores", "lilac", "os", "ml"],
-  ["Evangelhos e Atos", "leaf", "mt", "at"],
-  ["Cartas de Paulo", "coral", "rm", "fm"],
-  ["Outras cartas e Apocalipse", "sky", "hb", "ap"],
-  ["Deuterocanônicos", "pink", "tb", "br"],
-];
-const place = new Map(BIBLE.map((b, i) => [b.id, i]));
-
 type Draft = { id: string; title: string; when?: string; tone: Era["tone"]; moments: { id: string; title: string; chapters: Chapter[] }[] };
 const byTime = (): Draft[] => ERAS.map((e) => ({ ...e, moments: e.moments.map((m) => ({ id: m.id, title: m.title, chapters: chaptersIn(m) })) }));
 const byShelf = (): Draft[] =>
-  SHELVES.map(([title, tone, from, to]) => ({
-    id: from,
+  SHELVES.map(({ id, title, tone, books }) => ({
+    id,
     title,
     tone,
-    moments: BIBLE.slice(place.get(from)!, place.get(to)! + 1).map((b) => ({ id: b.id, title: b.name, chapters: Array.from({ length: b.chapters }, (_, i) => ({ book: b.id, chapter: i + 1 })) })),
+    moments: books.map((b) => ({ id: b.id, title: b.name, chapters: Array.from({ length: b.chapters }, (_, i) => ({ book: b.id, chapter: i + 1 })) })),
   }));
 
 type Plan = { books: string[]; timeline: boolean; again: boolean; startsOn: string; today: string; due: Chapter[] };

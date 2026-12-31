@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { PlanReading } from "@/lib/bible-reader";
 import { addDays, today } from "@/lib/dates";
-import { assetsIn, isWhole } from "@/lib/offline";
+import { assetsIn, fontsIn, isWhole } from "@/lib/offline";
 import { flushMarks, keepMark, waitingMarks, withMarks } from "@/lib/offline-marks";
 
 const slice = (from: number, to: number, end = false) => ({ book: "sl", chapter: 119, from, to, end });
@@ -41,6 +41,9 @@ test("a fila só sai do aparelho quando chega ao servidor, e só a de quem está
 
 test("os arquivos de uma tela, e a tela quebrada que não serve de cópia", () => {
   expect(assetsIn(`<script src="/_next/static/chunks/0a-b~c.js"></script>"static/chunks/0a-b~c.js" <link href="/_next/static/media/x.p.woff2">`)).toEqual(["/_next/static/chunks/0a-b~c.js", "/_next/static/media/x.p.woff2"]);
+  // Como na Vercel.
+  expect(assetsIn(`"/_next/static/immutable/chunks/3b-ax.css"`)).toEqual(["/_next/static/immutable/chunks/3b-ax.css"]);
+  expect(fontsIn("src:url(../media/a-s.p.x_.woff2)", "/_next/static/immutable/chunks/3b-ax.css")).toEqual(["/_next/static/immutable/media/a-s.p.x_.woff2"]);
   expect(isWhole("<html><body>ok</body></html>")).toBe(true);
   expect(isWhole("<html><body>ok")).toBe(false);
   expect(isWhole(`<html><script>$RX("B:0","1")</script></html>`)).toBe(false);
