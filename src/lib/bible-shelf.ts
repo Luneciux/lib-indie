@@ -61,14 +61,16 @@ export function biblicalBooksIn({ title, genre, themes }: Pick<Shelved, "title" 
   return [...found];
 }
 
+/** Os livros da Bíblia de que esta obra fala. Os que ela trata direto vêm primeiro. */
+export const bibleLinks = (b: Pick<Shelved, "title" | "author" | "genre" | "themes">): Link[] => linksOf(b) ?? biblicalBooksIn(b).map((book) => ({ book, direct: true }));
+
 /** Para cada livro da Bíblia, os da estante que falam dele. Cada obra aparece uma vez. */
 export function relatedBooks(shelf: Shelved[]): Record<string, Related[]> {
   const related: Record<string, Related[]> = {};
   for (const copies of groupWorks(shelf)) {
     const b = copies.find((c) => c.isMine) ?? copies[0]!;
     const cover = b.coverUrl ?? copies.find((c) => c.coverUrl)?.coverUrl ?? null;
-    const links = linksOf(b) ?? biblicalBooksIn(b).map((book): Link => ({ book, direct: true }));
-    for (const { book, chapters, direct } of links)
+    for (const { book, chapters, direct } of bibleLinks(b))
       (related[book] ??= []).push({ id: b.id, title: b.title, author: b.author, coverUrl: cover, owner: b.isMine ? null : b.ownerName, chapters, direct });
   }
   return related;

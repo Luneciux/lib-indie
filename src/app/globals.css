@@ -1224,6 +1224,8 @@ progress.thick { height: .55rem; margin: 0; }
 .plan-today > div:not(.portion) { display: grid; gap: .7rem; }
 .plan-today > div > div:not([class]) { display: grid; gap: .7rem; }
 .read-here { justify-self: start; }
+.bible-links { gap: .7rem; }
+.bible-links p { margin: 0; color: var(--soft); }
 .related-shelf { width: 100%; min-width: 0; text-align: left; }
 .related-shelf ul { display: flex; gap: .9rem; margin: .8rem 0 0; padding: 0 0 .3rem; overflow-x: auto; scrollbar-width: none; list-style: none; }
 .related-shelf li { flex: none; width: 6.2rem; }

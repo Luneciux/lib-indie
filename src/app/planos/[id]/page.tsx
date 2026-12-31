@@ -7,17 +7,12 @@ import { HistoryMap } from "@/components/history-map";
 import { Cover } from "@/components/cover";
 import { AddPlanBooks, MoveButtons, PageHunter } from "@/components/plan-parts";
 import { PageForms, PlanToday } from "@/components/plan-today";
-import { RelatedShelf } from "@/components/related-shelf";
 import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
 import { planMap } from "@/lib/bible-map";
-import { relatedTo } from "@/lib/bible-related";
-import { relatedBooks } from "@/lib/bible-shelf";
 import { getBibleReads } from "@/lib/bible-reads";
-import { BIBLE, type Chapter } from "@/lib/bible";
 import { formatDay, formatShortDay } from "@/lib/dates";
-import { getShelf } from "@/lib/library";
 import { getCandidates } from "@/lib/plan-candidates";
 import { planKind } from "@/lib/plan-kind";
 import { getRoadmap, isOver, type PlanView } from "@/lib/roadmaps";
@@ -34,10 +29,6 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
   if (!plan) notFound();
   const { books, bible } = plan;
   const [candidates, reads] = await Promise.all([plan.pace === null ? [] : getCandidates(getDb(), user.id), bible ? getBibleReads(getDb(), user.id) : []]);
-  // Livros da estante sobre o que o plano manda ler hoje.
-  const reading: Chapter[] = plan.passages ? plan.passages.today.flatMap((p) => p.slices) : (bible?.today ?? []);
-  const chaptersOf = (id: string) => reading.filter((c) => c.book === id).map((c) => c.chapter);
-  const related = reading.length ? relatedBooks(await getShelf(getDb(), user.id)) : {};
   const free = candidates.filter((c) => !plan.items.some((b) => sameWork(b, c)));
   // Com tudo já lido antes, não há o que mapear.
   // O plano pronto tem a ordem dele, com trechos e releituras: o mapa por capítulo não serve.
@@ -101,12 +92,6 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
           </p>
         )}
       </section>
-
-      {BIBLE.filter((b) => relatedTo(related[b.id], chaptersOf(b.id)).length > 0).map((b) => (
-        <div key={b.id} className="card">
-          <RelatedShelf about={b.name} books={related[b.id]} chapters={chaptersOf(b.id)} />
-        </div>
-      ))}
 
       {bible && (
         <section className="card">

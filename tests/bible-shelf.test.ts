@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 import { BIBLE } from "@/lib/bible";
 import { KNOWN, linksOf } from "@/lib/bible-links";
 import { relatedTo } from "@/lib/bible-related";
-import { biblicalBooksIn, relatedBooks } from "@/lib/bible-shelf";
+import { placeName } from "@/components/bible-links";
+import { bibleLinks, biblicalBooksIn, relatedBooks } from "@/lib/bible-shelf";
 
 const of = (title: string, genre = "Religião") => biblicalBooksIn({ title, genre, themes: [] });
 
@@ -77,4 +78,13 @@ test("mostra o que serve para o capítulo, do mais certeiro ao mais geral", () =
   expect(at(3)).toEqual(["316", "vivos", "temor"]);
   expect(at(17)).toEqual(["um", "temor", "316", "vivos"]);
   expect(at(5)).toEqual(["temor", "316", "vivos"]);
+});
+
+test("a página do livro diz com que parte da Bíblia ele se relaciona", () => {
+  const places = (title: string, author: string, genre = "Religião") => bibleLinks({ title, author, genre, themes: [] }).map(placeName);
+  expect(places("O profeta relutante", "Rich Lusk")).toEqual(["Jonas"]);
+  expect(places("Manso e Humilde", "Dane Ortlund")).toEqual(["Mateus 11", "Hebreus 4 a 7", "Oseias 11", "Isaías 54 e 55"]);
+  expect(places("Ira: Acalme o Seu Coração", "Robert D. Jones")[0]).toBe("Tiago 1 e 4");
+  expect(places("Estudo sobre Jonas", "Alguém")).toEqual(["Jonas"]);
+  expect(places("Dom Casmurro", "Machado de Assis", "Clássicos")).toEqual([]);
 });

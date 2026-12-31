@@ -19,14 +19,14 @@ const serif = Source_Serif_4({ subsets: ["latin"], variable: "--serif", style: [
 
 export const viewport: Viewport = { viewportFit: "cover" };
 
-/** O texto da Bíblia, para quem quer ler aqui. Com um plano, abre na leitura de hoje dele. */
-export default async function LerBiblia({ searchParams }: { searchParams: Promise<{ plano?: string }> }) {
-  const { plano } = await searchParams;
-  const user = await requireUser(plano ? `/biblia/ler?plano=${encodeURIComponent(plano)}` : "/biblia/ler");
+/** O texto da Bíblia, para quem quer ler aqui. Com um plano, abre na leitura de hoje dele; com um livro e um capítulo, abre ali. */
+export default async function LerBiblia({ searchParams }: { searchParams: Promise<{ plano?: string; livro?: string; capitulo?: string }> }) {
+  const { plano, livro, capitulo } = await searchParams;
+  const user = await requireUser(plano ? `/biblia/ler?plano=${encodeURIComponent(plano)}` : livro ? `/biblia/ler?livro=${encodeURIComponent(livro)}&capitulo=${encodeURIComponent(capitulo ?? "1")}` : "/biblia/ler");
   const db = getDb();
   if (!(await showsBible(db, user.id))) redirect("/biblia");
   const [reads, stops, roadmaps, shelf] = await Promise.all([getBibleReads(db, user.id), getBibleStops(db, user.id), getRoadmaps(db, user.id), getShelf(db, user.id)]);
   const plans = planReadings(roadmaps, reads, stops);
   const day = today();
-  return <BibleReader nvi={hasNvi()} related={relatedBooks(shelf)} className={serif.variable} plans={plans} first={plans.find((p) => p.id === plano)?.id ?? null} readToday={reads.filter((r) => r.day === day).map(chapterKey)} />;
+  return <BibleReader nvi={hasNvi()} related={relatedBooks(shelf)} className={serif.variable} plans={plans} at={livro ? { book: livro, chapter: Number(capitulo ?? 1) } : null} first={plans.find((p) => p.id === plano)?.id ?? null} readToday={reads.filter((r) => r.day === day).map(chapterKey)} />;
 }

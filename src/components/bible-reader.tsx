@@ -50,7 +50,7 @@ const nameOf = (p: Place) => `${bibleBook(p.book)!.name} ${p.chapter}`;
 const enterFull = () => void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
 const leaveFull = () => void (document.fullscreenElement && document.exitFullscreen().catch(() => {}));
 
-export function BibleReader({ plans: sentPlans, first, readToday: sentToday, related, nvi: canNvi, className }: { plans: PlanReading[]; /** Abre na leitura de hoje deste plano. */ first: string | null; readToday: string[]; /** Os livros da estante sobre cada livro da Bíblia. */ related: Record<string, Related[]>; /** O app tem a chave da NVI. */ nvi: boolean; className: string }) {
+export function BibleReader({ plans: sentPlans, first, at, readToday: sentToday, related, nvi: canNvi, className }: { plans: PlanReading[]; /** Abre na leitura de hoje deste plano. */ first: string | null; /** Abre neste capítulo, se ele existir. */ at: { book: string; chapter: number } | null; readToday: string[]; /** Os livros da estante sobre cada livro da Bíblia. */ related: Record<string, Related[]>; /** O app tem a chave da NVI. */ nvi: boolean; className: string }) {
   /** O que foi marcado sem internet e ainda espera para ir ao servidor. */
   const [waiting, setWaiting] = useState<Mark[]>([]);
   const { plans: saved, readToday: savedToday } = useMemo(() => withMarks(sentPlans, sentToday, waiting), [sentPlans, sentToday, waiting]);
@@ -94,7 +94,8 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
     setWaiting(marked);
     const today = withMarks(sentPlans, sentToday, marked).plans.find((p) => p.id === first);
     const stored = read<Spot | null>("biblia-lugar", null);
-    setSpot(today ? openPlan(today) : stored && isReadable(stored.book) && stored.chapter >= 1 && stored.chapter <= bibleBook(stored.book)!.chapters ? { book: stored.book, chapter: stored.chapter, at: stored.at } : { book: "joao", chapter: 1 });
+    const exists = (s: { book: string; chapter: number } | null) => s !== null && isReadable(s.book) && Number.isInteger(s.chapter) && s.chapter >= 1 && s.chapter <= bibleBook(s.book)!.chapters;
+    setSpot(today ? openPlan(today) : at && exists(at) && !(stored?.book === at.book && stored.chapter === at.chapter) ? at : stored && exists(stored) ? { book: stored.book, chapter: stored.chapter, at: stored.at } : { book: "joao", chapter: 1 });
     // Vale quando a pessoa chega por um toque. Por um link direto, o navegador não deixa, e a tela fica normal.
     if (now.full) enterFull();
     return leaveFull;

@@ -6,6 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { LoanTime } from "@/components/lent";
 import { BookGoal } from "@/components/book-goal";
 import { BookPace } from "@/components/book-pace";
+import { BibleLinks } from "@/components/bible-links";
 import { BookAbout } from "@/components/book-about";
 import { Backdrop } from "@/components/backdrop";
 import { BookTabs } from "@/components/book-tabs";
@@ -27,6 +28,7 @@ import { getDb } from "@/db";
 import { formatDate, isLate } from "@/lib/dates";
 import { GENRES, THEMES } from "@/lib/genres";
 import { appUrl } from "@/lib/auth";
+import { bibleLinks } from "@/lib/bible-shelf";
 import { getBookSet } from "@/lib/book-sets";
 import { getHomeBooks } from "@/lib/copies";
 import { essaysOf } from "@/lib/essays";
@@ -41,6 +43,7 @@ import { requireUser } from "@/lib/session";
 import { getMyShare } from "@/lib/shares";
 import { groupWorks, sameWork, titleKey } from "@/lib/title";
 import { getSetup } from "@/lib/setup";
+import { showsBible } from "@/lib/taste";
 import { getWishes } from "@/lib/wishes";
 
 const PRIVACY = [
@@ -61,7 +64,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals, imageOf, pace] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals, imageOf, pace, bible] = await Promise.all([
     getBorrowers(getDb(), user.id, book.owners),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
@@ -76,6 +79,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     getGoals(getDb(), user.id),
     borrowerImages(getDb(), user.id),
     getBookPace(getDb(), user.id, book),
+    showsBible(getDb(), user.id),
   ]);
   const ids = copies.map((c) => c.id);
   const family = members.map((m) => m.id);
@@ -559,6 +563,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       {(goal || myReading || (!iRead && (!loan || loan.borrowerId === user.id))) && <BookGoal bookId={myReading?.bookId ?? book.id} goal={goal} reading={Boolean(myReading)} />}
 
       {!inviteFirst && (pace.here || (!iRead && (!loan || loan.borrowerId === user.id))) && paceCard}
+
+      {bible && <BibleLinks links={bibleLinks(book)} />}
 
       <BookAbout bookId={book.id} title={book.title} author={book.author} key={`${book.id}|${book.title}|${book.author}`} />
 
