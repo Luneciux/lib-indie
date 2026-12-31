@@ -1125,6 +1125,8 @@ progress.thick { height: .55rem; margin: 0; }
 
 .plan-today { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .plan-today > div:not(.portion) { display: grid; gap: .7rem; }
+.plan-today > div > div:not([class]) { display: grid; gap: .7rem; }
+.read-here { justify-self: start; }
 .plan-today h3 small { margin-left: .3rem; font-weight: 400; }
 .portion { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 1rem; align-items: center; }
 .portion .cover { border-radius: .45rem; }

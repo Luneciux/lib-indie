@@ -12,6 +12,14 @@ import { Sheet } from "./sheet";
 
 const pagesOf = (n: number) => `${n} ${n === 1 ? "página" : "páginas"}`;
 
+/** Quem não está com a Bíblia por perto lê aqui, e marca no fim. */
+const ReadHere = ({ planId, items }: { planId: string; items: { done: boolean }[] }) =>
+  items.some((i) => !i.done) && (
+    <Link href={`/biblia/ler?plano=${planId}`} className="button quiet small read-here">
+      Ler no app
+    </Link>
+  );
+
 /** A leitura de hoje de um plano: capítulos para marcar e até que página ir. */
 export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial, sem o que é só para adiantar. */ brief?: boolean }) {
   const { bible, books, passages } = plan;
@@ -37,7 +45,12 @@ export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial
   return (
     <div className="plan-today">
       {rest && <p className="hint">Hoje é seu dia de descanso. Se quiser ler mesmo assim, pode adiantar.</p>}
-      {passages && passages.total > 0 && !(rest && brief && !passages.today.length) && <Passages today={passages.today} next={brief ? [] : passages.next} />}
+      {passages && passages.total > 0 && !(rest && brief && !passages.today.length) && (
+        <div>
+          <Passages today={passages.today} next={brief ? [] : passages.next} />
+          <ReadHere planId={plan.id} items={passages.today} />
+        </div>
+      )}
       {!passages && bible && bible.total > 0 && !(rest && brief && !bible.today.length) && (
         <div>
           <h3>
@@ -49,6 +62,7 @@ export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial
           {moments.length > 0 && <p>{moments.join(" · ")}</p>}
           {bible.today.length > 0 && <p className="hint">Sua família e seus amigos veem os capítulos marcados hoje.</p>}
           {bible.today.length > 0 && <ChapterChips chapters={bible.today} label="Capítulos de hoje" />}
+          <ReadHere planId={plan.id} items={bible.today} />
           {!brief && bible.next.length > 0 && (bible.rest || chaptersDone === bible.today.length) && (
             <>
               <p className="hint">Quer adiantar?</p>

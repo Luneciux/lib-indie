@@ -46,6 +46,9 @@ export default async function Biblia() {
           {read ? "Criar plano com o que falta" : "Criar plano de leitura"}
         </Link>
       )}
+      <Link href="/biblia/ler" className="button quiet">
+        Ler no app
+      </Link>
       {/* Com um plano ou uma disputa andando, o toque quase sempre é a leitura do dia. */}
       <BibleMap reads={byBook} when={playing || withBible.some((p) => p.bible!.started) ? "hoje" : "antes"} />
     </Screen>

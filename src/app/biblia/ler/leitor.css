@@ -1,0 +1,69 @@
+/* O leitor da Bíblia: o texto ocupa a tela toda, e os botões ficam por cima. */
+.bible-reader { position: fixed; inset: 0; z-index: 5; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--bg); --side: 1.6rem; --head: calc(4.4rem + env(safe-area-inset-top)); --foot: calc(5.2rem + env(safe-area-inset-bottom)); }
+.bible-reader > * { grid-area: 1 / 1; }
+.bible-reader > header { z-index: 2; align-self: start; display: flex; align-items: center; gap: .15rem; width: 100%; max-width: 44rem; margin: 0 auto; padding: calc(.7rem + env(safe-area-inset-top)) .7rem .6rem; background: linear-gradient(var(--bg) 75%, transparent); transition: translate .25s, visibility .25s; }
+.bible-reader[data-quiet] > header:not(:has(:focus-visible)) { translate: 0 -100%; visibility: hidden; }
+.bible-reader > header > button { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+.bible-reader > header > a.round { flex: none; margin-right: .3rem; border: 0; background: none; box-shadow: none; }
+.bible-reader > header > button[aria-pressed=true] { background: var(--wash); }
+.bible-reader > header > button:disabled { opacity: .4; }
+.bible-reader > header svg { width: 1.5rem; }
+.bible-reader > header > .letters { font: 700 1.25rem/1 var(--body); }
+.letters span { font-size: 0; }
+.letters span::before { content: "A"; font-size: .95rem; }
+.letters span::after { content: "A"; font-size: 1.3rem; }
+.reader-pill { display: flex; gap: 2px; min-width: 0; margin-right: auto; }
+.reader-pill > button { min-height: 2.75rem; padding: 0 .85rem; border: 0; background: var(--wash); color: var(--ink); font-weight: 650; font-size: .95rem; white-space: nowrap; cursor: pointer; }
+.reader-pill > button:first-of-type { display: flex; align-items: center; gap: .3em; min-width: 0; padding-left: 1.1rem; border-radius: 2rem 0 0 2rem; }
+.reader-pill > button:last-of-type { flex: none; padding-right: 1.1rem; border-radius: 0 2rem 2rem 0; }
+.where span { overflow: hidden; text-overflow: ellipsis; }
+
+.reader-pane { position: relative; width: 100%; height: 100%; overflow: hidden auto; overscroll-behavior: contain; }
+.reader-flow { max-width: 40rem; margin: 0 auto; padding: var(--head) var(--side) calc(var(--foot) + 2rem); font: 400 var(--size)/1.75 var(--serif), Georgia, serif; overflow-wrap: break-word; }
+.reader-flow h1 { margin: .5rem 0 .6rem; font: 650 1.3em/1.25 var(--serif), Georgia, serif; letter-spacing: -.01em; }
+.reader-flow p { margin: 0; }
+.reader-flow p:has(> [data-verse]) { text-indent: 1.3em; }
+.reader-flow .reader-plan { margin-bottom: .8rem; color: var(--soft); font: 400 .95rem/1.4 var(--body); }
+.reader-flow .psalm-title { margin-bottom: .6rem; color: var(--soft); font-style: italic; font-size: .9em; }
+[data-verse] { padding: .22em 0; border-radius: .15em; -webkit-box-decoration-break: clone; box-decoration-break: clone; cursor: pointer; }
+[data-verse].painted { background: color-mix(in srgb, var(--yellow) 45%, var(--bg)); }
+[data-verse][data-picked] { text-decoration: underline dotted; text-decoration-thickness: .08em; text-underline-offset: .3em; }
+:is(.verse-number, .note-mark) { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .62em; line-height: 1.4; vertical-align: .5em; text-indent: 0; cursor: pointer; }
+.verse-number { margin-right: .4em; font-weight: 600; }
+.note-mark { margin: -.8em -.2em; padding: .8em .35em; color: var(--soft); font-size: .8em; line-height: 1; vertical-align: .15em; }
+.reader-end { display: grid; justify-items: center; gap: .9rem; margin-top: 2rem; break-inside: avoid; font: 400 1rem/1.5 var(--body); text-align: center; }
+.reader-end .button { width: auto; min-width: min(100%, 15rem); }
+
+/* Em páginas, cada coluna tem a largura da tela, e o dedo passa de uma para a outra. */
+[data-mode=paginas] .reader-pane { max-width: 44rem; margin: 0 auto; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+[data-mode=paginas] .reader-pane::-webkit-scrollbar { display: none; }
+[data-mode=paginas] .reader-flow { max-width: none; height: 100%; padding-bottom: var(--foot); column-count: 1; column-gap: calc(var(--side) * 2); column-fill: auto; orphans: 2; widows: 2; }
+.page-stop { position: absolute; top: 0; width: 100%; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; pointer-events: none; }
+
+.bible-reader > footer { z-index: 2; align-self: end; display: flex; align-items: center; justify-content: space-between; gap: .6rem; width: 100%; max-width: 44rem; margin: 0 auto; padding: .6rem 1.2rem calc(1rem + env(safe-area-inset-bottom)); pointer-events: none; }
+.bible-reader > footer > * { pointer-events: auto; }
+.bible-reader > footer > i { pointer-events: none; }
+.bible-reader > footer .round { flex: none; width: 3.1rem; height: 3.1rem; background: var(--wash); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.bible-reader > footer .round:disabled { visibility: hidden; }
+.bible-reader > footer > span { color: var(--soft); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.bible-reader:not([data-mode=paginas]) > footer > span { padding: .5rem 1.1rem; border-radius: 2rem; background: var(--wash); color: var(--ink); }
+.reader-tools { display: flex; border-radius: 2rem; background: var(--ink); box-shadow: var(--lift); }
+.reader-tools button { min-height: 2.9rem; padding: 0 1.2rem; border: 0; background: none; color: var(--on-ink); font-weight: 600; cursor: pointer; }
+.reader-note { max-height: 40dvh; overflow-y: auto; padding: .7rem 1.1rem; border: 0; border-radius: 1.2rem; background: var(--ink); color: var(--on-ink); font-size: .95rem; line-height: 1.4; text-align: left; cursor: pointer; }
+
+.reader-prefs, .reader-picker, .reader-search, .reader-picker section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+.letter-size { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.4rem; }
+.letter-size p { margin: 0; font-family: var(--serif), Georgia, serif; line-height: 1.2; }
+.letter-size .round { flex: none; background: var(--wash); font-weight: 650; }
+.reader-prefs .check { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; }
+.reader-picker ul, .reader-search ul { margin: 0; padding: 0; list-style: none; }
+.reader-picker section { gap: .3rem; }
+.reader-picker li > button { width: 100%; min-height: 2.9rem; padding: .3rem 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.reader-picker li > button[aria-expanded=true] { font-weight: 700; }
+.reader-picker .chapter-grid { padding-bottom: .8rem; }
+.reader-picker .chapter-grid button { color: var(--ink); }
+.reader-picker [aria-current] { background: var(--ink); color: var(--on-ink) !important; }
+.reader-search form { display: flex; gap: .6rem; }
+.reader-search input { flex: 1; min-width: 0; }
+.reader-search li button { display: grid; gap: .15rem; width: 100%; padding: .7rem 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); line-height: 1.45; text-align: left; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .bible-reader > header { transition: none; } }

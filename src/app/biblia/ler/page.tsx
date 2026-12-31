@@ -1,0 +1,29 @@
+import type { Viewport } from "next";
+import { Source_Serif_4 } from "next/font/google";
+import { redirect } from "next/navigation";
+import { BibleReader } from "@/components/bible-reader";
+import { getDb } from "@/db";
+import { chapterKey } from "@/lib/bible";
+import { planReadings } from "@/lib/bible-reader";
+import { getBibleReads, getBibleStops } from "@/lib/bible-reads";
+import { today } from "@/lib/dates";
+import { getRoadmaps } from "@/lib/roadmaps";
+import { requireUser } from "@/lib/session";
+import { showsBible } from "@/lib/taste";
+import "./leitor.css";
+
+const serif = Source_Serif_4({ subsets: ["latin"], variable: "--serif", style: ["normal", "italic"] });
+
+export const viewport: Viewport = { viewportFit: "cover" };
+
+/** O texto da Bíblia, para quem quer ler aqui. Com um plano, abre na leitura de hoje dele. */
+export default async function LerBiblia({ searchParams }: { searchParams: Promise<{ plano?: string }> }) {
+  const { plano } = await searchParams;
+  const user = await requireUser(plano ? `/biblia/ler?plano=${encodeURIComponent(plano)}` : "/biblia/ler");
+  const db = getDb();
+  if (!(await showsBible(db, user.id))) redirect("/biblia");
+  const [reads, stops, roadmaps] = await Promise.all([getBibleReads(db, user.id), getBibleStops(db, user.id), getRoadmaps(db, user.id)]);
+  const plans = planReadings(roadmaps, reads, stops);
+  const day = today();
+  return <BibleReader className={serif.variable} plans={plans} first={plans.find((p) => p.id === plano)?.id ?? null} readToday={reads.filter((r) => r.day === day).map(chapterKey)} />;
+}
