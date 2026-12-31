@@ -103,7 +103,7 @@ export function PageTimer({ me, books, first }: { me: string; books: Book[]; fir
 
   if (!clock)
     return (
-      <main className="focus pages">
+      <main className="focus page-timer">
         <header>
           <BackArrow href={book ? `/livro/${book.id}` : "/leitura"} />
           <h1>Tempo por página</h1>
@@ -130,7 +130,7 @@ export function PageTimer({ me, books, first }: { me: string; books: Book[]; fir
     const saved = result.saved === true;
     const estimate = book && Number.isInteger(total) && total > 0;
     return (
-      <main className="focus pages">
+      <main className="focus page-timer">
         <header>
           <h1>Seu ritmo</h1>
         </header>
@@ -217,7 +217,7 @@ export function PageTimer({ me, books, first }: { me: string; books: Book[]; fir
   const held = clock.since === null;
   const full = laps.length >= MAX_LAPS;
   return (
-    <main className={`focus pages running${held || lost ? " held" : ""}`}>
+    <main className={`focus page-timer running${held || lost ? " held" : ""}`}>
       <p className="focus-title" role="status">
         {lost ? "Ainda está nesta página? Já são 15 minutos" : held ? "Parado" : (book?.title ?? "Lendo")}
       </p>

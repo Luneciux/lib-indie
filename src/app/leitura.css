@@ -320,8 +320,8 @@ body:has(.focus) { background: #0f0f11; }
 .page-turn small { color: inherit; }
 .page-turn b { font-size: 1.35rem; }
 .held .page-turn { background: var(--wash); color: var(--ink); }
-.pages .link { justify-self: center; color: var(--soft); }
-.pages .form { text-align: left; }
+.page-timer .link { justify-self: center; color: var(--soft); }
+.page-timer .form { text-align: left; }
 .pace-result, .pace-result > div { display: grid; gap: .3rem; }
 .pace-result > div { margin-top: .8rem; padding: 1.1rem; border-radius: 1.3rem; background: var(--wash); }
 .pace-result > div b { font-size: 2rem; line-height: 1.15; color: var(--main); }
