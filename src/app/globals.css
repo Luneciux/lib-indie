@@ -1250,8 +1250,8 @@ progress.thick { height: .55rem; margin: 0; }
   .bible-parts progress { grid-column: 1 / -1; }
   .bible-parts progress::-webkit-progress-value { background: var(--leaf); }
   .bible-parts progress::-moz-progress-bar { background: var(--leaf); }
-  .bible { gap: 2rem; }
-  .bible > .button { width: auto; justify-self: end; margin-bottom: -5.56rem; z-index: 1; }
+  .bible { position: relative; gap: 2rem; }
+  .bible > .button { position: absolute; top: 0; right: 0; width: auto; }
   .bible > .group { gap: 1.2rem; }
   .bible > .group > h2 { min-height: 3.56rem; display: flex; align-items: center; color: var(--ink); font-size: 1.6rem; }
   .bible-shelves { gap: 1.8rem; }
