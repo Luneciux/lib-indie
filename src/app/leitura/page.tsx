@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BadgeGrid, BadgesToWin } from "@/components/badge-grid";
 import { ChallengeForm } from "@/components/challenge-form";
 import { ChallengeInvites } from "@/components/challenge-invites";
 import { Feed } from "@/components/feed";
@@ -37,9 +36,7 @@ export default async function Leitura() {
     getReadDays(db, user.id, addDays(today(), -370)),
     showsBible(db, user.id),
   ]);
-  const badges = badgesOf(stats);
-  const won = badges.reduce((n, b) => n + b.level, 0);
-  const total = badges.reduce((n, b) => n + b.tiers.length, 0);
+  const won = badgesOf(stats).reduce((n, b) => n + b.level, 0);
 
   return (
     <Screen block back="/" title="Leitura em grupo" tagline="Leia, marque o dia e mantenha a sequência">
@@ -85,10 +82,11 @@ export default async function Leitura() {
 
       <section className="group" id="badges">
         <h2>
-          Badges, {won} de {total}
+          {won === 1 ? "1 badge" : `${won} badges`}
         </h2>
-        <BadgeGrid badges={badges.filter((b) => b.now > 0)} />
-        <BadgesToWin badges={badges.filter((b) => b.now === 0)} />
+        <Link href="/perfil/ano" className="button quiet">
+          Ver as badges de cada ano
+        </Link>
       </section>
 
       {feed.length > 0 && <Feed items={feed} dayName={dayName} />}

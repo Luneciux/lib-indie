@@ -2,7 +2,7 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
-  { day: "2026-12-31", title: "Cinquenta badges para 2027", text: "Ler em uma cafeteria, achar um livro no sebo, voltar a um que você largou. Umas o app marca sozinho, outras você toca em Fiz e guarda a lembrança.", href: "/perfil/ano" },
+  { day: "2026-12-31", title: "Cem badges para 2027, com feriado e maluquice", text: "Livro de Natal no Natal, história de mentiroso no 1º de abril, leitura no trono, sexta-feira 13. E são todas de um ano só: cada ano tem a sua coleção, com as que crescem lendo e as que você marca em Fiz.", href: "/perfil/ano?ano=2027" },
   { day: "2026-12-31", title: "Pontos com vírgula na disputa", text: "Cada coisa pode valer menos de 1 ponto, como 0,25 por página lida. Escolha ao criar ou editar a disputa.", href: "/leitura#disputas" },
   { day: "2026-12-31", title: "Uma trilha para aprender a programar", text: "Em Novo plano, toque em Aprender um assunto: cinco livros em quatro etapas, com o motivo de cada um e o que você já leu ou já tem. Vira um plano na ordem certa.", href: "/planos/novo" },
   { day: "2026-12-31", title: "Planos e metas em um lugar só", text: "As metas dos livros agora ficam em Planos, com o mesmo progresso. E cada livro de um plano leva aos capítulos e ao quiz dele.", href: "/planos" },
@@ -73,7 +73,7 @@ export const NEWS: News[] = [
   { day: "2026-12-29", title: "Metas por livro", text: "Um capítulo por dia, vinte minutos ou dez páginas: o livro vira uma trilha para você seguir.", href: "/leitura" },
   { day: "2026-12-29", title: "Seu ano em quadradinhos", text: "Um por dia, mais forte quanto mais você lê. Toque em um para ver o que leu.", href: "/leitura" },
   { day: "2026-12-29", title: "Modo concentração", text: "Um pomodoro para ler. A capa ganha cor enquanto você lê.", href: "/leitura/foco" },
-  { day: "2026-12-29", title: "Badges", text: "São vários tipos, com níveis. Algumas você já pode ter ganhado.", href: "/leitura#badges" },
+  { day: "2026-12-29", title: "Badges", text: "São vários tipos, com níveis. Algumas você já pode ter ganhado.", href: "/perfil/ano" },
   { day: "2026-12-29", title: "Retrospectiva", text: "Os livros que você leu no mês ou no ano, em imagens prontas para os stories.", href: "/retrospectiva" },
   { day: "2026-12-29", title: "Sobre o livro", text: "Páginas, sinopse, a história do livro e quem escreveu, na página de cada um.", href: "/buscar" },
   { day: "2026-12-29", title: "Sugestões pelo gosto da família", text: "Para ler agora e Para comprar usam as notas e os livros de todos." },

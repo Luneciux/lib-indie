@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
-import { canMark, YEAR_GOALS } from "@/lib/year-badges";
-import { getYearBadges, markYearBadge, unmarkYearBadge } from "@/lib/year-marks";
+import { canMark, feastDay, YEAR_GOALS } from "@/lib/year-badges";
+import { getBadges, getYearBadges, markYearBadge, unmarkYearBadge } from "@/lib/year-marks";
 
 let db: Db;
 const at = (day: string) => new Date(`${day}T15:00:00Z`);
@@ -21,9 +21,9 @@ afterEach(() => void vi.useRealTimers());
 
 const done = async (who: string, options = {}) => (await getYearBadges(db, who, options)).badges.filter((b) => b.done).map((b) => b.id);
 
-test("são 50, sem repetir nome nem id", () => {
-  expect(YEAR_GOALS).toHaveLength(50);
-  for (const key of ["id", "name", "icon"] as const) expect(new Set(YEAR_GOALS.map((g) => g[key])).size).toBe(50);
+test("são 100, sem repetir nome nem id", () => {
+  expect(YEAR_GOALS).toHaveLength(100);
+  for (const key of ["id", "name", "icon"] as const) expect(new Set(YEAR_GOALS.map((g) => g[key])).size).toBe(100);
 });
 
 test("a pessoa marca o que só ela sabe, troca a lembrança e desmarca", async () => {
@@ -40,6 +40,44 @@ test("a pessoa marca o que só ela sabe, troca a lembrança e desmarca", async (
   expect(await done("ana")).toEqual([]);
   await expect(markYearBadge(db, "ana", "doze", "")).rejects.toThrow("sozinho");
   await expect(markYearBadge(db, "ana", "inventada", "")).rejects.toThrow();
+});
+
+test("as datas móveis caem no dia certo, e o feriado só abre no dia", async () => {
+  const days = (year: number) => ["carnaval", "pascoa", "maes", "pais", "12-24"].map((on) => feastDay(on, year));
+  expect(days(2027)).toEqual(["2027-02-06", "2027-03-28", "2027-05-09", "2027-08-08", "2027-12-24"]);
+  expect(days(2028)).toEqual(["2028-02-26", "2028-04-16", "2028-05-14", "2028-08-13", "2028-12-24"]);
+  await markYearBadge(db, "ana", "carnaval", "");
+  await expect(markYearBadge(db, "ana", "natal", "")).rejects.toThrow("24 de dez");
+  vi.setSystemTime(at("2027-12-25"));
+  await markYearBadge(db, "ana", "natal", "");
+  expect(await done("ana")).toEqual(["carnaval", "natal"]);
+});
+
+test("as que crescem contam só o ano, e a de sempre soma tudo", async () => {
+  const shelf = await lib.addBooks(db, "ana", ["Um", "Dois", "Três"].map((title) => ({ title, author: "Lia", genre: "Romance" })));
+  const read = (i: number, from: string, to: string) => db.insert(schema.reading).values({ userId: "ana", bookId: shelf[i]!.id, startedAt: at(from), finishedAt: at(to) });
+  await read(0, "2026-12-01", "2026-12-20");
+  await read(1, "2026-12-28", "2027-01-05");
+  await read(2, "2027-01-08", "2027-01-08");
+  const days = ["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
+  await db.insert(schema.checkin).values(days.map((day) => ({ id: crypto.randomUUID(), userId: "ana", day, minutes: 10 })));
+  const of = async (year?: number) => {
+    const { grown, toWin, goals } = await getBadges(db, "ana", { year });
+    const now = (id: string) => [...grown, ...toWin].find((b) => b.id === id)!.now;
+    return [now("livros"), now("sequencia"), goals !== null];
+  };
+  expect(await of(2026)).toEqual([1, 3, false]);
+  // Livro arrumado como lido no mesmo instante não é leitura do ano.
+  expect(await of(2027)).toEqual([1, 3, true]);
+  expect(await of()).toEqual([3, 6, false]);
+});
+
+test("o app vê a madrugada e a sexta-feira 13", async () => {
+  await db.insert(schema.checkin).values([
+    { id: crypto.randomUUID(), userId: "ana", day: "2027-02-10", createdAt: new Date("2027-02-10T06:00:00Z") },
+    { id: crypto.randomUUID(), userId: "ana", day: "2027-08-13", createdAt: at("2027-08-14") },
+  ]);
+  expect(await done("ana")).toEqual(["madrugada", "sexta-13"]);
 });
 
 test("cada ano começa do zero, e antes do primeiro não dá para marcar", async () => {

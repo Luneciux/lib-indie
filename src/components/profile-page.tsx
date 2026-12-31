@@ -2,12 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { getDb } from "@/db";
+import { today } from "@/lib/dates";
 import { getProfile, getProfileEssays } from "@/lib/profile";
 import { getActivity } from "@/lib/profile-activity";
 import { showsBible } from "@/lib/taste";
-import { getYearBadges } from "@/lib/year-marks";
+import { getBadges } from "@/lib/year-marks";
 import { Avatar } from "./avatar";
-import { BadgeGrid, BadgesToWin } from "./badge-grid";
 import { EssayList } from "./essay-list";
 import { LevelTile } from "./level-tile";
 import { Medal } from "./medal";
@@ -19,7 +19,7 @@ import { Screen } from "./screen";
 import { Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
 import { StreakFire } from "./streak-fire";
-import { YearDone, YearProgress } from "./year-badges";
+import { MedalList } from "./year-badges";
 import { YearSquares } from "./year-squares";
 
 const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
@@ -36,8 +36,8 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
   const db = getDb();
   const p = await getProfile(db, viewerId, id);
   if (!p) notFound();
-  const [game, essays, year] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p), getYearBadges(db, id, { family: !p.isFriend })]);
-  const yearDone = year.badges.filter((b) => b.done);
+  const [game, essays, year] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p), getBadges(db, id, { year: Number(today().slice(0, 4)), family: !p.isFriend })]);
+  const wonNow = [...(year.goals?.badges.filter((b) => b.done).map((b) => ({ ...b, level: 1 })) ?? []), ...year.grown];
   const first = p.name.split(" ")[0]!;
   const numbers = [
     game.challenges > 0 && { label: game.challenges === 1 ? "disputa" : "disputas", value: game.challenges },
@@ -145,34 +145,40 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
         </YearSquares>
       )}
 
-      {(p.isMe || yearDone.length > 0) && (
-        <section className="card year-progress">
+      {(p.isMe || game.won > 0 || wonNow.length > 0) && (
+        <section className="card year-progress" id="badges">
           <h2>Badges de {year.year}</h2>
-          <YearProgress of={year} />
-          {yearDone.length > 0 && (
+          <p>
+            {year.won === 0 ? "Nenhuma neste ano ainda" : year.won === 1 ? "1 neste ano" : `${year.won} neste ano`}
+            {game.won > 0 && `, ${game.won} de leitura desde sempre`}
+          </p>
+          {wonNow.length > 0 && (
             <span className="year-medals">
-              {yearDone.slice(0, 6).map((b) => (
-                <Medal key={b.id} icon={b.icon} tone={b.tone} />
+              {wonNow.slice(0, 12).map((b) => (
+                <Medal key={`${b.id} ${b.name}`} icon={b.icon} tone={b.tone} level={b.level} />
               ))}
             </span>
           )}
           {p.isMe ? (
             <Link href="/perfil/ano" className="button quiet">
-              Ver as {year.badges.length} do ano
+              Ver todas as badges
             </Link>
           ) : (
-            <Sheet title={`O ano de ${first}`} trigger="Ver quais" triggerClass="button quiet">
-              <YearDone badges={yearDone} />
+            <Sheet title={`Badges de ${first}`} trigger="Ver quais" triggerClass="button quiet">
+              {wonNow.length > 0 && (
+                <>
+                  <h3>Em {year.year}</h3>
+                  <MedalList badges={wonNow} />
+                </>
+              )}
+              {game.badges.length > 0 && (
+                <>
+                  <h3>Desde sempre</h3>
+                  <MedalList badges={game.badges} />
+                </>
+              )}
             </Sheet>
           )}
-        </section>
-      )}
-
-      {(p.isMe || game.won > 0) && (
-        <section className="group" id="badges">
-          <h2>{game.won === 1 ? "1 badge" : `${game.won} badges`}</h2>
-          {game.won > 0 ? <BadgeGrid badges={game.badges} name={p.isMe ? undefined : first} /> : <p className="hint">As que você ganhar lendo aparecem aqui.</p>}
-          {p.isMe && <BadgesToWin badges={[...game.started, ...game.toWin]} />}
         </section>
       )}
 

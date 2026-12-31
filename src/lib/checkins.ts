@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, between, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, bookQuiz, bookSetItem, challenge, challengeMember, checkin, essay, loan, quizResult, reading, readingGoal, review, user } from "@/db/schema";
 import { badgesOf, bestBadges, HEAVY, levelOf, newBadges, POINTS, pointsOf, streaks, wonByKey, type ReadingStats, type Won } from "./badges";
@@ -117,7 +117,7 @@ export async function deleteCheckin(db: Db, userId: string, id: string) {
 /** A nota do check-in que o "terminei" faz sozinho. */
 export const FINISHED_NOTE = "Terminei o livro";
 
-export const getStats = async (db: Db, userId: string) => (await statsOf(db, [userId])).get(userId)!;
+export const getStats = async (db: Db, userId: string, range?: Range) => (await statsOf(db, [userId], range)).get(userId)!;
 
 /** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. */
 const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
@@ -135,44 +135,59 @@ async function setsWith(db: Db, bookIds: string[]) {
   return [...Map.groupBy(rows, (r) => r.setId).values()].map((items) => [...new Set(items.map((i) => titleKey(i.title)))]).filter((titles) => titles.length > 1);
 }
 
-/** Os números de cada pessoa desde sempre, de onde saem as badges e o nível. */
-export async function statsOf(db: Db, ids: string[]): Promise<Map<string, ReadingStats>> {
+/** De um dia a outro, com os dois incluídos. */
+export type Range = { from: string; to: string };
+
+/**
+ * Os números de cada pessoa, de onde saem as badges e o nível. Sem range, desde sempre.
+ * Com range, só o que aconteceu naqueles dias. Livro, aí, é o que foi terminado de verdade: arrumar a estante antiga não é ler no ano.
+ */
+export async function statsOf(db: Db, ids: string[], range?: Range): Promise<Map<string, ReadingStats>> {
+  const inside = (day: string) => !range || (day >= range.from && day <= range.to);
+  const during = (column: SQLWrapper) => (range ? within(column, range.from, range.to) : undefined);
   const [logs, finished, reviews, answered, essays, joined, lent, returned] = await Promise.all([
     db
       .select({ id: checkin.id, note: checkin.note, title: book.title, userId: checkin.userId, day: checkin.day, minutes: checkin.minutes, pages: checkin.pages, chapters: checkin.chapters, blocks: checkin.blocks, goalMet: checkin.goalMet, createdAt: checkin.createdAt })
       .from(checkin)
       .leftJoin(book, eq(book.id, checkin.bookId))
-      .where(and(inArray(checkin.userId, ids))),
+      .where(and(inArray(checkin.userId, ids), range && between(checkin.day, range.from, range.to))),
     db
       .select({ userId: reading.userId, ...work, startedAt: reading.startedAt, finishedAt: sql<Date>`${reading.finishedAt}`.mapWith(reading.finishedAt), real: reallyRead })
       .from(reading)
       .innerJoin(book, eq(book.id, reading.bookId))
       .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt))),
-    db.select({ userId: review.userId, ...work, score: review.score }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids))),
+    db.select({ userId: review.userId, ...work, score: review.score, createdAt: review.createdAt }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids))),
     answeredBy(db, ids),
-    db.select({ userId: essay.userId, title: book.title }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay)),
+    db.select({ userId: essay.userId, title: book.title }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay, during(essay.createdAt))),
     db
       .select({ userId: challengeMember.userId, challenge })
       .from(challengeMember)
       .innerJoin(challenge, eq(challenge.id, challengeMember.challengeId))
       .where(and(inArray(challengeMember.userId, ids), isNotNull(challengeMember.joinedAt), lte(challenge.startsOn, today()))),
-    db.select({ userId: book.ownerId, n: count() }).from(loan).innerJoin(book, eq(book.id, loan.bookId)).where(and(inArray(book.ownerId, ids), or(isNull(loan.borrowerId), ne(loan.borrowerId, book.ownerId)))).groupBy(book.ownerId),
+    db.select({ userId: book.ownerId, n: count() }).from(loan).innerJoin(book, eq(book.id, loan.bookId)).where(and(inArray(book.ownerId, ids), or(isNull(loan.borrowerId), ne(loan.borrowerId, book.ownerId)), during(loan.lentAt))).groupBy(book.ownerId),
     db
       .select({ userId: loan.borrowerId, n: count() })
       .from(loan)
       .innerJoin(book, eq(book.id, loan.bookId))
-      .where(and(inArray(loan.borrowerId, ids), ne(loan.borrowerId, book.ownerId), sql`(${loan.returnedAt} at time zone 'America/Sao_Paulo')::date <= ${loan.dueOn}`))
+      .where(and(inArray(loan.borrowerId, ids), ne(loan.borrowerId, book.ownerId), sql`(${loan.returnedAt} at time zone 'America/Sao_Paulo')::date <= ${loan.dueOn}`, during(loan.returnedAt)))
       .groupBy(loan.borrowerId),
   ]);
-  const read = [...finished, ...reviews];
-  const [pages, sets] = await Promise.all([storedPages(db, read), setsWith(db, read.map((b) => b.id))]);
-  const over = [...new Map(joined.map((j) => [j.challenge.id, j.challenge])).values()].filter((c) => c.endsOn < today());
+  // Quem avaliou leu, mesmo sem ter marcado.
+  const known = [...finished.map((f) => ({ ...f, day: dayOf(f.finishedAt) })), ...reviews.map((r) => ({ ...r, day: dayOf(r.createdAt) }))];
+  const read = range ? known.filter((b) => "real" in b && b.real && inside(b.day)) : known;
+  const [pages, sets] = await Promise.all([storedPages(db, read), setsWith(db, known.map((b) => b.id))]);
+  const over = [...new Map(joined.map((j) => [j.challenge.id, j.challenge])).values()].filter((c) => c.endsOn < today() && inside(c.endsOn));
   // Vence quem fica em primeiro com mais alguém tendo pontuado.
   const winners = (await withScores(db, over)).flatMap((c) => {
     const placed = rank(c.scores, "pontos").filter((s) => s.points > 0);
     return placed.length > 1 ? placed.filter((s) => s.place === 1).map((s) => s.id) : [];
   });
-  const platinum = await platinums(db, answered, (id) => new Set([...finished, ...reviews].filter((r) => r.userId === id).map((r) => titleKey(r.title))));
+  /** Os títulos que a pessoa já tinha lido no fim de um dia. */
+  const knownBy = (id: string, until?: string) => new Set(known.filter((r) => r.userId === id && (!until || r.day <= until)).map((r) => titleKey(r.title)));
+  const platinumBy = (until?: string) => platinums(db, answered.filter((a) => !until || a.day <= until), (id) => knownBy(id, until), until);
+  // O que se completa aos poucos vale no ano em que ficou completo.
+  const eve = range && addDays(range.from, -1);
+  const [platinum, platinumBefore] = await Promise.all([platinumBy(range?.to), eve ? platinumBy(eve) : []]);
   return new Map(
     ids.map((id) => {
       const mine = <T extends { userId: string }>(rows: T[]) => rows.filter((r) => r.userId === id);
@@ -182,10 +197,13 @@ export async function statsOf(db: Db, ids: string[]): Promise<Map<string, Readin
       const hours = rows.filter((r) => dayOf(r.createdAt) === r.day).map((r) => hourOf(r.createdAt));
       const days = [...new Set(rows.map((r) => r.day))];
       const goals = new Set(rows.filter((r) => r.goalMet).map((r) => r.day)).size;
-      // Quem avaliou leu, mesmo sem ter marcado.
-      const books = [...mine(finished), ...mine(reviews)];
+      const books = mine(read);
+      const [scored, quizzes, ended] = [mine(reviews).filter((r) => inside(dayOf(r.createdAt))), mine(answered).filter((a) => inside(a.day)), mine(finished).filter((f) => f.real && inside(dayOf(f.finishedAt)))];
       const works = (all: { title: string }[]) => new Set(all.map((b) => titleKey(b.title))).size;
-      const titles = new Set(books.map((b) => titleKey(b.title)));
+      const sagasBy = (until?: string) => {
+        const titles = knownBy(id, until);
+        return sets.filter((all) => all.every((title) => titles.has(title))).length;
+      };
       // O app escreve a nota dos capítulos da Bíblia e a do fim do livro.
       const habits = rows.map((r) => ({ ...r, noted: Boolean(r.note) && r.note !== FINISHED_NOTE && r.id !== dayCheckinId(id, r.day, "biblia") }));
       return [
@@ -202,24 +220,24 @@ export async function statsOf(db: Db, ids: string[]): Promise<Map<string, Readin
           late: hours.filter((h) => h >= 22 || h < 4).length,
           books: works(books),
           // Uma por livro: dois exemplares não contam duas vezes.
-          reviews: works(mine(reviews)),
+          reviews: works(scored),
           essays: works(mine(essays)),
           genres: new Set(books.map((b) => b.genre).filter(Boolean)).size,
-          challenges: mine(joined).length,
+          challenges: mine(joined).filter((j) => inside(j.challenge.startsOn)).length,
           wins: winners.filter((w) => w === id).length,
-          right: mine(answered).reduce((n, a) => n + rightOf(a.questions, a.answers), 0),
-          perfect: mine(answered).filter((a) => perfect(a.questions, a.answers)).length,
-          platinum: platinum.filter((p) => p === id).length,
+          right: quizzes.reduce((n, a) => n + rightOf(a.questions, a.answers), 0),
+          perfect: quizzes.filter((a) => perfect(a.questions, a.answers)).length,
+          platinum: Math.max(0, platinum.filter((p) => p === id).length - platinumBefore.filter((p) => p === id).length),
           ...habitsOf(habits),
-          fast: fastReads(mine(finished).filter((f) => f.real), habits),
+          fast: fastReads(ended, habits),
           heavy: works(books.filter((b) => (pages.get(pagesKey(b))?.count ?? 0) >= HEAVY)),
           sameAuthor: sameAuthorMost(books),
-          sagas: sets.filter((all) => all.every((title) => titles.has(title))).length,
-          tens: works(mine(reviews).filter((r) => r.score === 100)),
-          harsh: works(mine(reviews).filter((r) => r.score !== null && r.score <= 40)),
+          sagas: sagasBy(range?.to) - (eve ? sagasBy(eve) : 0),
+          tens: works(scored.filter((r) => r.score === 100)),
+          harsh: works(scored.filter((r) => r.score !== null && r.score <= 40)),
           lent: lent.find((l) => l.userId === id)?.n ?? 0,
           returned: returned.find((l) => l.userId === id)?.n ?? 0,
-          points: pointsOf({ days: days.length, goals, chapters: sum("chapters"), books: works(mine(finished).filter((f) => f.real)) }),
+          points: pointsOf({ days: days.length, goals, chapters: sum("chapters"), books: works(ended) }),
         },
       ];
     }),
@@ -255,7 +273,7 @@ export const getReadDays = (db: Db, userId: string, from: string): Promise<ReadD
 
 export type Score = { id: string; name: string; image: string | null } & Record<Metric | "metas" | "capitulos" | "biblia" | "acertos" | "avaliacoes" | "resenhas", number>;
 
-const within = (column: typeof review.createdAt | typeof essay.createdAt, from: string, to: string) => sql`(${column} at time zone 'America/Sao_Paulo')::date between ${from} and ${to}`;
+const within = (column: SQLWrapper, from: string, to: string) => sql`(${column} at time zone 'America/Sao_Paulo')::date between ${from} and ${to}`;
 
 /** Quanto cada pessoa leu no período. Quem chama confere quem pode ver quem. */
 export async function scoresOf(db: Db, ids: string[], from: string, to: string): Promise<Score[]> {

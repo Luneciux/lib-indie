@@ -2,13 +2,14 @@ import { and, count, eq, gte, isNotNull, isNull, lte, ne, or, sql } from "drizzl
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import { book, challengeMember, checkin, essay, loan, reading, review, wish, yearMark } from "@/db/schema";
-import { HEAVY, streaks } from "./badges";
+import { badgesOf, HEAVY, streaks } from "./badges";
 import { pagesKey, storedPages } from "./book-pages";
-import { dayOf, today } from "./dates";
+import { getStats } from "./checkins";
+import { dayOf, formatShortDay, hourOf, today } from "./dates";
 import { clean, UserError } from "./library";
 import { ESSAY_MIN } from "./rules";
 import { titleKey } from "./title";
-import { canMark, FIRST_YEAR, YEAR_GOALS, yearBadges, yearOn, type YearCounts } from "./year-badges";
+import { canMark, feastDay, FIRST_YEAR, YEAR_GOALS, yearBadges, yearOn, type YearCounts } from "./year-badges";
 
 // As badges do ano de uma pessoa. Quem chama confere se quem pede pode ver a pessoa.
 
@@ -21,7 +22,7 @@ async function countsOf(db: Db, userId: string, year: number): Promise<YearCount
   const within = (column: PgColumn) => sql`(${column} at time zone 'America/Sao_Paulo')::date between ${from} and ${to}`;
   const work = { title: book.title, author: book.author, isbn: book.isbn, genre: book.genre, ownerId: book.ownerId };
   const [logs, readings, reviews, essays, [added], [wished], [lent], [joined]] = await Promise.all([
-    db.selectDistinct({ day: checkin.day }).from(checkin).where(and(eq(checkin.userId, userId), gte(checkin.day, from), lte(checkin.day, to))),
+    db.select({ day: checkin.day, at: checkin.createdAt }).from(checkin).where(and(eq(checkin.userId, userId), gte(checkin.day, from), lte(checkin.day, to))),
     db.select({ ...work, startedAt: reading.startedAt, finishedAt: reading.finishedAt }).from(reading).innerJoin(book, eq(book.id, reading.bookId)).where(and(eq(reading.userId, userId), isNotNull(reading.finishedAt))),
     db.select({ ...work, at: review.createdAt }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(eq(review.userId, userId)),
     db.select({ title: book.title }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(eq(essay.userId, userId), sql`char_length(${essay.body}) >= ${ESSAY_MIN}`, within(essay.createdAt))),
@@ -39,7 +40,7 @@ async function countsOf(db: Db, userId: string, year: number): Promise<YearCount
   /** Livros do ano com algo que nenhum outro livro lido até ali tinha. */
   const firsts = (of: (b: { author: string; genre: string }) => string) => countOf(done.filter((r) => of(r) && !known.some((k) => k.key !== r.key && k.at < r.at && of(k) === of(r))));
   const sized = (fits: (n: number) => boolean) => countOf(done.filter((r) => fits(pages.get(pagesKey(r))?.count ?? 0)));
-  const days = logs.map((l) => l.day);
+  const days = [...new Set(logs.map((l) => l.day))];
   return {
     added: added!.n,
     wished: wished!.n,
@@ -59,6 +60,9 @@ async function countsOf(db: Db, userId: string, year: number): Promise<YearCount
     months: new Set(days.map((d) => d.slice(0, 7))).size,
     sundays: days.filter((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 0).length,
     essays: countOf(essays),
+    // Anotado depois, o check-in de ontem não diz a que horas a pessoa leu.
+    dawn: logs.filter((l) => dayOf(l.at) === l.day && hourOf(l.at) >= 2 && hourOf(l.at) < 5).length,
+    friday13: days.filter((d) => d.endsWith("-13") && new Date(`${d}T12:00:00Z`).getUTCDay() === 5).length,
   };
 }
 
@@ -68,10 +72,31 @@ export async function getYearBadges(db: Db, userId: string, { year = yearOn(toda
     countsOf(db, userId, year),
     db.select({ id: yearMark.badge, day: yearMark.day, note: yearMark.note }).from(yearMark).where(and(eq(yearMark.userId, userId), eq(yearMark.year, year))),
   ]);
-  const badges = yearBadges(counts, marks.map((m) => (mine ? m : { ...m, note: "" }))).filter((b) => family || !b.loans);
+  const badges = yearBadges(year, counts, marks.map((m) => (mine ? m : { ...m, note: "" }))).filter((b) => family || !b.loans);
   return { year, badges, done: badges.filter((b) => b.done).length, started: today() >= `${year}-01-01` };
 }
 export type YearOfBadges = Awaited<ReturnType<typeof getYearBadges>>;
+
+/**
+ * Tudo o que é badge em um ano: as que crescem, contadas só com o que se leu nele, e as que se faz uma vez, a partir de FIRST_YEAR.
+ * Sem ano, as que crescem desde sempre.
+ */
+export async function getBadges(db: Db, userId: string, { year, mine = false, family = true }: { year?: number; mine?: boolean; family?: boolean } = {}) {
+  const [stats, goals] = await Promise.all([
+    getStats(db, userId, year ? { from: `${year}-01-01`, to: `${year}-12-31` } : undefined),
+    year && year >= FIRST_YEAR ? getYearBadges(db, userId, { year, mine, family }) : null,
+  ]);
+  const growing = badgesOf(stats).filter((b) => family || !b.loans);
+  return {
+    year,
+    goals,
+    /** As com algum nível, da maior para a menor. */
+    grown: growing.filter((b) => b.level).sort((a, b) => b.level - a.level),
+    /** As que faltam, com as começadas na frente. */
+    toWin: growing.filter((b) => !b.level).sort((a, b) => Number(b.now > 0) - Number(a.now > 0)),
+    won: growing.reduce((n, b) => n + b.level, 0) + (goals?.done ?? 0),
+  };
+}
 
 /** Marca como feita, com uma lembrança. Marcar de novo só troca a lembrança. */
 export async function markYearBadge(db: Db, userId: string, badge: string, note: string) {
@@ -79,6 +104,7 @@ export async function markYearBadge(db: Db, userId: string, badge: string, note:
   if (!goal || !canMark(goal)) throw new UserError("Essa badge o app marca sozinho.");
   const day = today();
   if (Number(day.slice(0, 4)) < FIRST_YEAR) throw new UserError(`As badges do ano começam em 1º de janeiro de ${FIRST_YEAR}.`);
+  if (goal.on && day < feastDay(goal.on, yearOn(day))) throw new UserError(`Essa é para ${formatShortDay(feastDay(goal.on, yearOn(day)))}. Volte no dia.`);
   const text = clean(note, MAX_NOTE);
   await db.insert(yearMark).values({ userId, year: yearOn(day), badge, day, note: text }).onConflictDoUpdate({ target: [yearMark.userId, yearMark.year, yearMark.badge], set: { note: text } });
 }

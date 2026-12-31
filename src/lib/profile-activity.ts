@@ -50,10 +50,6 @@ export async function getActivity(db: Db, id: string, { family = true } = {}) {
     wins: stats.wins,
     days,
     badges: badges.filter((b) => b.level).sort((a, b) => b.level - a.level),
-    /** As que ainda não começou. */
-    toWin: badges.filter((b) => b.now === 0),
-    /** Começou, mas falta para a primeira. */
-    started: badges.filter((b) => b.now > 0 && !b.level),
     won: badges.reduce((n, b) => n + b.level, 0),
   };
 }

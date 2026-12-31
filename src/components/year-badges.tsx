@@ -1,22 +1,24 @@
 import { markYearBadge, unmarkYearBadge } from "@/app/actions";
-import { formatDay, formatShortDay } from "@/lib/dates";
-import { canMark, YEAR_GROUPS, type YearBadge } from "@/lib/year-badges";
+import { formatDay, formatShortDay, today } from "@/lib/dates";
+import { byDay, canMark, YEAR_GROUPS, type YearBadge } from "@/lib/year-badges";
 import type { YearOfBadges } from "@/lib/year-marks";
 import { ActionForm } from "./action-form";
 import { Medal } from "./medal";
+import { Pick } from "./pick";
 import { Sheet } from "./sheet";
 
 /** Quanto falta, ou quando foi. */
-const state = (b: YearBadge) => (b.mark ? formatShortDay(b.mark.day) : b.done ? "Feita" : b.auto && b.auto.goal > 1 ? `${b.now} de ${b.auto.goal}` : null);
+const state = (b: YearBadge) => (b.mark ? formatShortDay(b.mark.day) : b.done ? "Feita" : b.auto && b.auto.goal > 1 ? `${b.now} de ${b.auto.goal}` : b.day && formatShortDay(b.day));
 
-/** As 50 do ano, por assunto. Só o ano que está valendo pode ser marcado. */
+/** As que se faz uma vez no ano, por assunto. Só o ano que está valendo pode ser marcado. */
 export function YearBadges({ badges, open }: { badges: YearBadge[]; /** Dá para marcar agora. */ open: boolean }) {
-  return YEAR_GROUPS.map((group) => {
-    const items = badges.filter((b) => b.group === group.id);
-    return (
-      <section key={group.id} className="group">
+  const groups = YEAR_GROUPS.map((group) => {
+    const items = badges.filter((b) => b.group === group.id).sort(group.id === "feriados" ? byDay : () => 0);
+    const count = `${items.filter((b) => b.done).length} de ${items.length}`;
+    const node = (
+      <section className="group">
         <h2>
-          {group.title}, {items.filter((b) => b.done).length} de {items.length}
+          {group.title}, {count}
         </h2>
         <ul className="year-badges">
           {items.map((b) => (
@@ -43,7 +45,9 @@ export function YearBadges({ badges, open }: { badges: YearBadge[]; /** Dá para
         </ul>
       </section>
     );
+    return { id: group.id, title: group.title, node };
   });
+  return <Pick groups={groups} label="Assunto" />;
 }
 
 function Details({ badge: b, open }: { badge: YearBadge; open: boolean }) {
@@ -59,7 +63,8 @@ function Details({ badge: b, open }: { badge: YearBadge; open: boolean }) {
           O app marca sozinho{b.byHand ? ". Se ele não perceber, marque você." : "."}
         </p>
       )}
-      {open && canMark(b) && (b.mark || !b.done) && (
+      {!b.done && b.day && b.day > today() && <p className="hint">Dá para marcar a partir de {formatDay(b.day)}</p>}
+      {open && canMark(b) && (b.mark || !b.done) && (!b.day || b.day <= today()) && (
         <ActionForm action={markYearBadge} submit={b.mark ? "Salvar lembrança" : "Fiz!"} tone={b.mark ? "quiet" : "main"} hidden={{ badge: b.id }}>
           <label>
             Lembrança, se quiser. Só você vê.
@@ -84,14 +89,14 @@ export const YearProgress = ({ of }: { of: Pick<YearOfBadges, "done" | "badges">
   </>
 );
 
-/** As que a pessoa já fez, para quem visita o perfil dela. */
-export const YearDone = ({ badges }: { badges: YearBadge[] }) => (
+/** As que a pessoa já ganhou, para quem visita o perfil dela. */
+export const MedalList = ({ badges }: { badges: { id: string; icon: string; tone: string; level: number; label?: string; name: string | null; about: string }[] }) => (
   <ul className="badge-grid">
     {badges.map((b) => (
-      <li key={b.id}>
-        <Medal icon={b.icon} tone={b.tone} />
+      <li key={`${b.id} ${b.name}`}>
+        <Medal icon={b.icon} tone={b.tone} level={b.level} />
         <b>{b.name}</b>
-        <small>{b.about}</small>
+        <small>{b.label ?? b.about}</small>
       </li>
     ))}
   </ul>
