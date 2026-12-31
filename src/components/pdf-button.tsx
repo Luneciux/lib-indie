@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ChangeEvent } from "react";
+import { keepPdf } from "@/lib/offline";
 import { getPdf, savePdf, type StoredPdf } from "@/lib/pdf-store";
 
 /** O PDF deste livro guardado neste aparelho, se houver. */
@@ -43,6 +44,7 @@ export function PdfButton({ bookId }: { bookId: string }) {
     setSaving(true);
     try {
       await savePdf(bookId, file);
+      void keepPdf(bookId).catch((error: unknown) => console.warn("Leitor não guardado:", error));
       router.push(`/ler/${bookId}`);
     } catch {
       setSaving(false);

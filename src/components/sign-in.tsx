@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { forgetAll } from "@/lib/offline";
 import { authClient } from "./auth-client";
 
 const MESSAGES: Record<string, string> = {
@@ -17,6 +18,9 @@ export function SignIn({ google, next, googleFailed }: { google: boolean; next: 
   const [error, setError] = useState(
     googleFailed ? "Não deu para entrar com o Google. Se você criou a conta com senha, entre com ela." : "",
   );
+
+  // Quem chega aqui saiu da conta, ou a sessão acabou: as telas guardadas dela saem do aparelho.
+  useEffect(() => void forgetAll(), []);
 
   const finish = (failure: { code?: string; status?: number } | null) => {
     if (!failure) return window.location.assign(next);

@@ -66,6 +66,9 @@ export default function Privacidade() {
       <h2>PDFs</h2>
       <p>O PDF que você adiciona a um livro fica só no seu aparelho, no navegador. Ele não é enviado para o app.</p>
 
+      <h2>Uso sem internet</h2>
+      <p>No app instalado, uma cópia das suas telas, com os seus livros, planos e empréstimos, fica guardada no seu aparelho para abrir sem internet e sem pedir a senha. Quem usa o aparelho desbloqueado pode ver essas telas. Sair da conta apaga as cópias. Os PDFs continuam no aparelho.</p>
+
       <h2>Cookies</h2>
       <p>O app usa apenas os cookies necessários para o login.</p>
 

@@ -2,6 +2,7 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-31", title: "O app sem internet", text: "Com o app instalado, a estante, os planos e os PDFs abrem sem sinal e sem pedir login. Quem lê a Bíblia aqui tem os 66 livros, e o que marcar como lido vai para a conta quando a internet voltar.", href: "/sem-internet" },
   { day: "2026-12-31", title: "Ler a Bíblia no app", text: "Sem a sua Bíblia por perto? Toque em Ler no app e leia em tela cheia, rolando ou em páginas. A leitura de hoje do plano já vem aberta, e você marca no fim. O texto é o da Bíblia Livre.", href: "/biblia/ler", bible: true },
   { day: "2026-12-31", title: "Início cheio de vida", text: "No carrossel: a leitura de hoje, um sorteio do que ler, lembranças, o favorito da família e a sua sequência. O topo pega a cor da capa.", href: "/" },
   { day: "2026-12-31", title: "Ordem cronológica revisada", text: "A IA atacou a sequência por cinco ângulos e conferiu as passagens. Mudou o que estava fora de lugar, e em alguns momentos o cético agora comenta.", href: "/planos", bible: true },
