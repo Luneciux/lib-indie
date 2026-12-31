@@ -121,16 +121,30 @@ test("a fila anda na ordem, e quem pega sai dela", async () => {
   await lending.joinQueue(db, "caio", id);
   expect(await queue()).toEqual(["caio", "bia"]);
   expect((await notices("ana")).wanted).toMatchObject([{ id, first: "caio", more: 1 }]);
-  expect((await notices("caio")).turns).toMatchObject([{ id }]);
+  expect((await notices("caio")).turns).toMatchObject([{ id, asked: true }]);
   expect((await notices("bia")).turns).toEqual([]);
   await lend("ana", id, "caio");
   expect(await queue()).toEqual(["bia"]);
   expect((await notices("bia")).turns).toEqual([]);
   await lib.returnBook(db, "ana", id);
-  expect((await notices("bia")).turns).toMatchObject([{ id }]);
+  // A bia pediu antes de o livro sair e voltar: agora é a vez dela.
+  expect((await notices("bia")).turns).toMatchObject([{ id, asked: false }]);
   await expect(lending.leaveQueue(db, "caio", id, "bia")).rejects.toThrow("Só o dono");
   await roles.removeMember(db, "ana", silva, "bia");
   expect(await queue()).toEqual([]);
+});
+
+test("quem pede um livro que está em casa avisa o dono, que empresta ou tira o pedido", async () => {
+  const id = await add("ana", "Duna");
+  await lib.setPrivacy(db, "ana", id, "bloqueado");
+  await lending.joinQueue(db, "bia", id);
+  await lending.joinQueue(db, "caio", id);
+  const [ask] = (await notices("ana")).wanted;
+  expect(ask).toMatchObject({ id, first: "bia", firstId: "bia", canLend: true, more: 1 });
+  await lending.leaveQueue(db, "ana", id, ask!.firstId);
+  expect((await notices("bia")).turns).toEqual([]);
+  await lend("ana", id, "caio");
+  expect((await notices("ana")).wanted).toEqual([]);
 });
 
 test("link público mostra só o livro e a avaliação de quem mandou, até ser desligado", async () => {

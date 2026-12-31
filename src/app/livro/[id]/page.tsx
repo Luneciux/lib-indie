@@ -90,7 +90,10 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const blocked = book.privacy === "bloqueado" && !book.isMine;
   // O meu livro que está com outra pessoa: o que falta é ele voltar.
   const lentByMe = book.isMine && loan !== null && loan.borrowerId !== user.id;
-  const canQueue = !queue.some((q) => q.id === user.id) && loan?.borrowerId !== user.id && (!book.isMine || loan !== null);
+  const queued = queue.some((q) => q.id === user.id);
+  // Em casa e de outra pessoa: o que eu faço é pedir. Quem marca o empréstimo é quem entrega.
+  const toAsk = !book.isMine && loan === null;
+  const canQueue = !queued && loan?.borrowerId !== user.id && (!book.isMine || loan !== null);
   const privacy = PRIVACY.find((p) => p.value === book.privacy)!;
 
   const waiting = queue.filter((q) => !book.owners.includes(q.id)).map((q) => ({ value: `user:${q.id}`, name: q.name, image: q.image }));
@@ -113,8 +116,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
 
   // Na página fica só o que se usa sempre. O resto mora aqui.
   const items: SheetItem[] = [
-    // Enquanto leio, o botão da página é o de marcar a leitura.
-    ...(myReading && !loan && !blocked ? [{ label: "Emprestar", panel: lendForm }] : []),
+    // Enquanto leio, o botão da página é o de marcar a leitura. No livro dos outros, é o de pedir.
+    ...((myReading || toAsk) && !loan && !blocked ? [{ label: "Emprestar", ...(toAsk && { hint: "Marcar com quem o livro ficou" }), panel: lendForm }] : []),
     { label: "Modo concentração", hint: "Timer para ler este livro", href: `/leitura/foco?livro=${myReading?.bookId ?? book.id}` },
     ...(iRead ? [{ label: "Quiz do livro", hint: "Cinco perguntas para ver o que ficou", href: `/leitura/quiz/${book.id}` }] : []),
     { label: "Meta de leitura", hint: "Capítulos, minutos ou páginas por dia", href: `/leitura/meta/${myReading?.bookId ?? book.id}` },
@@ -127,15 +130,15 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           },
         ]
       : []),
-    ...(canQueue && !blocked && (!loan || lentByMe || myReading)
+    ...(canQueue && (lentByMe || myReading)
       ? [
           {
-            label: "Entrar na fila para ler",
+            label: toAsk ? "Pedir emprestado" : "Entrar na fila para ler",
             hint: loan ? "Para ler quando ele voltar" : `${book.ownerName} recebe o aviso`,
             panel: (
               <>
-                <p>{loan ? `O livro está com ${loan.borrowerName}. Na fila, todos sabem que você quer ler quando ele voltar.` : `O livro está em casa. Entre na fila para pedir, e ${book.ownerName} combina com você.`}</p>
-                <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" hidden={{ bookId: book.id }} />
+                <p>{loan ? `O livro está com ${loan.borrowerName}. Na fila, todos sabem que você quer ler quando ele voltar.` : `O livro está em casa. ${book.ownerName} recebe o seu pedido e marca o empréstimo quando entregar.`}</p>
+                <ActionForm action={joinQueue} submit={toAsk ? "Pedir emprestado" : "Entrar na fila"} pendingLabel="Um instante…" hidden={{ bookId: book.id }} />
               </>
             ),
           },
@@ -192,7 +195,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           {!asked && <ActionForm action={recallBook} submit="Pedir de volta" pendingLabel="Pedindo…" hidden={{ bookId: book.id }} />}
           <SendText title={`Pedir ${book.title} de volta`} text={message} label="Mandar por mensagem" />
           {asked && (book.isMine || loan.recalledBy === user.id) && (
-            <ActionForm action={cancelRecall} submit="Cancelar o pedido" pendingLabel="Cancelando…" tone="quiet" hidden={{ bookId: book.id }} />
+            <ActionForm action={cancelRecall} submit="Cancelar pedido" pendingLabel="Cancelando…" tone="quiet" hidden={{ bookId: book.id }} />
           )}
         </>
       ),
@@ -399,7 +402,13 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             </Sheet>
           ) : lentByMe ? (
             <ActionForm action={returnBook} submit="Voltou para a estante" pendingLabel="Um instante…" hidden={{ bookId: book.id }} />
-          ) : !loan && !blocked ? (
+          ) : toAsk ? (
+            queued ? (
+              <ActionForm action={leaveQueue} submit="Cancelar pedido" pendingLabel="Cancelando…" tone="quiet" hidden={{ bookId: book.id }} />
+            ) : (
+              <ActionForm action={joinQueue} submit="Pedir emprestado" pendingLabel="Pedindo…" hidden={{ bookId: book.id }} />
+            )
+          ) : !loan ? (
             <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
               {lendForm}
             </Sheet>
@@ -460,7 +469,11 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           ))}
         </ul>
       )}
-      {!loan && blocked && <p className="empty">{book.ownerName} bloqueou este livro. {book.joint ? "Só quem mora na casa" : "Só o dono"} pode emprestar.</p>}
+      {toAsk && queued ? (
+        <p className="empty">Você pediu este livro. {book.ownerName} vê o aviso e marca o empréstimo quando entregar.</p>
+      ) : (
+        !loan && blocked && <p className="empty">{book.ownerName} bloqueou este livro. Você pode pedir, e só {book.joint ? "quem mora na casa" : "o dono"} empresta.</p>
+      )}
 
       {loan && (
         <section className={isLate(loan.dueOn) ? "card loan late" : "card loan"}>
