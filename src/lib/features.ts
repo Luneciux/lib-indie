@@ -76,7 +76,7 @@ export const FEATURES: FeatureGroup[] = [
       { title: "Quiz do livro", text: "Até cinco perguntas sobre o livro que você terminou. Quem chega primeiro escolhe: a IA que já usa cria, ou a pessoa escreve.", href: "/leitura/quiz" },
       { title: "Quiz por capítulo", text: "Perguntas a cada capítulo da trilha, ou tudo no final. Quem já leu cria, à mão ou com a IA que já usa.", href: "/leitura/quiz" },
       { title: "Platina", text: "Leia todos os capítulos da trilha e passe nos quizzes para platinar o livro.", href: "/leitura#badges" },
-      { title: "Nível e XP", text: "Dia lido, meta batida, capítulo e livro terminado dão XP. No perfil, uma chama cresce com o nível e vira estrela.", href: "/perfil" },
+      { title: "Nível e XP", text: "Dia lido, meta batida, capítulo e livro terminado dão XP. No perfil, a medalha vai do bronze ao diamante, e um foguinho mostra os dias seguidos.", href: "/perfil" },
       { title: "Badges", text: "São mais de trinta tipos: sequência, livros, quizzes, voltar a ler, terminar uma saga, emprestar e até não gostar de um livro.", href: "/perfil#badges" },
       { title: "Seu ano em quadradinhos", text: "Um por dia, mais forte quanto mais você lê.", href: "/leitura" },
       { title: "Modo concentração", text: "Um pomodoro para ler, que continua contando com o app fechado.", href: "/leitura/foco" },

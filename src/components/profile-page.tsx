@@ -16,6 +16,7 @@ import { ReaderCard } from "./reader-card";
 import { Screen } from "./screen";
 import { Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
+import { StreakFire } from "./streak-fire";
 import { YearSquares } from "./year-squares";
 
 const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
@@ -35,8 +36,6 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
   const [game, essays] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p)]);
   const first = p.name.split(" ")[0]!;
   const numbers = [
-    { label: game.streak === 1 ? "dia seguido" : "dias seguidos", value: game.streak },
-    { label: "maior sequência", value: game.best },
     game.challenges > 0 && { label: game.challenges === 1 ? "disputa" : "disputas", value: game.challenges },
     game.wins > 0 && { label: game.wins === 1 ? "vitória" : "vitórias", value: game.wins },
   ].filter((n) => n !== false);
@@ -93,6 +92,13 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
 
       <section className="card">
         <h2>Ritmo de leitura</h2>
+        <div className="streak-now">
+          <StreakFire days={game.streak} />
+          <p>
+            <b>{game.streak === 0 ? "Sem sequência agora" : game.streak === 1 ? "1 dia seguido" : `${game.streak} dias seguidos`}</b>
+            <small>{game.best > 0 ? `Maior sequência: ${game.best} ${game.best === 1 ? "dia" : "dias"}` : p.isMe ? "Leia hoje e acenda o foguinho" : "Ainda não marcou leitura"}</small>
+          </p>
+        </div>
         <ul className="numbers">
           {numbers.map((n) => (
             <li key={n.label}>

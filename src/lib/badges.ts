@@ -74,14 +74,14 @@ export function levelOf(points: number) {
 
 export const HEAVY = 500;
 
-/** O que o fogo do nível vira conforme a pessoa sobe. */
+/** A medalha do nível conforme a pessoa sobe. */
 export const STAGES = [
-  { from: 1, id: "brasa", name: "Brasa" },
-  { from: 3, id: "chama", name: "Chama" },
-  { from: 6, id: "fogueira", name: "Fogueira" },
-  { from: 10, id: "estrela", name: "Estrela" },
-  { from: 15, id: "cometa", name: "Cometa" },
-  { from: 20, id: "supernova", name: "Supernova" },
+  { from: 1, id: "bronze", name: "Bronze" },
+  { from: 3, id: "prata", name: "Prata" },
+  { from: 6, id: "ouro", name: "Ouro" },
+  { from: 10, id: "esmeralda", name: "Esmeralda" },
+  { from: 15, id: "rubi", name: "Rubi" },
+  { from: 20, id: "diamante", name: "Diamante" },
 ] as const;
 export const stageOf = (level: number) => STAGES.findLast((s) => level >= s.from) ?? STAGES[0];
 

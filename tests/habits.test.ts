@@ -40,10 +40,10 @@ test("o autor conta cada livro uma vez, e livro sem autor fica de fora", () => {
   expect(sameAuthorMost([{ title: "A", author: "Lia" }, { title: "a", author: "lia" }, { title: "B", author: "Lia" }, { title: "C", author: "" }, { title: "D", author: "" }, { title: "E", author: "" }])).toBe(2);
 });
 
-test("cada badge tem id próprio e níveis que sobem, e o fogo muda de fase", () => {
+test("cada badge tem id próprio e níveis que sobem, e a medalha muda de fase", () => {
   expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);
   for (const { tiers } of BADGES) expect(tiers.map(([goal]) => goal)).toEqual([...new Set(tiers.map(([goal]) => goal))].sort((a, b) => a - b));
-  expect([1, 2, 3, 9, 10, 19, 20, 80].map((n) => stageOf(n).id)).toEqual(["brasa", "brasa", "chama", "fogueira", "estrela", "cometa", "supernova", "supernova"]);
+  expect([1, 2, 3, 9, 10, 19, 20, 80].map((n) => stageOf(n).id)).toEqual(["bronze", "bronze", "prata", "ouro", "esmeralda", "rubi", "diamante", "diamante"]);
 });
 
 test("notas, sagas, páginas e empréstimos viram badge, e o amigo não vê as de empréstimo", async () => {
