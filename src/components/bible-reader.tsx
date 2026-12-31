@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties, type FormEvent, type ReactNode, type TouchEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition, type CSSProperties, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { markChapters, markPassage } from "@/app/actions";
 import { bibleBook, chapterKey, PARTS } from "@/lib/bible";
 import type { PlanReading } from "@/lib/bible-reader";
+import { offlineOwner } from "@/lib/offline";
+import { flushMarks, keepMark, SENT, waitingMarks, withMarks, type Mark } from "@/lib/offline-marks";
 import { findPlace, type Hit, isReadable, loadBook, neighbor, numberOf, type Place, plain, READABLE, searchText, TRANSLATION, type ChapterText, type Verse } from "@/lib/bible-text";
 import type { Related } from "@/lib/bible-shelf";
 import type { Original } from "@/lib/bible-words";
@@ -43,7 +45,10 @@ const nameOf = (p: Place) => `${bibleBook(p.book)!.name} ${p.chapter}`;
 const enterFull = () => void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
 const leaveFull = () => void (document.fullscreenElement && document.exitFullscreen().catch(() => {}));
 
-export function BibleReader({ plans: saved, first, readToday: savedToday, related, className }: { plans: PlanReading[]; /** Abre na leitura de hoje deste plano. */ first: string | null; readToday: string[]; /** Os livros da estante sobre cada livro da Bíblia. */ related: Record<string, Related[]>; className: string }) {
+export function BibleReader({ plans: sentPlans, first, readToday: sentToday, related, className }: { plans: PlanReading[]; /** Abre na leitura de hoje deste plano. */ first: string | null; readToday: string[]; /** Os livros da estante sobre cada livro da Bíblia. */ related: Record<string, Related[]>; className: string }) {
+  /** O que foi marcado sem internet e ainda espera para ir ao servidor. */
+  const [waiting, setWaiting] = useState<Mark[]>([]);
+  const { plans: saved, readToday: savedToday } = useMemo(() => withMarks(sentPlans, sentToday, waiting), [sentPlans, sentToday, waiting]);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [prefs, setPrefs] = useState(PREFS);
   const [marks, setMarks] = useState<Record<string, number[]>>({});
@@ -79,7 +84,9 @@ export function BibleReader({ plans: saved, first, readToday: savedToday, relate
     const now = { ...PREFS, ...read<Partial<Prefs>>("biblia-jeito", {}) };
     setPrefs(now);
     setMarks(read("biblia-grifos", {}));
-    const today = saved.find((p) => p.id === first);
+    const marked = waitingMarks(offlineOwner());
+    setWaiting(marked);
+    const today = withMarks(sentPlans, sentToday, marked).plans.find((p) => p.id === first);
     const stored = read<Spot | null>("biblia-lugar", null);
     setSpot(today ? openPlan(today) : stored && isReadable(stored.book) && stored.chapter >= 1 && stored.chapter <= bibleBook(stored.book)!.chapters ? { book: stored.book, chapter: stored.chapter, at: stored.at } : { book: "joao", chapter: 1 });
     // Vale quando a pessoa chega por um toque. Por um link direto, o navegador não deixa, e a tela fica normal.
@@ -115,6 +122,11 @@ export function BibleReader({ plans: saved, first, readToday: savedToday, relate
       gone = true;
     };
   }, [book, chapter, attempt]);
+  useEffect(() => {
+    const sent = () => setWaiting(waitingMarks(offlineOwner()));
+    addEventListener(SENT, sent);
+    return () => removeEventListener(SENT, sent);
+  }, []);
   // As palavras chegam depois do texto, que não espera por elas.
   useEffect(() => {
     if (prefs.words) import("@/lib/bible-words").then((m) => setOriginalOf(() => m.originalOf), () => {});
@@ -282,8 +294,15 @@ export function BibleReader({ plans: saved, first, readToday: savedToday, relate
     start(async () => {
       const here = spot!;
       flip({ spot: here, on: !done });
+      // O que espera vai antes, para não passar por cima desta.
+      if (waiting.length) await flushMarks(offlineOwner()).catch(() => false);
       const { done: _, ...part } = slice ?? { done };
-      const result = await (slice ? markPassage([part as Omit<typeof slice, "done">], !done) : markChapters(here.book, [here.chapter], done ? "desfazer" : "hoje")).catch(() => ({ error: FAIL }));
+      const result = await (slice ? markPassage([part as Omit<typeof slice, "done">], !done) : markChapters(here.book, [here.chapter], done ? "desfazer" : "hoje")).catch(() => {
+        // Sem internet, a marca espera no aparelho. No navegador comum, que não guarda, vale o aviso de erro.
+        if (!keepMark(offlineOwner(), { on: !done, book: here.book, chapter: here.chapter, ...(slice && { slice: part as Omit<typeof slice, "done"> }) })) return { error: FAIL };
+        start(() => setWaiting(waitingMarks(offlineOwner())));
+        return { error: "" };
+      });
       setError(result.error ?? "");
     });
   const left = plan?.slices.filter((s) => !s.done).length ?? 0;
@@ -424,6 +443,7 @@ export function BibleReader({ plans: saved, first, readToday: savedToday, relate
                     {error}
                   </p>
                 )}
+                {waiting.length > 0 && <p className="hint">Sem internet, a marca fica guardada aqui e vai para a sua conta quando ela voltar.</p>}
                 {plan && left === 0 && (
                   <p role="status">
                     <b>Leitura de hoje concluída.</b> <Link href={`/planos/${plan.id}`}>Ver o plano</Link>

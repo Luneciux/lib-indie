@@ -36,7 +36,7 @@ export function BookTile({ book }: { book: ShelfItem & { copies?: number } }) {
       {book.score !== null && <span className="score">{formatScore(book.score)}</span>}
       {copies > 1 && <span className="copies">{copies} exemplares</span>}
       {book.withWhom && (
-        <Lent name={book.withWhom} label={book.withMe ? "Com você" : undefined} image={book.loan?.image} account={book.loan?.account} note={book.loan?.note} spent={book.loan?.spent} late={book.late} />
+        <Lent name={book.withWhom} label={book.withMe ? "Você" : undefined} image={book.loan?.image} account={book.loan?.account} note={book.loan?.note} spent={book.loan?.spent} late={book.late} />
       )}
       <span className="caption">{book.title}</span>
     </Link>

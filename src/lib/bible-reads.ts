@@ -5,8 +5,10 @@ import { bibleBook, chapterNames } from "./bible";
 import type { Slice } from "./bible-ready";
 import { versesIn } from "./bible-verses";
 import { setDayCheckin } from "./checkins";
-import { today } from "./dates";
+import { addDays, today } from "./dates";
 import { UserError } from "./library";
+import type { Mark } from "./offline-marks";
+import { isDay } from "./plan-days";
 
 export const getBibleReads = (db: Db, userId: string) =>
   db.select({ book: bibleRead.book, chapter: bibleRead.chapter, day: bibleRead.day }).from(bibleRead).where(eq(bibleRead.userId, userId));
@@ -24,26 +26,26 @@ function checked(book: string, chapters: number[]) {
   return picked;
 }
 
-export async function markChapters(db: Db, userId: string, book: string, chapters: number[], mark: ChapterMark) {
+/** day é o dia de quem leu: só muda para o que foi marcado sem internet e chegou depois. */
+export async function markChapters(db: Db, userId: string, book: string, chapters: number[], mark: ChapterMark, day = today()) {
   const picked = checked(book, chapters);
   if (!picked.length) return;
   const mine = and(eq(bibleRead.userId, userId), eq(bibleRead.book, book), inArray(bibleRead.chapter, picked));
   if (mark === "nunca") await forget(db, userId, book, picked);
-  else if (mark === "desfazer") await db.delete(bibleRead).where(and(mine, eq(bibleRead.day, today())));
-  else if (mark === "hoje") await db.insert(bibleRead).values(picked.map((chapter) => ({ userId, book, chapter, day: today() }))).onConflictDoNothing();
+  else if (mark === "desfazer") await db.delete(bibleRead).where(and(mine, eq(bibleRead.day, day)));
+  else if (mark === "hoje") await db.insert(bibleRead).values(picked.map((chapter) => ({ userId, book, chapter, day }))).onConflictDoNothing();
   else return addBefore(db, userId, [{ book, chapters: picked }]);
-  if (mark !== "nunca") await tellDays(db, userId, [today()]);
+  if (mark !== "nunca") await tellDays(db, userId, [day]);
 }
 
 /** Marca ou desmarca um trecho de hoje. Capítulo que acabou conta como lido, e o que ficou no meio guarda o versículo. */
-export async function markPassage(db: Db, userId: string, slices: Slice[], done: boolean) {
+export async function markPassage(db: Db, userId: string, slices: Slice[], done: boolean, day = today()) {
   if (!slices.length || slices.length > 200) throw new UserError("Esse trecho não existe.");
   for (const s of slices) {
     checked(s.book, [s.chapter]);
     if (!Number.isInteger(s.from) || !Number.isInteger(s.to) || s.from < 1 || s.to < s.from || s.to > versesIn(s.book, s.chapter)) throw new UserError("Esse trecho não existe.");
   }
   const ended = slices.filter((s) => s.to === versesIn(s.book, s.chapter));
-  const day = today();
   await db.transaction(async (tx) => {
     for (const s of slices.filter((x) => !ended.includes(x))) {
       // Desmarcar volta ao versículo de antes deste trecho.
@@ -56,7 +58,17 @@ export async function markPassage(db: Db, userId: string, slices: Slice[], done:
           .onConflictDoUpdate({ target: [bibleStop.userId, bibleStop.book, bibleStop.chapter, bibleStop.day], set: { verse: done ? sql`greatest(${bibleStop.verse}, ${verse})` : verse } });
     }
   });
-  for (const book of new Set(ended.map((s) => s.book))) await markChapters(db, userId, book, ended.filter((s) => s.book === book).map((s) => s.chapter), done ? "hoje" : "desfazer");
+  for (const book of new Set(ended.map((s) => s.book))) await markChapters(db, userId, book, ended.filter((s) => s.book === book).map((s) => s.chapter), done ? "hoje" : "desfazer", day);
+}
+
+/** Por quantos dias uma marca feita sem internet ainda vale quando chega. */
+const LATEST = 60;
+
+/** Uma marca feita sem internet, no dia em que a pessoa leu. */
+export async function saveMark(db: Db, userId: string, { day, on, book, chapter, slice }: Omit<Mark, "user">) {
+  if (typeof day !== "string" || !isDay(day) || day > today() || day < addDays(today(), -LATEST)) throw new UserError("Dia inválido.");
+  if (slice) return markPassage(db, userId, [{ book: String(slice.book), chapter: Number(slice.chapter), from: Number(slice.from), to: Number(slice.to), end: Boolean(slice.end) }], Boolean(on), day);
+  return markChapters(db, userId, String(book), [Number(chapter)], on ? "hoje" : "desfazer", day);
 }
 
 /** Marca capítulos de vários livros de uma vez, como os de um momento da história. */

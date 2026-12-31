@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
+import { Offline } from "@/components/offline";
 import { Trail } from "@/components/way-back";
 import "./globals.css";
 import "./leitura.css";
 import "./novidades.css";
+import "./offline.css";
 
 const body = Figtree({ subsets: ["latin"], variable: "--body" });
 
@@ -49,6 +51,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Trail />
         </Suspense>
         {children}
+        <Offline />
       </body>
     </html>
   );
