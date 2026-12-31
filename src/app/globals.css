@@ -1127,6 +1127,13 @@ progress.thick { height: .55rem; margin: 0; }
 .plan-today > div:not(.portion) { display: grid; gap: .7rem; }
 .plan-today > div > div:not([class]) { display: grid; gap: .7rem; }
 .read-here { justify-self: start; }
+.related-shelf { width: 100%; min-width: 0; text-align: left; }
+.related-shelf ul { display: flex; gap: .9rem; margin: .8rem 0 0; padding: 0 0 .3rem; overflow-x: auto; scrollbar-width: none; list-style: none; }
+.related-shelf li { flex: none; width: 6.2rem; }
+.related-shelf a { display: grid; gap: .15rem; color: var(--ink); font-size: .85rem; line-height: 1.3; text-decoration: none; }
+.related-shelf .cover { margin-bottom: .3rem; border-radius: .5rem; }
+.related-shelf b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 550; overflow-wrap: anywhere; }
+.related-shelf small { color: var(--soft); }
 .plan-today h3 small { margin-left: .3rem; font-weight: 400; }
 .portion { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 1rem; align-items: center; }
 .portion .cover { border-radius: .45rem; }

@@ -7,6 +7,8 @@ import { today } from "./dates";
 export type Mark = { user: string; day: string; on: boolean; book: string; chapter: number; slice?: Slice };
 
 const KEY = "biblia-fila";
+/** Avisa o leitor aberto que a fila andou. */
+export const SENT = "marcas-enviadas";
 const read = (): Mark[] => {
   try {
     return (JSON.parse(localStorage.getItem(KEY) ?? "[]") as Mark[] | null) ?? [];
@@ -68,5 +70,6 @@ async function send(user: string | null) {
   // O que foi marcado enquanto esta remessa ia continua na fila.
   const sent = new Set(marks.map((m) => JSON.stringify(m)));
   write(read().filter((m) => !sent.has(JSON.stringify(m))));
+  dispatchEvent(new Event(SENT));
   return true;
 }

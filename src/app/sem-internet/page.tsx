@@ -18,8 +18,8 @@ export default function SemInternet() {
           <span />
         </header>
         <div className="headline">
-          <h1>Sem internet</h1>
-          <p>O que abre neste aparelho mesmo sem sinal</p>
+          <h1>Usar sem internet</h1>
+          <p>O que abre neste aparelho sem sinal</p>
         </div>
       </div>
       <OfflinePanel />

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { planReadings } from "@/lib/bible-reader";
 import { findPlace, neighbor, numberOf, parseBook, plain, READABLE, searchText } from "@/lib/bible-text";
 import { versesIn } from "@/lib/bible-verses";
+import { originalOf, PLACES } from "@/lib/bible-words";
 import type { PlanView } from "@/lib/roadmaps";
 
 const load = (id: string) => parseBook(JSON.parse(readFileSync(`public/textos/biblia-livre/${id}.json`, "utf8")));
@@ -59,4 +60,17 @@ test("a leitura do plano sai trecho por trecho, cada um com a sua marca", () => 
   const got = planReadings([plan, chapters, idle] as unknown as PlanView[], [{ book: "sl", chapter: 1, day: today }, { book: "sl", chapter: 2, day: "2027-01-01" }], [{ book: "lc", chapter: 1, verse: 20, day: today }]);
   expect(got.map((p) => [p.id, p.slices.map((s) => s.done)])).toEqual([["p", [true, false, false]], ["q", [true]]]);
   expect(got[1]!.slices[0]).toMatchObject({ from: 1, to: 22, end: true });
+});
+
+test("cada palavra no original acha o seu lugar no versículo, e nenhum livro fica sem", () => {
+  const wrong = PLACES.filter((place) => {
+    const [book, chapter, n] = place.split(/[ .]/) as [string, string, string];
+    const verse = load(book)[Number(chapter) - 1]!.verses.find((v) => numberOf(v) === Number(n))!;
+    const word = originalOf(book, Number(chapter), verse);
+    // A frase precisa caber em um pedaço só, sem nota nem itálico no meio.
+    return !word || !verse.text.split(/[*^]/).some((part) => part.includes(word.phrase));
+  });
+  expect(wrong).toEqual([]);
+  expect(new Set(PLACES).size).toBe(PLACES.length);
+  expect(READABLE.filter((b) => !PLACES.some((p) => p.startsWith(`${b.id} `)))).toEqual([]);
 });

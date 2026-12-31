@@ -8,6 +8,17 @@ import { savedWhen } from "@/lib/saved-when";
 /** Quando esta tela foi guardada, se ela veio do aparelho e não da internet. */
 const copyTime = () => Number(document.documentElement.dataset.saved) || null;
 
+/** Sem internet, cada tela abre do zero. O aviso vale uma vez, e não em toda troca de tela. */
+function firstTime() {
+  try {
+    if (sessionStorage.getItem("offline-avisado")) return false;
+    sessionStorage.setItem("offline-avisado", "1");
+  } catch {
+    // Sem armazenamento, o aviso aparece de novo.
+  }
+  return true;
+}
+
 /** Guarda as telas do app instalado e avisa quando a pessoa está vendo uma cópia. Fica uma vez só, no layout. */
 export function Offline() {
   const path = usePathname();
@@ -18,7 +29,7 @@ export function Offline() {
   useEffect(() => {
     const saved = copyTime();
     // A tela de uso sem internet é a mesma para todos e não precisa do aviso.
-    if (saved && location.pathname !== OFFLINE_PAGE) {
+    if (saved && location.pathname !== OFFLINE_PAGE && firstTime()) {
       setNotice(`Sem internet. Esta tela foi guardada ${savedWhen(saved)}.`);
       const timer = setTimeout(() => setNotice(null), 6000);
       return () => clearTimeout(timer);

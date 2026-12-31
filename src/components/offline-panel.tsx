@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { canSave, isInstalled, lastSaved, readerOf, saveAll, savedPages, type Saved } from "@/lib/offline";
+import { canSave, isInstalled, lastSaved, offlineOwner, readerOf, saveAll, savedPages, type Saved } from "@/lib/offline";
 import { listPdfs, type StoredPdf } from "@/lib/pdf-store";
 import { savedWhen } from "@/lib/saved-when";
 import { InstallSteps } from "./install-app";
@@ -18,7 +18,7 @@ const NAMES: [path: string, label: string][] = [
   ["/pomodoro", "Pomodoro"],
 ];
 
-type Look = { installed: boolean; able: boolean; missed: boolean; saved: Saved | null; screens: typeof NAMES; pdfs: { href: string; name: string }[] };
+type Look = { installed: boolean; able: boolean; missed: boolean; owner: boolean; saved: Saved | null; screens: typeof NAMES; pdfs: { href: string; name: string }[] };
 
 async function look(): Promise<Look> {
   const [pages, pdfs] = await Promise.all([savedPages().catch((): string[] => []), listPdfs().catch((): StoredPdf[] => [])]);
@@ -26,6 +26,7 @@ async function look(): Promise<Look> {
     installed: isInstalled(),
     able: canSave(),
     missed: new URLSearchParams(location.search).has("de"),
+    owner: offlineOwner() !== null,
     saved: lastSaved(),
     screens: NAMES.filter(([path]) => pages.includes(path)),
     pdfs: pdfs.filter((p) => pages.includes(readerOf(p.bookId))).sort((a, b) => b.openedAt - a.openedAt).map((p) => ({ href: readerOf(p.bookId), name: p.name.replace(/\.pdf$/i, "") })),
@@ -74,7 +75,7 @@ export function OfflinePanel() {
     <>
       {now.missed && (
         <p className="card" role="status">
-          A tela que você abriu não está guardada neste aparelho. {ready ? "Estas abrem agora:" : "Volte quando tiver internet."}
+          A tela que você abriu não está guardada neste aparelho. {ready ? "Estas abrem agora:" : now.owner ? "Volte quando tiver internet." : "Para entrar na conta, precisa de internet."}
         </p>
       )}
       {ready && (

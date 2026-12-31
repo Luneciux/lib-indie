@@ -6,19 +6,23 @@ import { markChapters, markPassage } from "@/app/actions";
 import { bibleBook, chapterKey, PARTS } from "@/lib/bible";
 import type { PlanReading } from "@/lib/bible-reader";
 import { offlineOwner } from "@/lib/offline";
-import { keepMark, waitingMarks, withMarks, type Mark } from "@/lib/offline-marks";
+import { flushMarks, keepMark, SENT, waitingMarks, withMarks, type Mark } from "@/lib/offline-marks";
 import { findPlace, type Hit, isReadable, loadBook, neighbor, numberOf, type Place, plain, READABLE, searchText, TRANSLATION, type ChapterText, type Verse } from "@/lib/bible-text";
+import type { Related } from "@/lib/bible-shelf";
+import type { Original } from "@/lib/bible-words";
+import { RelatedShelf } from "./related-shelf";
 import { Sheet, useCloseSheet } from "./sheet";
 import { ThemePicker } from "./theme-picker";
 import { BackArrow } from "./way-back";
 
 type Mode = "rolar" | "paginas";
-type Prefs = { mode: Mode; size: number; full: boolean };
+type Prefs = { mode: Mode; size: number; full: boolean; /** Mostra as palavras importantes no original. */ words: boolean };
+type OriginalOf = (book: string, chapter: number, verse: Verse) => Original | undefined;
 /** Onde a pessoa está. Com slice, é um trecho da leitura de hoje de um plano. */
 type Spot = Place & { plan?: string; slice?: number; /** Abre neste versículo. */ verse?: number; /** Abre no fim, para quem veio de trás. */ end?: boolean; /** Abre nesta altura do capítulo, de 0 a 1. */ at?: number };
 
 const SIZES = [1, 1.12, 1.25, 1.4, 1.6, 1.85];
-const PREFS: Prefs = { mode: "rolar", size: 2, full: true };
+const PREFS: Prefs = { mode: "rolar", size: 2, full: true, words: true };
 const FAIL = "Não deu certo. Tente de novo.";
 
 // Lugar, grifos e jeito de ler ficam só neste aparelho.
@@ -41,7 +45,7 @@ const nameOf = (p: Place) => `${bibleBook(p.book)!.name} ${p.chapter}`;
 const enterFull = () => void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
 const leaveFull = () => void (document.fullscreenElement && document.exitFullscreen().catch(() => {}));
 
-export function BibleReader({ plans: sentPlans, first, readToday: sentToday, className }: { plans: PlanReading[]; /** Abre na leitura de hoje deste plano. */ first: string | null; readToday: string[]; className: string }) {
+export function BibleReader({ plans: sentPlans, first, readToday: sentToday, related, className }: { plans: PlanReading[]; /** Abre na leitura de hoje deste plano. */ first: string | null; readToday: string[]; /** Os livros da estante sobre cada livro da Bíblia. */ related: Record<string, Related[]>; className: string }) {
   /** O que foi marcado sem internet e ainda espera para ir ao servidor. */
   const [waiting, setWaiting] = useState<Mark[]>([]);
   const { plans: saved, readToday: savedToday } = useMemo(() => withMarks(sentPlans, sentToday, waiting), [sentPlans, sentToday, waiting]);
@@ -51,7 +55,8 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, cla
   const [text, setText] = useState<{ key: string; chapter: ChapterText | null } | "erro" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState<number[]>([]);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | Original | null>(null);
+  const [originalOf, setOriginalOf] = useState<OriginalOf | null>(null);
   const [copied, setCopied] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [page, setPage] = useState({ now: 0, of: 1 });
@@ -117,6 +122,15 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, cla
       gone = true;
     };
   }, [book, chapter, attempt]);
+  useEffect(() => {
+    const sent = () => setWaiting(waitingMarks(offlineOwner()));
+    addEventListener(SENT, sent);
+    return () => removeEventListener(SENT, sent);
+  }, []);
+  // As palavras chegam depois do texto, que não espera por elas.
+  useEffect(() => {
+    if (prefs.words) import("@/lib/bible-words").then((m) => setOriginalOf(() => m.originalOf), () => {});
+  }, [prefs.words]);
   const ready = text && text !== "erro" && text.key === key ? text : null;
   const verses = ready?.chapter?.verses.filter((v) => !slice || (numberOf(v) >= slice.from && (slice.end || numberOf(v) <= slice.to))) ?? [];
   const isPart = Boolean(slice && ready?.chapter && verses.length < ready.chapter.verses.length);
@@ -280,6 +294,8 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, cla
     start(async () => {
       const here = spot!;
       flip({ spot: here, on: !done });
+      // O que espera vai antes, para não passar por cima desta.
+      if (waiting.length) await flushMarks(offlineOwner()).catch(() => false);
       const { done: _, ...part } = slice ?? { done };
       const result = await (slice ? markPassage([part as Omit<typeof slice, "done">], !done) : markChapters(here.book, [here.chapter], done ? "desfazer" : "hoje")).catch(() => {
         // Sem internet, a marca espera no aparelho. No navegador comum, que não guarda, vale o aviso de erro.
@@ -350,6 +366,13 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, cla
               <input type="checkbox" checked={prefs.full} onChange={(e) => change({ full: e.target.checked })} />
               Tela cheia
             </label>
+            <label className="check">
+              <input type="checkbox" checked={prefs.words} onChange={(e) => change({ words: e.target.checked })} />
+              <span>
+                Palavras importantes no original
+                <small>Pontilhadas no texto. Toque para ver o hebraico, o aramaico ou o grego.</small>
+              </span>
+            </label>
             <ThemePicker />
           </div>
         </Sheet>
@@ -400,7 +423,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, cla
                               <button type="button" className="verse-number" aria-label={`Versículo ${v.n}`} aria-pressed={picked.includes(n)}>
                                 {v.n}
                               </button>
-                              <Words verse={v} onNote={(text) => (setPicked([]), setNote(text))} />
+                              <Words verse={v} original={(prefs.words && originalOf?.(spot.book, spot.chapter, v)) || undefined} onNote={(text) => (setPicked([]), setNote(text))} />
                             </span>{" "}
                           </Fragment>
                         );
@@ -420,6 +443,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, cla
                     {error}
                   </p>
                 )}
+                {waiting.length > 0 && <p className="hint">Sem internet, a marca fica guardada aqui e vai para a sua conta quando ela voltar.</p>}
                 {plan && left === 0 && (
                   <p role="status">
                     <b>Leitura de hoje concluída.</b> <Link href={`/planos/${plan.id}`}>Ver o plano</Link>
@@ -435,6 +459,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, cla
                     Próximo: {nameOf(next)}
                   </button>
                 )}
+                <RelatedShelf about={bibleBook(spot.book)!.name} books={related[spot.book]} />
               </div>
             </>
           )}
@@ -457,6 +482,8 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, cla
               Copiar
             </button>
           </div>
+        ) : note && typeof note !== "string" ? (
+          <OriginalCard original={note} onClose={() => setNote(null)} />
         ) : note ? (
           <button type="button" className="reader-note" aria-label={`Nota: ${note}. Fechar`} onClick={() => setNote(null)}>
             {note}
@@ -487,8 +514,9 @@ const Lens = () => (
 );
 
 /** O texto de um versículo: em itálico, o que os tradutores puseram, e um asterisco em cada nota. */
-function Words({ verse, onNote }: { verse: Verse; onNote: (text: string) => void }) {
+function Words({ verse, original, onNote }: { verse: Verse; original?: Original; onNote: (note: string | Original) => void }) {
   let note = 0;
+  let waiting = original;
   let added = false;
   const parts: ReactNode[] = [];
   // Atos 28.29 veio só com a nota.
@@ -511,10 +539,57 @@ function Words({ verse, onNote }: { verse: Verse; onNote: (text: string) => void
           *
         </button>,
       );
+    } else if (waiting && part.includes(waiting.phrase)) {
+      const [word, at] = [waiting, part.indexOf(waiting.phrase)];
+      waiting = undefined;
+      parts.push(
+        part.slice(0, at),
+        <span
+          key={i}
+          role="button"
+          tabIndex={0}
+          className="original-word"
+          aria-label={`${word.phrase}. Ver no original`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onNote(word);
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            onNote(word);
+          }}
+        >
+          {word.phrase}
+        </span>,
+        part.slice(at + word.phrase.length),
+      );
     } else if (part) parts.push(added ? <em key={i}>{part}</em> : part);
   });
   return parts;
 }
+
+/** A palavra no original e o que ela muda na leitura. */
+const OriginalCard = ({ original: o, onClose }: { original: Original; onClose: () => void }) => (
+  <aside className="original-card" role="status">
+    <button type="button" aria-label="Fechar" onClick={onClose}>
+      <svg viewBox="0 0 24 24" aria-hidden>
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+    <p>
+      <b lang={o.language === "grego" ? "grc" : o.language === "aramaico" ? "arc" : "he"} dir="auto">
+        {o.word}
+      </b>
+      <em>{o.sound}</em>
+      <small>{o.language}</small>
+    </p>
+    <p>
+      “{o.phrase}”: <b>{o.means}</b>
+    </p>
+    <p>{o.note}</p>
+  </aside>
+);
 
 function Picker({ spot, plans, onPlan, onPick }: { spot: Spot | null; plans: PlanReading[]; onPlan: (p: PlanReading) => void; onPick: (to: Spot) => void }) {
   const close = useCloseSheet();
@@ -631,5 +706,6 @@ const About = () => (
       <a href="http://creativecommons.org/licenses/by/3.0/br/">Creative Commons Atribuição 3.0 Brasil</a>. O arquivo veio do <a href="https://ebible.org/porbr2018/">eBible.org</a>.
     </p>
     <p className="hint">As palavras em itálico foram postas pelos tradutores, e o asterisco abre uma nota deles. A divisão em parágrafos é deste app.</p>
+    <p className="hint">As notas das palavras no original foram escritas com IA, sem revisão de especialista. Cada palavra foi conferida no texto hebraico, aramaico ou grego do eBible.org.</p>
   </>
 );

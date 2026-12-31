@@ -167,6 +167,8 @@ async function run(force: boolean, onStep: (done: number, of: number) => void): 
     ...pdfs.map((p) => () => keepPage(readerOf(p.bookId))),
     ...(pdfs.length ? [() => keepPdfReader(lists.pdf, changed)] : []),
     ...(info.bible ? lists.bible.map((path) => () => keepFile(files, path, changed)) : []),
+    // As palavras no original também são um arquivo que só vem quando o leitor pede.
+    ...(info.bible ? [() => import("./bible-words")] : []),
   ];
   let done = 0;
   let missing = 0;
