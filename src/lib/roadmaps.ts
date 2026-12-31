@@ -22,7 +22,7 @@ import { sameWork } from "./title";
 export const MAX_BOOKS = 160;
 const MAX_PLANS = 12;
 const MAX_PAGES = 9999;
-const LONGEST = 366 * 5;
+export const LONGEST = 366 * 5;
 
 export type PlanChoice = { title: string; author: string; coverUrl: string | null; bookId: string | null };
 export type PlanSettings = {

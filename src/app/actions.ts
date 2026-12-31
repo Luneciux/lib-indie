@@ -38,7 +38,9 @@ import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
 import * as wishes from "@/lib/wishes";
-import type { Slice } from "@/lib/bible-ready";
+import { readyRoute, type RouteStop, type Slice } from "@/lib/bible-ready";
+import { CHOICES } from "@/lib/ready-plans";
+import { daysBetween, isDay } from "@/lib/plan-days";
 import * as bibleReads from "@/lib/bible-reads";
 import * as plans from "@/lib/roadmaps";
 
@@ -736,6 +738,16 @@ export async function markPassages(passages: { book: string; chapters: number[] 
 
 export async function setBibleBooks(read: string[], unread: string[]): Promise<Result> {
   return run((userId) => bibleReads.setBibleBooks(getDb(), userId, read.map(String), unread.map(String)));
+}
+
+/** O roteiro de um plano pronto, antes de criar. */
+export async function previewReady(id: string, dates: { startsOn: string; endsOn: string; weekdays: number[]; again: boolean }): Promise<RouteStop[]> {
+  const user = await requireUser();
+  const ready = CHOICES.find((p) => p.id === id);
+  const [startsOn, endsOn] = [String(dates.startsOn), String(dates.endsOn)];
+  const weekdays = [...new Set(dates.weekdays.map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  if (!ready || !isDay(startsOn) || !isDay(endsOn) || !weekdays.length || daysBetween(startsOn, endsOn) < 0 || daysBetween(startsOn, endsOn) > plans.LONGEST) return [];
+  return readyRoute(ready.id, { startsOn, endsOn, weekdays, again: Boolean(dates.again) }, await bibleReads.getBibleReads(getDb(), user.id));
 }
 
 export async function createPlan(settings: plans.PlanSettings, books: plans.PlanChoice[]): Promise<Result> {

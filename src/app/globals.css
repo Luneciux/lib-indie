@@ -1150,6 +1150,18 @@ progress.thick { height: .55rem; margin: 0; }
 .stop::before { content: ""; position: absolute; left: -1.9rem; top: calc(50% - .56rem); width: 1.12rem; height: 1.12rem; border: 3px solid var(--line); border-radius: 50%; background: var(--bg); }
 .stop.done::before { border-color: var(--leaf); background: var(--leaf); }
 .stop.now::before { border-color: var(--main); background: var(--main); box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--main) 28%, transparent); }
+.route .stop::before { top: .2rem; }
+.route .stop { display: grid; gap: .5rem; padding-bottom: .9rem; }
+.route .stop b { display: block; font-weight: 650; }
+.route .stop b::first-letter { text-transform: uppercase; }
+.route .stop b ~ small { display: block; line-height: 1.4; }
+.route small { color: var(--soft); }
+.route details summary:not(.button) { display: block; min-height: 2rem; padding: 0; text-decoration: none; }
+.route summary b { text-decoration: underline; text-underline-offset: .2em; }
+.route dl { display: grid; gap: .45rem; margin: 0; }
+.route dl > div { display: grid; line-height: 1.35; overflow-wrap: anywhere; }
+.route dt { color: var(--soft); font-size: .85rem; }
+.route dd { margin: 0; }
 .stop-card { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: .9rem; align-items: center; width: 100%; padding: .7rem; border: 1px solid var(--line); border-radius: 1.3rem; background: var(--card); text-align: left; cursor: pointer; }
 .stop-card .cover { border-radius: .4rem; }
 .stop-card > span:last-child { display: grid; line-height: 1.35; overflow-wrap: anywhere; }

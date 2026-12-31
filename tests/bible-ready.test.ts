@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { BIBLE, chapterKey, type ChapterRead } from "@/lib/bible";
-import { type Passage, passageName, readyBooks, readyToday, type Slice, type Stop } from "@/lib/bible-ready";
+import { type Passage, passageName, readyBooks, readyRoute, readyToday, type Slice, type Stop } from "@/lib/bible-ready";
 import { versesIn } from "@/lib/bible-verses";
 import { addDays, EVERY_DAY, nthDay } from "@/lib/plan-days";
 import { READY, type ReadyId } from "@/lib/ready-plans";
@@ -114,3 +114,30 @@ test("o nome do trecho", () => {
   expect(passageName([s("pv", 1, 1, 6, false)])).toBe("Provérbios 1.1 a 6");
   expect(passageName([s("ml", 4, 1, 6, true), s("mt", 1, 1, 17, false)])).toBe("Malaquias 4, Mateus 1.1 a 17");
 });
+
+test("o roteiro mostra o mesmo que os dias do plano", () => {
+  for (const { id } of READY) {
+    const route = readyRoute(id, year, []);
+    const { log } = follow(id);
+    const planned = (from: string, to: string) => new Set([...log].filter(([d]) => d >= from && d <= to).flatMap(([, t]) => t.flatMap((p) => p.slices.map((s) => s.book))));
+    if (id === "redentivo") {
+      expect(route).toHaveLength(18);
+      expect(route[0]).toMatchObject({ title: "Criação", from: "2027-01-01", reads: [{ text: "Gênesis 1 e 2, Salmos 8, João 1" }] });
+      continue;
+    }
+    for (const stop of route) {
+      const text = stop.reads.map((r) => r.text).join(", ");
+      const month = stop.from.slice(0, 7);
+      for (const book of planned(`${month}-01`, `${month}-31`)) expect(text).toContain(BIBLE.find((b) => b.id === book)!.name);
+    }
+  }
+  expect(readyRoute("mcheyne", year, [])[0]!.reads[0]).toEqual({ label: "Em família", text: "Gênesis 1 a 32, Mateus 1 a 28, Marcos 1 a 3" });
+  const eras = readyRoute("cronologica", year, []);
+  expect(eras[0]).toMatchObject({ title: "O começo de tudo", from: "2027-01-01", reads: [{ label: "A criação e a queda", text: "Gênesis 1 a 3" }, {}, {}] });
+  expect(eras.at(-1)!.to).toBe("2027-12-31");
+  const months = readyRoute("inteira", year, []);
+  expect([months.length, months.at(-1)!.reads.length]).toEqual([12, 1]);
+  expect(months.at(-1)!.reads[0]!.text).toMatch(/Apocalipse 1 a 22$/);
+  expect(readyRoute("horner", year, [])[1]!.reads.at(-1)!.text).toBe("Atos 4 a 28, Atos 1 a 3");
+  expect(readyRoute("365", { ...year, again: false }, [{ book: "gn", chapter: 1, day: null }], )[0]!.reads[0]!.text).toMatch(/^Gênesis 2 a/);
+}, 60_000);

@@ -2,8 +2,12 @@
 
 export type ReadyId = "365" | "mcheyne" | "redentivo" | "generos" | "5x5x5" | "horner";
 
-export type ReadyPlan = {
-  id: ReadyId;
+/** Os dois jeitos de ler a Bíblia toda. Não têm leitura própria: são os livros todos, em uma ordem. */
+export type ClassicId = "cronologica" | "inteira";
+export type RouteId = ReadyId | ClassicId;
+
+export type ReadyPlan<Id extends RouteId = ReadyId> = {
+  id: Id;
   name: string;
   /** O que ele é, em uma frase. */
   about: string;
@@ -26,5 +30,12 @@ export const READY: ReadyPlan[] = [
   { id: "5x5x5", name: "5x5x5", weekdays: [1, 2, 3, 4, 5], days: 260, about: "O Novo Testamento em um ano, um capítulo por dia, de segunda a sexta. O fim de semana fica livre." },
   { id: "horner", name: "Horner", pace: "10 capítulos por dia", loops: true, about: "Dez capítulos por dia, um de cada parte da Bíblia. Quando uma parte acaba, ela recomeça. É o mais puxado, cerca de uma hora por dia." },
 ];
+
+export const CLASSIC: ReadyPlan<ClassicId>[] = [
+  { id: "cronologica", name: "Leitura cronológica", about: "A Bíblia toda na ordem em que as coisas aconteceram, passando de um livro para outro. Vem com o mapa da história." },
+  { id: "inteira", name: "Bíblia toda", about: "Do Gênesis ao Apocalipse, um livro depois do outro." },
+];
+/** Tudo o que se escolhe com um toque ao criar um plano. */
+export const CHOICES: ReadyPlan<RouteId>[] = [...CLASSIC, ...READY];
 
 export const readyPlan = (id: string | null | undefined) => READY.find((p) => p.id === id);

@@ -2,8 +2,9 @@
 // Só o servidor usa, por causa do tamanho de bible-verses.ts.
 import { BIBLE, bibleBook, type BiblePlan, chapterKey, type ChapterRead, chapterNames } from "./bible";
 import { stopsIn, versesIn } from "./bible-verses";
-import { EVERY_DAY, readingDays } from "./plan-days";
-import { readyPlan, type ReadyId } from "./ready-plans";
+import { nthDay, readingDays } from "./plan-days";
+import { chaptersIn, ERAS } from "./bible-timeline";
+import { readyPlan, type ReadyId, type RouteId } from "./ready-plans";
 
 /** Um pedaço de capítulo. Sem "end", a leitura para antes do fim dele. */
 export type Slice = { book: string; chapter: number; from: number; to: number; end: boolean };
@@ -12,7 +13,7 @@ export type Stop = { book: string; chapter: number; verse: number; day: string }
 export type Passage = { track: string; label: string; name: string; slices: Slice[]; done: boolean };
 
 /** O que se lê de uma vez, sem dividir. */
-type Unit = { slices: Slice[]; label?: string };
+type Unit = { slices: Slice[]; /** A etapa da história. */ label?: string; when?: string; /** O momento dentro da etapa. */ moment?: string };
 type Track = {
   id: string;
   label: string;
@@ -91,7 +92,15 @@ const REDEMPTION: [string, string][] = [
   ["Nova criação", "is 65 1ts 4 2pe 3 ap 5 19 21..22"],
 ];
 
-const PARTS: Record<ReadyId, () => Track[]> = {
+const PARTS: Record<RouteId, () => Track[]> = {
+  cronologica: () => [
+    {
+      id: "cronologica",
+      label: "",
+      units: ERAS.flatMap((e) => e.moments.flatMap((m) => chaptersIn(m).map((c) => ({ slices: [whole(c.book, c.chapter)], label: e.title, when: e.when, moment: m.title })))),
+    },
+  ],
+  inteira: () => [{ id: "inteira", label: "", units: between("gn", "ap") }],
   "365": () => [
     { id: "antigo", label: "Antigo Testamento", byVerse: true, units: [...between("gn", "jo"), ...between("ec", "ml")] },
     { id: "novo", label: "Novo Testamento", byVerse: true, units: between("mt", "ap") },
@@ -127,8 +136,8 @@ const PARTS: Record<ReadyId, () => Track[]> = {
     ].map((t, i) => ({ ...t, id: `h${i}`, loops: true })),
 };
 
-const cache = new Map<ReadyId, Track[]>();
-function tracksOf(id: ReadyId) {
+const cache = new Map<RouteId, Track[]>();
+function tracksOf(id: RouteId) {
   if (!cache.has(id)) cache.set(id, PARTS[id]());
   return cache.get(id)!;
 }
@@ -139,10 +148,68 @@ export function readyBooks(id: ReadyId) {
   return BIBLE.filter((b) => used.has(b.id)).map((b) => b.id);
 }
 
-/** A leitura de hoje de um plano pronto. O que passar dela é adiantado. */
-export function readyToday(id: ReadyId, plan: Omit<BiblePlan, "books" | "mixed" | "timeline">, reads: ChapterRead[], stops: Stop[], today: string) {
-  const again = plan.again || Boolean(readyPlan(id)!.loops);
+type Dates = Omit<BiblePlan, "books" | "mixed" | "timeline">;
+
+/** O que cada parte lê no plano inteiro, sem o que a pessoa quer pular. */
+function plannedTracks(id: RouteId, plan: Dates, reads: ChapterRead[]) {
+  const again = plan.again || Boolean(readyPlan(id)?.loops);
   const before = new Set(again ? [] : reads.filter((r) => r.day === null || r.day < plan.startsOn).map(chapterKey));
+  return tracksOf(id).map((track) => {
+    const weekdays = track.weekday === undefined ? plan.weekdays : [track.weekday];
+    let units = track.units;
+    if (track.loops) units = Array.from({ length: readingDays(plan.startsOn, plan.endsOn, weekdays) }, (_, i) => units[i % track.units.length]!);
+    if (before.size) units = units.flatMap((u) => (u.slices.every((s) => before.has(chapterKey(s))) ? [] : [{ ...u, slices: u.slices.filter((s) => !before.has(chapterKey(s))) }]));
+    return { track, weekdays, units };
+  });
+}
+
+/** Uma parada do roteiro: um mês, ou uma etapa da história. */
+export type RouteStop = { title: string; when?: string; from: string; to: string; reads: { label: string; text: string }[] };
+
+/** O roteiro do plano para quem segue os dias dele, do começo ao fim. */
+export function readyRoute(id: RouteId, plan: Dates, reads: ChapterRead[]): RouteStop[] {
+  const stops = new Map<string, { title: string; when?: string; from: string; to: string; tracks: Map<string, { label: string; slices: Slice[] }> }>();
+  for (const { track, weekdays, units } of plannedTracks(id, plan, reads)) {
+    const all = readingDays(plan.startsOn, plan.endsOn, weekdays);
+    const rounds = new Map(units.map((u) => [u, u.slices.map(() => 0)]));
+    let left = units;
+    for (let n = 1; n <= all && left.length; n++) {
+      const day = nthDay(plan.startsOn, n, weekdays);
+      const share = all - n + 1;
+      const target = track.byVerse ? left.reduce((sum, u) => sum + u.slices[0]!.to - u.slices[0]!.from + 1, 0) / share : track.loops ? 1 : Math.ceil(left.length / share);
+      const [mine, rest] = track.byVerse ? cut(left, target, rounds) : [left.slice(0, target), left.slice(target)];
+      left = rest;
+      for (const unit of mine) {
+        const key = unit.label ?? day.slice(0, 7);
+        const stop = stops.get(key) ?? { title: unit.label ?? "", when: unit.when, from: day, to: day, tracks: new Map() };
+        if (day < stop.from) stop.from = day;
+        if (day > stop.to) stop.to = day;
+        const label = unit.moment ?? track.label;
+        const row = stop.tracks.get(label) ?? { label, slices: [] };
+        row.slices.push(...unit.slices);
+        stop.tracks.set(label, row);
+        stops.set(key, stop);
+      }
+    }
+  }
+  return [...stops.values()]
+    .sort((a, b) => a.from.localeCompare(b.from))
+    .map(({ tracks, ...stop }) => ({ ...stop, reads: [...tracks.values()].map((t) => ({ label: t.label, text: chaptersText(t.slices) })) }));
+}
+
+/** "João 20 e 21, Salmos 1 a 36", na ordem de leitura. */
+function chaptersText(slices: Slice[]) {
+  const runs: Slice[][] = [];
+  for (const s of slices) {
+    const last = runs.at(-1)?.at(-1);
+    if (last?.book === s.book && last.chapter <= s.chapter) runs.at(-1)!.push(s);
+    else runs.push([s]);
+  }
+  return runs.map(chapterNames).join(", ");
+}
+
+/** A leitura de hoje de um plano pronto. O que passar dela é adiantado. */
+export function readyToday(id: ReadyId, plan: Dates, reads: ChapterRead[], stops: Stop[], today: string) {
   const days = new Map<string, string[]>();
   for (const r of reads) if (r.day !== null && r.day >= plan.startsOn) days.set(chapterKey(r), [...(days.get(chapterKey(r)) ?? []), r.day].sort());
   const halves = new Map<string, Stop[]>();
@@ -150,13 +217,7 @@ export function readyToday(id: ReadyId, plan: Omit<BiblePlan, "books" | "mixed" 
   const from = today > plan.startsOn ? today : plan.startsOn;
   const started = today >= plan.startsOn;
 
-  const planned = tracksOf(id).map((track) => {
-    const weekdays = track.weekday === undefined ? plan.weekdays : [track.weekday];
-    let units = track.units;
-    if (track.loops) units = Array.from({ length: readingDays(plan.startsOn, plan.endsOn, weekdays) }, (_, i) => units[i % track.units.length]!);
-    if (before.size) units = units.flatMap((u) => (u.slices.every((s) => before.has(chapterKey(s))) ? [] : [{ ...u, slices: u.slices.filter((s) => !before.has(chapterKey(s))) }]));
-    return { track, weekdays, units };
-  });
+  const planned = plannedTracks(id, plan, reads);
 
   // O mesmo capítulo pode voltar, até em outra parte do plano. A volta em que ele está segue a ordem dos dias.
   const rounds = new Map<Unit, number[]>();

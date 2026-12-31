@@ -7,9 +7,10 @@ import { createPlan, updatePlan } from "@/app/actions";
 import { BIBLE, bibleToday, PARTS, type ChapterRead } from "@/lib/bible";
 import { formatDay, formatShortDay } from "@/lib/dates";
 import { daysText, defaultEnd, EVERY_DAY, isDay, nthDay, readingDays } from "@/lib/plan-days";
-import { READY, readyPlan, type ReadyId, type ReadyPlan } from "@/lib/ready-plans";
+import { CHOICES, CLASSIC, readyPlan, type ReadyPlan, type RouteId } from "@/lib/ready-plans";
 import { booksEnd, booksFit, PACES } from "@/lib/roadmap";
 import type { PlanSettings } from "@/lib/roadmaps";
+import { ReadyRoute } from "./ready-route";
 import { BookChooser, fill, type Candidate } from "./book-chooser";
 import { useKept } from "./way-back";
 
@@ -47,7 +48,8 @@ type Draft = {
   endsOn: string;
   mixed: boolean;
   timeline: boolean;
-  ready: ReadyId | null;
+  /** O plano escolhido na lista. Vazio: a pessoa monta o dela. */
+  ready: RouteId | null;
   /** No plano pronto, deixa de fora o que já foi lido. */
   skip: boolean;
   scope: "falta" | "toda" | "escolher";
@@ -56,6 +58,12 @@ type Draft = {
   /** Até que passo ela chegou. */
   reached: number;
 };
+
+/** Um plano com a Bíblia toda abre na opção dele, e não em Do meu jeito. */
+function classic(old: PlanSettings | undefined): RouteId | null {
+  if (!old || old.bibleMixed || old.bible.length !== MAIN.length || !MAIN.every((id) => old.bible.includes(id))) return null;
+  return old.bibleTimeline ? "cronologica" : "inteira";
+}
 
 /** Monta um plano: o que ler, em que ritmo e em quais dias. Um novo vai por passos, e mudar um que existe é uma tela só. */
 export function PlanMaker({ mode: first, start, today, reads, books = [], bible: withBible, editing }: Props) {
@@ -75,7 +83,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
     endsOn: old?.bibleEndsOn ?? defaultEnd(start),
     mixed: old?.bibleMixed ?? false,
     timeline: old?.bibleTimeline ?? false,
-    ready: readyPlan(old?.bibleReady)?.id ?? null,
+    ready: readyPlan(old?.bibleReady)?.id ?? classic(old),
     skip: old ? !old.bibleAgain : false,
     scope: old?.bible.length ? "escolher" : "falta",
     picked: old?.bible ?? [],
@@ -83,9 +91,12 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
     reached: 0,
   });
   const set = (change: Partial<Draft>) => setDraft((now) => ({ ...now, ...change }));
-  const { mode, name, startsOn, weekdays, pace, endsOn, mixed, picked, again } = draft;
-  const timeline = draft.timeline ?? false;
-  const ready = readyPlan(draft.ready);
+  const { mode, name, startsOn, weekdays, pace, endsOn, picked, again } = draft;
+  const ready = CHOICES.find((p) => p.id === draft.ready);
+  // A cronológica e a Bíblia toda são um plano comum, com os livros todos.
+  const plain = !ready || CLASSIC.some((p) => p.id === ready.id);
+  const timeline = ready ? ready.id === "cronologica" : (draft.timeline ?? false);
+  const mixed = !ready && draft.mixed;
   const skip = draft.skip ?? false;
   const chosen = draft.chosen.filter((key) => books.some((b) => b.key === key));
   const scope = draft.scope === "falta" && !missing.length ? "toda" : draft.scope;
@@ -94,14 +105,14 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
 
   const hasBooks = mode !== "biblia";
   const hasBible = mode !== "livros";
-  const steps = [...(withBible ? ["modo"] : []), ...(hasBible ? ["biblia"] : []), ...(hasBooks ? ["livros"] : []), "quando"];
+  const steps = [...(withBible ? ["modo"] : []), ...(hasBible ? ["biblia"] : []), ...(hasBible && ready ? ["roteiro"] : []), ...(hasBooks ? ["livros"] : []), "quando"];
   // O passo fica no endereço, para o voltar do celular ir ao passo anterior em vez de sair.
   const asked = Number(useSearchParams().get("passo")) || 0;
   // Enquanto salva, a tela fica parada no último passo.
   const [frozen, setFrozen] = useState<number | null>(null);
   const at = frozen ?? Math.min(asked, draft.reached, steps.length - 1);
   const step = steps[at]!;
-  const shows = (name: string) => (editing ? name !== "modo" : name === step);
+  const shows = (name: string) => (editing ? name !== "modo" && name !== "roteiro" : name === step);
   const visit = (to: number) => {
     const url = new URL(location.href);
     url.searchParams.set("passo", String(to));
@@ -127,12 +138,12 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
   const usesBooks = hasBooks && (Boolean(editing) || count > 0);
   const dates = isDay(startsOn) && (!hasBible || (isDay(endsOn) && endsOn >= startsOn));
   const fits = dates ? booksFit(startsOn, defaultEnd(startsOn), pace) : 0;
-  const daily = !ready && dates && bible.length && weekdays.length ? bibleToday({ books: bible, mixed, timeline, again: bibleAgain, startsOn, endsOn, weekdays }, reads, today) : null;
+  const daily = plain && dates && bible.length && weekdays.length ? bibleToday({ books: bible, mixed, timeline, again: bibleAgain, startsOn, endsOn, weekdays }, reads, today) : null;
   const kind: PlanMode = !usesBooks ? "biblia" : hasBible ? "juntos" : "livros";
 
   const usual = kind === "biblia" && ready ? ready.name : NAMES[kind];
   const perDay = ready?.days && dates && weekdays.length ? Math.ceil(ready.days / (readingDays(startsOn, endsOn, weekdays) || 1)) : 1;
-  const pacing = ready && (ready.pace ?? `${skip ? "Até " : ""}${perDay} ${perDay === 1 ? "capítulo" : "capítulos"} por dia`);
+  const pacing = ready && !plain && (ready.pace ?? `${skip ? "Até " : ""}${perDay} ${perDay === 1 ? "capítulo" : "capítulos"} por dia`);
 
   /** O que ainda impede de seguir. */
   const lacks =
@@ -162,7 +173,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
         bibleEndsOn: hasBible ? endsOn : null,
         bibleMixed: mixed,
         bibleTimeline: timeline,
-        bibleReady: hasBible && ready ? ready.id : null,
+        bibleReady: hasBible && ready && !plain ? ready.id : null,
         bibleAgain,
       };
       const list = usesBooks ? chosen.flatMap((key) => books.filter((b) => b.key === key)).map(({ title, author, coverUrl, bookId }) => ({ title, author, coverUrl, bookId })) : [];
@@ -183,7 +194,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
       }
     });
   /** Um plano pronto já vem com o prazo e os dias dele. */
-  const choose = (p: ReadyPlan | null) => {
+  const choose = (p: ReadyPlan<RouteId> | null) => {
     if ((p?.id ?? null) === (ready?.id ?? null)) return;
     const days = p?.weekdays ?? EVERY_DAY;
     const from = isDay(startsOn) ? startsOn : start;
@@ -217,18 +228,18 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
         <section className="card form">
           <h2>{editing ? "Bíblia" : "O que ler da Bíblia?"}</h2>
           <div className="ready" role="group" aria-label="Plano da Bíblia">
-            <button type="button" aria-pressed={!ready} onClick={() => choose(null)}>
-              <b>Do meu jeito</b>
-              <small>Você escolhe os livros e a ordem</small>
-            </button>
-            {READY.map((p) => (
-              <button key={p.id} type="button" aria-pressed={ready?.id === p.id} onClick={() => choose(p)}>
+            {CHOICES.map((p) => (
+              <button key={p.id} type="button" aria-pressed={ready?.id === p.id} onClick={() => { choose(p); if (!editing) go(at + 1); }}>
                 <b>{p.name}</b>
                 <small>{p.about}</small>
               </button>
             ))}
+            <button type="button" aria-pressed={!ready} onClick={() => choose(null)}>
+              <b>Do meu jeito</b>
+              <small>Você escolhe os livros e a ordem</small>
+            </button>
           </div>
-          {ready && !ready.loops && reads.length > 0 && (
+          {editing && ready && !ready.loops && reads.length > 0 && (
             <label className="check">
               <input type="checkbox" checked={skip} onChange={(e) => set({ skip: e.target.checked })} />
               Pular os capítulos que já li
@@ -305,6 +316,20 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
               </fieldset>
             </>
           )}
+        </section>
+      )}
+
+      {ready && shows("roteiro") && (
+        <section className="card form">
+          <h2>{ready.name}</h2>
+          <p>{ready.about}</p>
+          {!ready.loops && reads.length > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={skip} onChange={(e) => set({ skip: e.target.checked })} />
+              Pular os capítulos que já li
+            </label>
+          )}
+          <ReadyRoute id={ready.id} startsOn={startsOn} endsOn={endsOn} weekdays={weekdays} again={bibleAgain} />
         </section>
       )}
 
