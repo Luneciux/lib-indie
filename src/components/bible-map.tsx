@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { markChapters, setBibleBooks } from "@/app/actions";
-import { BIBLE, PARTS, type BibleBook } from "@/lib/bible";
+import { BIBLE, PARTS, SHELVES, type BibleBook } from "@/lib/bible";
 import { Sheet } from "./sheet";
 
 /** Os capítulos lidos de cada livro. */
@@ -57,10 +57,10 @@ export function BibleMap({ reads, when }: { reads: Reads; when: When }) {
     );
   };
 
-  const grid = (part: string) => (
+  const list = (books: BibleBook[]) => (
     <ul className="bible-rows">
-      {BIBLE.filter((b) => b.part === part).map((b) => (
-        <li key={b.id}>
+      {books.map((b) => (
+        <li key={b.id} className={b.chapters > 60 ? "long" : undefined}>
           {picking ? (
             <button type="button" className="bible-row" aria-pressed={isOn(b)} disabled={pending} onClick={() => flip(b.id)}>
               {row(b)}
@@ -73,6 +73,22 @@ export function BibleMap({ reads, when }: { reads: Reads; when: When }) {
         </li>
       ))}
     </ul>
+  );
+
+  /** Os grupos só têm título na tela larga. No celular, a lista segue direto. */
+  const grid = (part: string) => (
+    <div className="bible-shelves">
+      {SHELVES.filter((s) => s.books[0]!.part === part).map((s) => (
+        <div key={s.id} className={`bible-shelf ${s.tone}`}>
+          {part !== "deutero" && (
+            <h3>
+              {s.title} <small>{s.books.filter(isFull).length} de {s.books.length}</small>
+            </h3>
+          )}
+          {list(s.books)}
+        </div>
+      ))}
+    </div>
   );
 
   return (
