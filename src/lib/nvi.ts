@@ -17,17 +17,17 @@ export class NviBusy extends Error {
 /** Insistir antes da hora estica a espera, então até lá nenhum pedido sai daqui. */
 let pausedUntil = 0;
 
-/** Um pedido igual no mesmo dia não volta à YouVersion: ela pede para guardar a resposta por esse tempo. */
-const DAY = 86_400;
+/** Quanto tempo a YouVersion deixa guardar cada resposta (o Cache-Control dela). Nesse prazo, um pedido igual não volta a ela. */
+const KEEP = { text: 3600, about: 86_400 };
 
-async function ask(path: string) {
+async function ask(path: string, seconds: number) {
   const left = Math.ceil((pausedUntil - Date.now()) / 1000);
   if (left > 0) throw new NviBusy(left);
-  const response = await fetch(`${BASE}${path}`, { next: { revalidate: DAY }, headers: { "X-YVP-App-Key": process.env.YOUVERSION_APP_KEY!.trim(), accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+  const response = await fetch(`${BASE}${path}`, { next: { revalidate: seconds }, headers: { "X-YVP-App-Key": process.env.YOUVERSION_APP_KEY!.trim(), accept: "application/json" }, signal: AbortSignal.timeout(8000) });
   if (response.status === 429) {
-    const seconds = Number(response.headers.get("retry-after")) || 300;
-    pausedUntil = Date.now() + seconds * 1000;
-    throw new NviBusy(seconds);
+    const wait = Number(response.headers.get("retry-after")) || 300;
+    pausedUntil = Date.now() + wait * 1000;
+    throw new NviBusy(wait);
   }
   if (!response.ok) throw new Error(`YouVersion ${path}: ${response.status}`);
   return (await response.json()) as Record<string, unknown>;
@@ -38,8 +38,8 @@ export async function nviChapter(place: Place): Promise<NviChapter | null> {
   const id = passageId(place, READABLE);
   if (!id) return null;
   const [passage, about] = await Promise.all([
-    ask(`/passages/${id}?format=html&include_headings=true&include_notes=true`),
-    ask(""),
+    ask(`/passages/${id}?format=html&include_headings=true&include_notes=true`, KEEP.text),
+    ask("", KEEP.about),
   ]);
   const lines = parseNvi(String(passage.content ?? ""));
   const copyright = String(about.copyright || about.promotional_content || "").trim();

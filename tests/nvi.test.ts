@@ -48,7 +48,7 @@ test("o capítulo vem com o aviso de direitos, e sem ele não aparece", async ()
   expect(await nviChapter({ book: "joao", chapter: 3 })).toEqual({ lines, copyright });
   const text = asked.mock.calls.find(([url]) => url.includes("JHN.3"))!;
   expect(text[0]).toContain("include_notes=true");
-  expect(text[1]).toMatchObject({ next: { revalidate: 86_400 } });
+  expect(text[1]).toMatchObject({ next: { revalidate: 3600 } });
   copyright = "";
   await expect(nviChapter({ book: "joao", chapter: 3 })).rejects.toThrow("direitos");
 });
