@@ -48,7 +48,25 @@ test("o capítulo vem com o aviso de direitos, e sem ele não aparece", async ()
   expect(await nviChapter({ book: "joao", chapter: 3 })).toEqual({ lines, copyright });
   const text = asked.mock.calls.find(([url]) => url.includes("JHN.3"))!;
   expect(text[0]).toContain("include_notes=true");
-  expect(text[1].cache).toBe("no-store");
+  expect(text[1]).toMatchObject({ next: { revalidate: 86_400 } });
   copyright = "";
   await expect(nviChapter({ book: "joao", chapter: 3 })).rejects.toThrow("direitos");
+});
+
+test("no limite da YouVersion, o app espera a hora indicada sem insistir", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("YOUVERSION_APP_KEY", "chave");
+  let busy = true;
+  const asked = vi.fn(async (url: string) => (busy ? new Response("Rate limit exceeded.", { status: 429, headers: { "retry-after": "300" } }) : Response.json(url.includes("/passages/") ? { content: HTML } : { copyright: "©" })));
+  vi.stubGlobal("fetch", asked);
+  const open = () => nviChapter({ book: "mt", chapter: 28 });
+  await expect(open()).rejects.toMatchObject({ seconds: 300 });
+  const before = asked.mock.calls.length;
+  busy = false;
+  vi.advanceTimersByTime(100_000);
+  await expect(open()).rejects.toMatchObject({ seconds: 200 });
+  expect(asked.mock.calls.length).toBe(before);
+  vi.advanceTimersByTime(201_000);
+  expect((await open())?.lines).toEqual(lines);
+  vi.useRealTimers();
 });

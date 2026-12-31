@@ -19,7 +19,7 @@ import { BackArrow } from "./way-back";
 type Mode = "rolar" | "paginas";
 type Version = "blivre" | "nvi";
 /** A NVI vem um capítulo por vez, da internet, e não fica guardada. Sem ela, vale a Bíblia Livre. */
-type Nvi = { key: string; chapter: NviChapter | null };
+type Nvi = { key: string; chapter: NviChapter | null; /** Segundos até a YouVersion aceitar pedidos de novo. */ wait?: number; offline?: boolean };
 type Note = string | Original | Piece[];
 type Prefs = { mode: Mode; size: number; full: boolean; /** Mostra as palavras importantes no original. */ words: boolean; /** A tradução escolhida. */ version: Version };
 type OriginalOf = (book: string, chapter: number, verse: Verse) => Original | undefined;
@@ -136,10 +136,11 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
     setNvi(null);
     fetch(`/api/nvi?livro=${book}&capitulo=${chapter}`, { cache: "no-store", signal: stop.signal })
       .then(async (r) => {
+        if (r.status === 429) return setNvi({ key: at, chapter: null, wait: ((await r.json()) as { wait: number }).wait });
         if (!r.ok) throw new Error(`NVI: ${r.status}`);
         setNvi({ key: at, chapter: (await r.json()) as NviChapter });
       })
-      .catch(() => !stop.signal.aborted && setNvi({ key: at, chapter: null }));
+      .catch(() => !stop.signal.aborted && setNvi({ key: at, chapter: null, offline: !navigator.onLine }));
     return () => stop.abort();
   }, [wantsNvi, book, chapter, attempt]);
   useEffect(() => {
@@ -152,8 +153,9 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
     if (prefs.words) import("@/lib/bible-words").then((m) => setOriginalOf(() => m.originalOf), () => {});
   }, [prefs.words]);
   const nviHere = wantsNvi && nvi?.key === key ? nvi : null;
-  /** A NVI não veio: aparece a Bíblia Livre, com o aviso. */
-  const fellBack = Boolean(nviHere && !nviHere.chapter);
+  /** Sem internet, aparece a Bíblia Livre, com o aviso. Com internet, a pessoa escolhe: o nome no topo é sempre o do texto na tela. */
+  const fellBack = Boolean(nviHere?.offline);
+  const refused = Boolean(nviHere && !nviHere.chapter && !fellBack);
   const inNvi = wantsNvi && !fellBack;
   const livre = text && text !== "erro" && text.key === key ? text : null;
   const ready = inNvi ? nviHere : livre;
@@ -439,13 +441,23 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
               {inPlans.length > 0 && <p className="reader-plan">Na leitura de hoje: {inPlans.map((p) => p.name).join(", ")}</p>}
               {fellBack && (
                 <p className="reader-plan" role="status">
-                  A NVI não abriu agora. Este é o texto da {TRANSLATION}.{" "}
+                  A NVI precisa de internet. Este é o texto da {TRANSLATION}.{" "}
                   <button type="button" className="link" onClick={() => setAttempt(attempt + 1)}>
                     Tentar de novo
                   </button>
                 </p>
               )}
-              {inNvi ? (
+              {refused ? (
+                <div className="reader-end">
+                  <p role="alert">{nviHere?.wait ? `A NVI chegou ao limite de pedidos da YouVersion. Tente de novo em ${nviHere.wait > 90 ? `${Math.ceil(nviHere.wait / 60)} minutos` : "um minuto"}.` : "A NVI não abriu agora."}</p>
+                  <button type="button" className="button main" onClick={() => change({ version: "blivre" })}>
+                    Ler na {TRANSLATION}
+                  </button>
+                  <button type="button" className="button quiet" onClick={() => setAttempt(attempt + 1)}>
+                    Tentar de novo
+                  </button>
+                </div>
+              ) : inNvi ? (
                 lines.map((line, i) => (
                   <p key={i} className="nvi-line" data-kind={line.kind} data-head={line.head || undefined} role={line.head && /^(s|ms)\d?$/.test(line.kind) ? "heading" : undefined} aria-level={line.head && /^(s|ms)\d?$/.test(line.kind) ? 2 : undefined}>
                     {line.parts.map((part, j) => {
@@ -495,7 +507,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
                 <p>A {TRANSLATION} não tem este livro. Leia na sua Bíblia e marque aqui.</p>
               )}
               <div className="reader-end">
-                <button type="button" className={done ? "button quiet" : "button main"} disabled={saving} onClick={mark}>
+                <button type="button" className={done || refused ? "button quiet" : "button main"} disabled={saving} onClick={mark}>
                   {done ? "Lido hoje. Desmarcar" : "Marcar como lido"}
                 </button>
                 {error && (
@@ -814,7 +826,7 @@ const AboutNvi = ({ copyright }: { copyright?: string }) => (
   <>
     <p>A Nova Versão Internacional, da <a href={BIBLICA} target="_blank" rel="noreferrer">Biblica</a>, entregue pela YouVersion.</p>
     {copyright && <p className="nvi-rights">{copyright}</p>}
-    <p className="hint">Só abre com internet. Sem ela, aparece a {TRANSLATION}. Ouvir, copiar e ver as palavras no original ficam na {TRANSLATION}. Os grifos valem nas duas.</p>
+    <p className="hint">Só abre com internet, e a YouVersion limita quantos capítulos o app pede. Sem internet, aparece a {TRANSLATION}. Ouvir, copiar e ver as palavras no original ficam na {TRANSLATION}. Os grifos valem nas duas.</p>
   </>
 );
 

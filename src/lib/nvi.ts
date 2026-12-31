@@ -8,19 +8,38 @@ const BASE = `https://api.youversion.com/v1/bibles/${NVI}`;
 
 export const hasNvi = () => Boolean(process.env.YOUVERSION_APP_KEY?.trim());
 
-async function ask(path: string, options: RequestInit) {
-  const response = await fetch(`${BASE}${path}`, { ...options, headers: { "X-YVP-App-Key": process.env.YOUVERSION_APP_KEY!.trim(), accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+/** A YouVersion limita os pedidos do app inteiro e, passado o limite, manda esperar. */
+export class NviBusy extends Error {
+  constructor(readonly seconds: number) {
+    super(`YouVersion: limite de pedidos, esperar ${seconds} s`);
+  }
+}
+/** Insistir antes da hora estica a espera, então até lá nenhum pedido sai daqui. */
+let pausedUntil = 0;
+
+/** Um pedido igual no mesmo dia não volta à YouVersion: ela pede para guardar a resposta por esse tempo. */
+const DAY = 86_400;
+
+async function ask(path: string) {
+  const left = Math.ceil((pausedUntil - Date.now()) / 1000);
+  if (left > 0) throw new NviBusy(left);
+  const response = await fetch(`${BASE}${path}`, { next: { revalidate: DAY }, headers: { "X-YVP-App-Key": process.env.YOUVERSION_APP_KEY!.trim(), accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get("retry-after")) || 300;
+    pausedUntil = Date.now() + seconds * 1000;
+    throw new NviBusy(seconds);
+  }
   if (!response.ok) throw new Error(`YouVersion ${path}: ${response.status}`);
   return (await response.json()) as Record<string, unknown>;
 }
 
-/** Um capítulo, com o aviso de direitos que a edição manda mostrar. Nada do texto fica guardado. */
+/** Um capítulo, com o aviso de direitos que a edição manda mostrar. */
 export async function nviChapter(place: Place): Promise<NviChapter | null> {
   const id = passageId(place, READABLE);
   if (!id) return null;
   const [passage, about] = await Promise.all([
-    ask(`/passages/${id}?format=html&include_headings=true&include_notes=true`, { cache: "no-store" }),
-    ask("", { next: { revalidate: 86_400 } }),
+    ask(`/passages/${id}?format=html&include_headings=true&include_notes=true`),
+    ask(""),
   ]);
   const lines = parseNvi(String(passage.content ?? ""));
   const copyright = String(about.copyright || about.promotional_content || "").trim();
