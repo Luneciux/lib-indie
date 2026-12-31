@@ -32,7 +32,7 @@ export async function getBookSet(db: Db, userId: string, target: { id: string; t
   return { id: set!.id, name: set!.name, kind: set!.kind as SetKind, books };
 }
 
-const dropEmpty = (tx: Tx, ids: string[]) =>
+export const dropEmptySets = (tx: Tx, ids: string[]) =>
   tx.delete(bookSet).where(and(inArray(bookSet.id, ids), notExists(tx.select().from(bookSetItem).where(eq(bookSetItem.setId, bookSet.id)))));
 
 /** Monta ou muda o conjunto de um livro. A ordem é a dos bookIds. Um livro que estava em outro conjunto vem para este. */
@@ -56,7 +56,7 @@ export async function saveBookSet(db: Db, userId: string, bookId: string, input:
     const unseen = old.filter((i) => !home.has(i.bookId)).map((i) => i.bookId);
     const moved = await tx.delete(bookSetItem).where(inArray(bookSetItem.bookId, [...ids, ...old.map((i) => i.bookId)])).returning({ setId: bookSetItem.setId });
     await tx.insert(bookSetItem).values([...ids, ...unseen].map((id, position) => ({ bookId: id, setId, position })));
-    await dropEmpty(tx, [...new Set(moved.map((m) => m.setId))].concat(setId));
+    await dropEmptySets(tx, [...new Set(moved.map((m) => m.setId))].concat(setId));
   });
 }
 

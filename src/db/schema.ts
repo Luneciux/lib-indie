@@ -420,7 +420,8 @@ export const bookChange = pgTable("book_change", {
   beforePhoto: bytes("before_photo"),
   updatedAt: now("updated_at"),
 });
-export type BookPatch = Partial<Pick<typeof book.$inferSelect, "title" | "author" | "genre" | "themes" | "notes" | "coverUrl" | "isbn">>;
+/** ownerId em before e after: o livro mudou de dono (pass-book.ts). Só em after: quem recebeu disse que não era dele, e o livro voltou. */
+export type BookPatch = Partial<Pick<typeof book.$inferSelect, "title" | "author" | "genre" | "themes" | "notes" | "coverUrl" | "isbn" | "ownerId" | "houseOnly">>;
 
 export const loan = pgTable(
   "loan",

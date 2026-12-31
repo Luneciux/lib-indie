@@ -16,6 +16,7 @@ import { Cover } from "@/components/cover";
 import { CoverPicker } from "@/components/cover-picker";
 import { LendForm } from "@/components/lend-form";
 import { ListToggles } from "@/components/list-toggles";
+import { PassForm } from "@/components/pass-form";
 import { PdfButton, PdfLink } from "@/components/pdf-button";
 import { PublicRating } from "@/components/public-rating";
 import { Screen } from "@/components/screen";
@@ -41,6 +42,7 @@ import { getLists } from "@/lib/lists";
 import { getCopies, getReadingNow, hasRead, reviewsOf } from "@/lib/reading";
 import { average, formatScore } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
+import { getNewOwners } from "@/lib/pass-book";
 import { getMyShare } from "@/lib/shares";
 import { groupWorks, sameWork, titleKey } from "@/lib/title";
 import { getSetup } from "@/lib/setup";
@@ -65,7 +67,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals, imageOf, pace, bible, researched] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals, imageOf, pace, bible, researched, newOwners] = await Promise.all([
     getBorrowers(getDb(), user.id, book.owners),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
@@ -82,6 +84,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     getBookPace(getDb(), user.id, book),
     showsBible(getDb(), user.id),
     researchedLinks(getDb()),
+    book.ownerId === user.id ? getNewOwners(getDb(), user.id) : [],
   ]);
   const ids = copies.map((c) => c.id);
   const family = members.map((m) => m.id);
@@ -314,6 +317,22 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         ),
       },
       ] : []),
+      ...(added && book.privacy !== "escondido"
+        ? [
+            {
+              label: "Passar para outro dono",
+              hint: "O livro é de outra pessoa, ou você deu para ela",
+              panel: (
+                <PassForm
+                  bookId={book.id}
+                  people={newOwners.filter((p) => !book.owners.includes(p.id))}
+                  holder={loan && { id: loan.borrowerId, name: loan.borrowerName }}
+                  hasNotes={Boolean(book.notes)}
+                />
+              ),
+            },
+          ]
+        : []),
       {
         label: "Tirar da biblioteca",
         danger: true,

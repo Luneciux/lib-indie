@@ -38,6 +38,7 @@ import { saveLoved, saveTaste, setChristian, type TasteInput } from "@/lib/taste
 import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
+import * as passing from "@/lib/pass-book";
 import * as wishes from "@/lib/wishes";
 import { readyRoute, type RouteStop, type Slice } from "@/lib/bible-ready";
 import { CHOICES } from "@/lib/ready-plans";
@@ -161,6 +162,18 @@ export async function deleteBook(_: Result, form: FormData): Promise<Result> {
   const result = await run((userId) => lib.deleteBook(getDb(), userId, field(form, "bookId")));
   if (result.error) return result;
   redirect("/");
+}
+
+/** O livro passa para o dono de verdade. */
+export async function passBook(_: Result, form: FormData): Promise<Result> {
+  let sees = true;
+  const result = await run(async (userId) => {
+    ({ sees } = await passing.passBook(getDb(), userId, field(form, "bookId"), field(form, "toUserId"), form.has("withMe")));
+  });
+  if (result.error) return result;
+  // A página do livro não abre mais para quem não vê a estante do novo dono.
+  if (!sees) redirect("/");
+  return result;
 }
 
 export async function lendBook(_: Result, form: FormData): Promise<Result> {

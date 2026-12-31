@@ -41,6 +41,7 @@ export const FEATURES: FeatureGroup[] = [
       { title: "Pedir de volta", text: "Mande um mandado de busca antes do prazo." },
       { title: "Pedir emprestado", text: "Na página de um livro da família ou de um amigo, toque em Pedir emprestado. O dono recebe o aviso e marca quando entregar.", href: "/buscar" },
       { title: "Fila para ler", text: "O livro está com alguém? Entre na fila, e todos veem de quem é a vez." },
+      { title: "Passar para outro dono", text: "O livro de outra pessoa entrou na sua estante, ou você deu um seu? Passe para ela no menu do livro. Ela recebe um aviso e confirma.", href: "/buscar" },
       { title: "Histórico", text: "Tudo o que saiu e voltou, por pessoa e por livro.", href: "/emprestados/historico" },
     ],
   },
