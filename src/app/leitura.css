@@ -175,6 +175,8 @@ body:has(.focus) { background: #0f0f11; }
 @media (min-width: 56rem) { .year { justify-content: center; } }
 
 /* Disputas, quiz e pomodoro */
+/* Duas datas lado a lado não cabem em celular estreito. */
+@media (max-width: 400px) { .rule-list + .answers { grid-template-columns: minmax(0, 1fr); } }
 .rule-list > div { display: grid; grid-template-columns: minmax(0, 1fr) 5.2rem; align-items: center; gap: .8rem; padding: .3rem 0; }
 .rule-list .check span { display: grid; line-height: 1.3; }
 .rule-list input[type=number] { text-align: center; }

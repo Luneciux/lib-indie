@@ -148,3 +148,9 @@ export function bibleProgress(reads: ChapterRead[]) {
   for (const r of reads) done.set(r.book, (done.get(r.book) ?? new Set()).add(r.chapter));
   return new Map(BIBLE.map((b) => [b.id, done.get(b.id)?.size ?? 0]));
 }
+
+/** A Bíblia da estante: "Bíblia Sagrada", "Bíblia de Estudo", "A Bíblia". Não "A Bíblia do Churrasco". */
+export const isBible = (title: string) =>
+  /^(a )?(santa )?biblia($|[ :,-]*( sagrada| santa| de | da mulher| catolica| evangelica| infantil| nvi| nvt| naa| ara| arc| acf| king| thompson| shedd| ave[ -]maria))/.test(
+    title.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim(),
+  );

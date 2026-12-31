@@ -17,6 +17,7 @@ import { rank } from "@/lib/ranking";
 import { rulesOf, unitOf } from "@/lib/rules";
 import { getReadShelf, readingOf } from "@/lib/reading";
 import { requireUser } from "@/lib/session";
+import { showsBible } from "@/lib/taste";
 
 const dayName = (day: string) => (day === today() ? "Hoje" : day === addDays(today(), -1) ? "Ontem" : new Date(`${day}T12:00:00Z`).toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: "UTC" }));
 
@@ -24,7 +25,7 @@ const dayName = (day: string) => (day === today() ? "Hoje" : day === addDays(tod
 export default async function Leitura() {
   const user = await requireUser("/leitura");
   const db = getDb();
-  const [week, shelf, challenges, invites, feed, stats, circle, goals, days] = await Promise.all([
+  const [week, shelf, challenges, invites, feed, stats, circle, goals, days, bible] = await Promise.all([
     getWeek(db, user.id),
     getReadShelf(db, user.id),
     getChallenges(db, user.id),
@@ -34,6 +35,7 @@ export default async function Leitura() {
     getCircle(db, user.id),
     getGoals(db, user.id),
     getReadDays(db, user.id, addDays(today(), -370)),
+    showsBible(db, user.id),
   ]);
   const level = levelOf(stats.points);
   const badges = badgesOf(stats);
@@ -88,7 +90,7 @@ export default async function Leitura() {
           </ul>
         )}
         <Sheet title="Nova disputa" trigger="Criar disputa" triggerClass="button quiet">
-          <ChallengeForm people={circle.filter((p) => p.id !== user.id)} />
+          <ChallengeForm bible={bible} people={circle.filter((p) => p.id !== user.id)} />
         </Sheet>
       </section>
 
