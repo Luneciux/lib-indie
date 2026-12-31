@@ -2,6 +2,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-31", title: "Ordem cronológica revisada", text: "A IA atacou a sequência por cinco ângulos e conferiu as passagens. Mudou o que estava fora de lugar, e em alguns momentos o cético agora comenta.", href: "/planos", bible: true },
+  { day: "2026-12-31", title: "Seus planos no Início", text: "Todo plano em andamento aparece na primeira tela, mesmo antes de começar ou no dia de descanso.", href: "/" },
   { day: "2026-12-31", title: "Seis planos prontos da Bíblia", text: "Bíblia 365, M'Cheyne, história da redenção, um gênero por dia, 5x5x5 e Horner. Toque em um para ver o roteiro mês a mês, antes de criar.", href: "/planos/novo?modo=biblia", bible: true },
   { day: "2026-12-31", title: "O mapa da história bíblica", text: "No plano cronológico, cada época abre em momentos, com a história, o que se discute da data e os capítulos para marcar ali mesmo.", href: "/planos", bible: true },
   { day: "2026-12-31", title: "Bíblia valendo ponto na disputa", text: "Ao criar ou editar uma disputa, escolha se o capítulo da Bíblia conta e quanto vale. O que você marca no plano entra sozinho.", href: "/leitura#disputas", bible: true },

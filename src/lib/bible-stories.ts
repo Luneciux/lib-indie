@@ -1,26 +1,39 @@
 // O que acontece em cada momento da linha do tempo, e o que se discute sobre a época dele.
 // A leitura é conservadora, próxima da tradição batista reformada, e diz quando outros estudiosos pensam diferente.
+// Os textos e a ordem passaram por críticos (cronologia, teologia, ceticismo acadêmico, leitor iniciante) e por um juiz que conferiu as passagens.
 // As datas são aproximadas e seguem a cronologia que põe o êxodo em 1446 a.C. Só o servidor usa este arquivo.
 
-export type Story = { story: string; /** O que se discute sobre a data, o autor ou a ordem. */ doubt?: string };
+export type Story = {
+  story: string;
+  /** O que se discute sobre a data, o autor ou a ordem. */
+  doubt?: string;
+  /** O que um cético acadêmico comentaria. Entra como comentário, e não muda a posição do app. */
+  skeptic?: string;
+};
 
 export const STORIES: Record<string, Story> = {
   criacao: {
     story: "Deus cria tudo por sua palavra e faz o homem e a mulher à sua imagem. Eles desobedecem, o pecado entra no mundo, e Deus promete um descendente que vencerá a serpente (Gn 3.15).",
     doubt: "O texto não dá data. Quem soma as genealogias chega a uns 4000 a.C., e outros cristãos entendem que elas pulam gerações ou que os dias não têm 24 horas.",
+    skeptic: "No capítulo 1, os animais vêm antes do ser humano; no 2, o homem aparece primeiro (Gn 2.7, 19). Muitos estudiosos veem dois relatos antigos postos lado a lado. Outros leem o segundo como um olhar de perto sobre o sexto dia.",
   },
   diluvio: {
     story: "O pecado cresce, de Caim até a violência do tempo de Noé. Deus julga com o dilúvio, salva Noé e a família na arca e faz uma aliança com toda a criação.",
     doubt: "A data e a extensão do dilúvio são discutidas. A leitura mais tradicional entende que ele cobriu a terra toda.",
+    skeptic: "Gênesis 6.19 fala em um casal de cada animal, e 7.2, em sete pares dos limpos. Muitos estudiosos veem dois relatos entrelaçados. Outros leem 7.2 como detalhe da primeira ordem. Povos da Mesopotâmia também contavam um grande dilúvio.",
   },
-  babel: { story: "Os descendentes de Noé se espalham. Em Babel, tentam fazer um nome para si, e Deus confunde as línguas. A lista de Sem leva até Abrão." },
+  babel: {
+    story: "Os descendentes de Noé se espalham. Em Babel, tentam fazer um nome para si, e Deus confunde as línguas. A lista de Sem leva até Abrão.",
+    skeptic: "Gênesis 10 já fala de povos com línguas próprias (10.5, 20, 31), e só o 11 conta como elas surgiram. Por isso, muitos leitores entendem que Babel veio antes. Muitos estudiosos leem o relato também como crítica ao orgulho da Babilônia.",
+  },
   jo: {
-    story: "Um homem justo perde tudo sem saber por quê. Os amigos o acusam, ele discute com Deus, e a resposta é quem Deus é, e não uma explicação.",
+    story: "Uma pausa na história, quase toda em poesia. Jó, homem justo, perde tudo sem saber por quê. Ele e três amigos discutem, e Deus dirá que os amigos erraram (42.7). No 38, Deus fala: mostra quem ele é, e não o motivo.",
     doubt: "O livro não diz a época. Jó oferece sacrifícios pela família e conta a riqueza em animais, como os patriarcas, por isso entra aqui. A escrita pode ser bem mais tarde, e ninguém sabe quem foi o autor.",
   },
   abraao: {
-    story: "Deus chama Abrão e promete terra, descendência e bênção para todas as famílias da terra. Ele crê, e isso lhe é contado como justiça (Gn 15.6). Isaque nasce quando já parecia impossível.",
+    story: "Deus chama Abrão e faz aliança com ele: terra, descendência e bênção a todas as famílias da terra. Ele crê, e isso lhe é contado como justiça (Gn 15.6). Nasce Isaque, e Paulo diz que o descendente prometido é Cristo (Gl 3.16).",
     doubt: "Pela cronologia do êxodo em 1446 a.C., Abraão nasceu por volta de 2166 a.C. Quem prefere um êxodo mais tarde o põe um ou dois séculos depois.",
+    skeptic: "Gênesis 14.14 cita a cidade de Dã, que só ganhou esse nome no tempo dos juízes (Jz 18.29). Para muitos estudiosos, sinais assim mostram que as histórias dos patriarcas foram escritas, ou ao menos atualizadas, séculos depois.",
   },
   jaco: { story: "A promessa passa a Isaque e a Jacó, que engana o irmão, foge e luta com Deus. Ele recebe o nome de Israel, e dos doze filhos vêm as doze tribos." },
   jose: {
@@ -29,15 +42,19 @@ export const STORIES: Record<string, Story> = {
   },
   moises: { story: "Séculos depois, Israel é escravo no Egito. Moisés é salvo das águas, foge para Midiã e, na sarça ardente, ouve o nome de Deus: Eu Sou." },
   pascoa: {
-    story: "Dez pragas derrubam o orgulho do Egito. Na noite da Páscoa, o sangue do cordeiro livra os primogênitos, e o povo atravessa o mar a pé enxuto.",
+    story: "Dez pragas mostram que só o Senhor é Deus. Na noite da Páscoa, o sangue do cordeiro livra os primogênitos, e o povo atravessa o mar a pé enxuto. Paulo chama Cristo de nossa Páscoa, sacrificado por nós (1Co 5.7).",
     doubt: "É a data mais discutida do Antigo Testamento. 1 Reis 6.1 leva a cerca de 1446 a.C. Muitos arqueólogos preferem uns 1260 a.C., por causa da cidade de Ramessés (Êx 1.11).",
+    skeptic: "Êxodo 12.37 fala em 600 mil homens, o que daria uns dois milhões de pessoas. Muitos historiadores pensam num grupo bem menor, e a palavra hebraica para “mil” também pode ser clã ou grupo de soldados. Outros notam que os censos repetem o número (Nm 1.46).",
   },
   sinai: {
     story: "No deserto, Deus dá maná e água. No Sinai, faz aliança com Israel e entrega os Dez Mandamentos: primeiro ele salva, depois ensina como viver.",
     doubt: "Não há certeza de qual montanha é o Sinai. A tradição aponta Jebel Musa, no sul da península.",
   },
   tabernaculo: { story: "Enquanto Moisés recebe o projeto do tabernáculo, o povo adora um bezerro de ouro. Moisés intercede, Deus renova a aliança, e a sua glória enche a tenda." },
-  levitico: { story: "Como um povo pecador vive perto de um Deus santo? Com sacrifícios, sacerdotes e o Dia da Expiação, que o livro de Hebreus explica à luz de Cristo." },
+  levitico: {
+    story: "Como um povo pecador vive perto de um Deus santo? Ofertas (1 a 7), sacerdotes (8 a 10), puro e impuro (11 a 15), o dia anual do perdão (16) e a vida santa (17 a 27). Hebreus mostra em Cristo o sacerdote e o sacrifício perfeitos.",
+    skeptic: "Levítico 17 manda levar à tenda todo animal de rebanho abatido, e Deuteronômio 12 deixa abater em casa. Muitos estudiosos veem leis de épocas diferentes, reunidas por sacerdotes. Outros notam que mudou a situação: do acampamento para a terra (Dt 12.20-21).",
+  },
   partida: { story: "As tribos são contadas e organizadas em volta do tabernáculo. Quase um ano depois de chegar ao Sinai, a nuvem se levanta e o povo parte." },
   espias: {
     story: "Doze homens espiam Canaã, e dez espalham o medo. O povo se recusa a entrar, e aquela geração vai morrer no deserto. O Salmo 90, de Moisés, fala da vida que passa depressa.",
@@ -52,6 +69,7 @@ export const STORIES: Record<string, Story> = {
   conquista: {
     story: "O Jordão se abre, os muros de Jericó caem, e Raabe é salva pela fé. Israel vence os reis de Canaã porque o Senhor luta por ele.",
     doubt: "A data segue a do êxodo: cerca de 1406 a.C. ou de 1220 a.C. As escavações de Jericó são lidas dos dois jeitos.",
+    skeptic: "Josué 11.23 fala da terra toda tomada, mas 13.1 e Juízes 1 mostram que faltava muito. Muitos historiadores pensam numa ocupação lenta, com pouca guerra. Outros veem uma conquista rápida dos centros principais e uma ocupação aos poucos.",
   },
   tribos: { story: "A terra é dividida entre as tribos. No fim da vida, Josué desafia o povo: escolham hoje a quem vão servir. Eu e a minha casa serviremos ao Senhor." },
   debora: {
@@ -60,8 +78,8 @@ export const STORIES: Record<string, Story> = {
   },
   sansao: { story: "Os libertadores são cada vez mais falhos: Jefté faz um voto impensado, e Sansão desperdiça a força que recebeu. Mesmo assim, Deus age por meio deles." },
   semrei: {
-    story: "Idolatria, violência e uma guerra entre irmãos. O livro termina explicando: não havia rei em Israel, e cada um fazia o que achava certo.",
-    doubt: "Estas histórias estão no fim do livro, mas parecem ter acontecido no começo da época dos juízes: Fineias, neto de Arão, ainda era sacerdote (Jz 20.28).",
+    story: "Depois da morte de Josué, as tribos não terminam a conquista. Vêm idolatria, violência e uma guerra entre irmãos. Não havia rei em Israel, e cada um fazia o que achava certo.",
+    doubt: "Os capítulos 17 a 21 estão no fim do livro, mas parecem ser do começo da época: Fineias, neto de Arão, ainda era sacerdote (Jz 20.28). Por isso entram aqui.",
   },
   rute: {
     story: "Em plena época dos juízes, uma moabita viúva se apega à sogra e ao Deus de Israel. Boaz a resgata, e ela se torna bisavó de Davi.",
@@ -72,7 +90,10 @@ export const STORIES: Record<string, Story> = {
     story: "Saul é ungido e começa bem, mas desobedece. Samuel avisa: obedecer é melhor do que sacrificar. O reino será de outro.",
     doubt: "O número de anos do reinado se perdeu em 1 Samuel 13.1. Atos 13.21 fala em quarenta.",
   },
-  golias: { story: "Deus olha o coração e escolhe o caçula de Jessé. Davi vence Golias em nome do Senhor, e o ciúme de Saul começa. O Salmo 59 fala da noite em que cercaram a casa dele." },
+  golias: {
+    story: "Deus olha o coração e escolhe o caçula de Jessé. Davi vence Golias em nome do Senhor, e o ciúme de Saul começa. O Salmo 59 fala da noite em que cercaram a casa dele.",
+    skeptic: "Em 1 Samuel 16, Davi já toca harpa e serve a Saul. No fim do 17, Saul pergunta de quem ele é filho (17.55). Muitos estudiosos veem duas tradições antigas reunidas. Outros acham que Saul só queria saber da família dele.",
+  },
   fuga: {
     story: "Davi foge de cidade em cidade e se esconde em cavernas. Os salmos deste trecho nasceram ali: medo, traição e confiança em Deus.",
     doubt: "Os títulos dos salmos 34, 52, 54, 56, 59, 63 e 142 dizem o episódio. Eles são muito antigos, e aqui valem como guia. O 63 também pode ser da fuga de Absalão.",
@@ -81,10 +102,10 @@ export const STORIES: Record<string, Story> = {
     story: "Duas vezes Davi tem Saul nas mãos e não toca no ungido do Senhor. Abigail impede que ele se vingue de Nabal.",
     doubt: "Os salmos 13, 17, 31, 35 e 64 são de Davi, mas não dizem quando. Ficam aqui porque falam de perseguição.",
   },
-  gilboa: { story: "Sem resposta de Deus, Saul procura uma médium. No dia seguinte, ele e os filhos morrem no monte Gilboa, lutando contra os filisteus." },
+  gilboa: { story: "Sem resposta de Deus, Saul procura uma médium. No dia seguinte, três filhos dele morrem no monte Gilboa, e ele, ferido, se lança sobre a espada. Crônicas reconta a cena e diz o motivo: ele foi infiel ao Senhor (1Cr 10.13)." },
   hebrom: { story: "Davi chora por Saul e Jônatas e se torna rei de Judá. Por alguns anos há guerra entre a casa dele e a de Saul." },
   genealogias: {
-    story: "Crônicas conta a história de novo, a partir de Adão, para quem voltou do exílio. Os nomes mostram que Deus não perdeu a sua família de vista.",
+    story: "São nove capítulos quase só de nomes, de Adão em diante. Crônicas foi escrito séculos depois, para judeus que voltavam da Babilônia: Deus não perdeu a sua família de vista. Procure Davi (1Cr 2 e 3) e a oração de Jabez (4.10).",
     doubt: "As listas vão de Adão até depois do exílio e cabem em muitos lugares. Aqui elas entram na hora em que Davi vira rei, que é aonde Crônicas quer chegar.",
   },
   jerusalem: { story: "Todas as tribos aceitam Davi. Ele conquista Jerusalém, faz dela a capital, e o poder dele cresce porque o Senhor está com ele." },
@@ -96,23 +117,30 @@ export const STORIES: Record<string, Story> = {
   vitorias: { story: "Davi vence os povos em volta e cumpre a promessa feita a Jônatas, cuidando de Mefibosete. O Salmo 60 vem dessas guerras." },
   bateseba: { story: "Davi toma Bate-Seba e manda matar Urias. O profeta Natã o confronta, e ele se arrepende. O Salmo 51 é a oração dele, e o 32, a alegria de ser perdoado." },
   absalao: {
-    story: "O pecado traz dor para dentro de casa. Absalão toma o trono, e Davi foge chorando. O Salmo 3 é dessa fuga.",
+    story: "O pecado traz dor para dentro de casa. Absalão toma o trono, e Davi foge chorando. O Salmo 3 é dessa fuga, e os outros são orações em meio à traição e ao perigo. No fim, Absalão morre.",
     doubt: "Só o Salmo 3 cita Absalão no título. Os outros são ligados a este momento por falarem de traição e de inimigos.",
   },
   retorno: { story: "Absalão morre, e a vitória vira luto. Davi volta a Jerusalém, enfrenta outra revolta e um tempo de fome." },
   canticos: {
-    story: "O Salmo 18 é quase igual a 2 Samuel 22, o cântico de Davi por ter sido livrado de todos os inimigos. Junto dele vêm outros salmos de Davi, como o 23.",
+    story: "O Salmo 18 é quase igual a 2 Samuel 22, o cântico de Davi livrado dos inimigos. Com ele vêm outros salmos dele, como o 23. No 22, a dor de Davi aponta para Cristo, que ora essas palavras na cruz (Mt 27.46).",
     doubt: "Estes salmos são de Davi, mas não dizem a época. Podem ser de vários momentos da vida dele, e aqui ficam reunidos no fim.",
+    skeptic: "Em hebraico, “de Davi” também pode querer dizer “para Davi” ou “ao estilo de Davi”. Muitos estudiosos notam que os salmos 65 e 138 falam do templo, construído depois dele. Outros lembram que o santuário de Siló já era chamado assim (1Sm 1.9).",
   },
-  eira: { story: "Davi conta o povo por orgulho, e vem uma praga. Ela para na eira de Araúna, e ele compra o lugar onde o templo será construído." },
+  eira: {
+    story: "Davi manda contar o povo, contra o conselho de Joabe, e reconhece que pecou. Vem uma praga, que para na eira de Araúna. Ele compra o lugar e oferece sacrifício: ali o templo será construído (2Cr 3.1).",
+    doubt: "Samuel diz que Deus, irado com Israel, incitou Davi (2Sm 24.1), e Crônicas, que foi Satanás (1Cr 21.1). A leitura reformada: Deus governa até o que Satanás faz, sem ser autor do pecado. O texto não diz o motivo de Davi, e muitos pensam em orgulho.",
+  },
   cantores: {
     story: "Davi separa os levitas para o templo e escolhe os músicos: Asafe, Hemã e Jedutum. Os salmos aqui levam o nome de Asafe, de Hemã e dos filhos de Corá.",
     doubt: "Asafe viveu no tempo de Davi, mas o nome também valia para o grupo de cantores que veio depois. Alguns destes salmos podem ser de séculos mais tarde.",
   },
-  ultimas: { story: "Davi entrega a Salomão a planta do templo, o povo oferta com alegria, e ele ora: tudo vem de ti, e do que é teu te damos." },
+  ultimas: {
+    story: "Adonias tenta tomar o trono, e Davi manda ungir Salomão. Depois entrega a ele a planta do templo, o povo oferta com alegria, e Davi ora: tudo vem de ti, e do que é teu te damos.",
+    doubt: "Salomão é ungido às pressas em 1 Reis 1.39, e 1 Crônicas 29.22 conta a segunda vez, diante do povo. A morte de Davi aparece em 1 Crônicas 29 e de novo em 1 Reis 2, com os últimos conselhos ao filho.",
+  },
   pedido: { story: "Salomão assume o trono e, podendo pedir qualquer coisa, pede sabedoria. Deus dá também riqueza e honra, e o reino vive em paz." },
   cantares: {
-    story: "Um poema sobre o amor entre um homem e uma mulher, como dom de Deus. O Salmo 45 canta o casamento do rei.",
+    story: "Um poema sobre o amor entre um homem e uma mulher, como dom de Deus. O Salmo 45 canta o casamento do rei, e Hebreus 1.8-9 mostra que ele fala de um Rei maior: o Filho, com um trono eterno.",
     doubt: "O primeiro verso liga o livro a Salomão, e pode querer dizer por ele, para ele ou sobre ele. Muitos cristãos, como os puritanos, leram também um retrato de Cristo e da igreja.",
   },
   proverbios: {
@@ -135,23 +163,32 @@ export const STORIES: Record<string, Story> = {
   asa: { story: "Em Judá, Asa derruba ídolos e confia em Deus, embora não até o fim. Em Israel, uma família de reis derruba a outra, até Onri fundar Samaria." },
   elias: { story: "Acabe e Jezabel espalham o culto a Baal. Elias anuncia a seca, e no Carmelo Deus responde com fogo. Depois, cansado, ele ouve Deus numa voz suave." },
   josafa: { story: "Acabe toma a vinha de Nabote e morre como o profeta disse. Em Judá, Josafá ensina a Lei e vence uma guerra cantando." },
-  eliseu: { story: "Elias sobe ao céu, e Eliseu continua. Uma viúva é socorrida, Naamã é curado, um menino volta a viver: Deus cuida também de quem é de fora." },
+  eliseu: {
+    story: "Elias sobe ao céu, e Eliseu continua. Uma viúva é socorrida, Naamã é curado, um menino volta a viver: Deus cuida também de quem é de fora.",
+    doubt: "Há dois reis de nome parecido: Jorão, filho de Acabe, em Israel, e Jeorão, filho de Josafá, em Judá. Este recebe uma carta de Elias (2Cr 21.12), que na leitura já subiu ao céu. Ela pode ter sido escrita antes: 2 Reis 1.17 já cita Jeorão como rei.",
+  },
   joas: { story: "Jeú acaba com a família de Acabe. Em Judá, Atalia tenta matar todos os herdeiros de Davi, mas um bebê, Joás, é escondido no templo. A promessa continua." },
   joel: {
     story: "Uma praga de gafanhotos vira aviso do dia do Senhor. Deus chama a rasgar o coração, e não a roupa, e promete derramar o seu Espírito, o que Pedro vê se cumprir em Pentecostes (At 2).",
-    doubt: "Joel não cita nenhum rei. A posição tradicional é esta, na infância de Joás, por volta de 830 a.C. Muitos estudiosos o põem depois do exílio.",
+    doubt: "Joel não cita nenhum rei. Uma posição tradicional o põe na infância de Joás, por volta de 830 a.C., um pouco antes do fim da leitura anterior. Muitos estudiosos o põem depois do exílio.",
   },
   jonas: {
-    story: "Jonas foge de pregar a Nínive, capital dos assírios. Deus o traz de volta, a cidade se arrepende, e o profeta se irrita com tanta misericórdia.",
-    doubt: "Jonas é citado em 2 Reis 14.25, no reinado de Jeroboão II. Alguns leem o livro como parábola, mas Jesus fala dele como fato (Mt 12.40).",
+    story: "Jonas foge de pregar a Nínive, a grande cidade dos assírios. Deus o traz de volta, a cidade se arrepende, e o profeta se irrita com tanta misericórdia.",
+    doubt: "Jonas é citado em 2 Reis 14.25, no reinado de Jeroboão II. Alguns cristãos leem o livro como parábola, que Jesus citou como história conhecida. A leitura tradicional o toma como fato: Jesus diz que os ninivitas se levantarão no juízo (Mt 12.41).",
   },
   amos: { story: "Um criador de ovelhas do sul vai pregar no norte, rico e injusto. Deus não quer festa sem justiça: que ela corra como um rio." },
   uzias: {
-    story: "No ano em que morre o rei Uzias, Isaías vê o Senhor no trono, santo, santo, santo. Purificado, ele responde: envia-me a mim.",
+    story: "Uzias é o Azarias de 2 Reis 15. No norte, um rei derruba o outro. Em Judá, no ano em que Uzias morre, Isaías vê o Senhor no trono, santo, santo, santo. Purificado, ele responde: envia-me a mim.",
     doubt: "O chamado está no capítulo 6. Não se sabe se os capítulos de 1 a 5 são de antes ou se servem de abertura para o livro.",
   },
-  oseias: { story: "Oseias ama uma mulher infiel, e o casamento vira retrato de Deus e Israel. O povo trai, e Deus promete curar e amar de graça." },
-  acaz: { story: "Com medo da guerra, Acaz confia na Assíria e não em Deus. Isaías anuncia um menino, Emanuel, e um rei da família de Davi com o Espírito do Senhor (Is 7, 9 e 11)." },
+  oseias: {
+    story: "Oseias ama uma mulher infiel, e o casamento vira retrato de Deus e Israel. O povo trai, e Deus promete curar e amar de graça.",
+    doubt: "Oseias pregou por muitos anos, de Jeroboão II até Ezequias (Os 1.1). O começo é de antes da queda da família de Jeú (Os 1.4), mas boa parte do livro combina com os anos seguintes, quando um rei derrubava o outro (Os 7.7).",
+  },
+  acaz: {
+    story: "Com medo da guerra, Acaz confia na Assíria e não em Deus. Isaías anuncia um menino, Emanuel, e um rei da família de Davi com o Espírito do Senhor (Is 7, 9 e 11).",
+    doubt: "Mateus diz que o Emanuel de Isaías 7.14 se cumpre em Jesus, nascido da virgem (Mt 1.23). Uns entendem que a profecia fala só dele. Outros veem também um menino do tempo de Acaz, como sinal próximo (Is 7.16), e em Jesus o cumprimento pleno.",
+  },
   miqueias: { story: "Miqueias denuncia quem explora os pobres e resume o que Deus pede: praticar a justiça, amar a misericórdia e andar humildemente. O rei virá da pequena Belém (Mq 5.2)." },
   "queda-israel": { story: "Em 722 a.C., a Assíria toma Samaria e leva o povo do norte. O texto explica o motivo: eles não ouviram os profetas e seguiram outros deuses." },
   tobias: {
@@ -165,19 +202,25 @@ export const STORIES: Record<string, Story> = {
   },
   ais: { story: "Isaías avisa quem procura ajuda no Egito em vez de confiar em Deus. No meio dos avisos, a pedra preciosa em Sião e o deserto que floresce." },
   senaqueribe: {
-    story: "Em 701 a.C., o exército de Senaqueribe cerca Jerusalém. Ezequias leva a carta de ameaça ao templo e ora, e Deus livra a cidade em uma noite.",
+    story: "Em 701 a.C., Senaqueribe cerca Jerusalém. Ezequias leva a carta de ameaça ao templo e ora, e Deus livra a cidade em uma noite. No fim, 2 Reis 20 e 2 Crônicas 32 relembram a doença e encerram a vida do rei.",
     doubt: "O próprio Senaqueribe escreveu que prendeu Ezequias como um pássaro na gaiola, mas não que tomou a cidade. A ligação dos salmos 46, 48 e 76 com o episódio é tradicional, e eles não dizem a data.",
   },
   visita: {
     story: "Ezequias adoece, ora e ganha mais quinze anos. Depois mostra os tesouros a visitantes da Babilônia, e Isaías avisa que um dia tudo irá para lá.",
-    doubt: "Pelas contas, a doença e a visita foram antes do cerco dos assírios. A Bíblia conta depois, e aqui segue a ordem do texto.",
+    doubt: "A Bíblia conta a doença depois do cerco, mas ela parece ter vindo antes: Deus ainda promete livrar a cidade (Is 38.6), e Ezequias ainda tem os tesouros que depois entregou aos assírios (2Rs 18.15). Por isso ela entra aqui.",
   },
   consolo: {
     story: "Consolem o meu povo. Deus promete trazer os exilados de volta, cita Ciro pelo nome e fala do Servo que leva o pecado de muitos (Is 53), que o Novo Testamento reconhece em Jesus.",
     doubt: "A leitura conservadora entende que Isaías escreveu o livro todo, por volta de 700 a.C., anunciando o futuro, e o Novo Testamento cita as duas partes como dele. Muitos estudiosos atribuem de 40 em diante a outro profeta, no exílio.",
   },
-  "novos-ceus": { story: "Um convite a todos os povos, um chamado à justiça de verdade e a promessa de novos céus e nova terra. Jesus lê o capítulo 61 em Nazaré e diz: hoje se cumpriu (Lc 4)." },
-  manasses: { story: "Manassés é o pior dos reis de Judá: enche o templo de ídolos. Preso pelos assírios, ele se humilha, e Deus o ouve. O estrago no povo, porém, fica." },
+  "novos-ceus": {
+    story: "Um convite a todos os povos, um chamado à justiça de verdade e a promessa de novos céus e nova terra. Jesus lê o capítulo 61 em Nazaré e diz: hoje se cumpriu (Lc 4).",
+    skeptic: "Isaías 64.10-11 fala do templo já queimado, o que aconteceu em 586 a.C. Por isso, muitos estudiosos pensam que estes capítulos vêm de discípulos ou continuadores de Isaías, depois do exílio. Outros leem ali uma visão do futuro.",
+  },
+  manasses: {
+    story: "Manassés é o pior dos reis de Judá: enche o templo de ídolos. Preso pelos assírios, ele se humilha, e Deus o ouve. O estrago no povo, porém, fica.",
+    skeptic: "Só Crônicas conta a prisão e o arrependimento (2Cr 33.11-13), e Reis ainda culpa Manassés pela queda (2Rs 23.26). Alguns historiadores acham que Crônicas quis explicar um reinado tão longo. Outros notam que Reis manda buscar o resto em outra fonte (2Rs 21.17).",
+  },
   judite: {
     story: "Uma viúva corajosa salva a sua cidade de um general inimigo.",
     doubt: "Está nas Bíblias católicas e não faz parte do cânon protestante. A história mistura épocas diferentes, e muitos estudiosos, inclusive católicos, a leem como narrativa de ensino, escrita por volta de 100 a.C.",
@@ -186,7 +229,10 @@ export const STORIES: Record<string, Story> = {
     story: "Cem anos depois de Jonas, Nínive voltou à crueldade. Naum anuncia o fim dela, que chega em 612 a.C.",
     doubt: "O livro fala da queda de Tebas, em 663 a.C., como passado. Então ele é de entre 663 e 612 a.C.",
   },
-  josias: { story: "Na reforma do templo, acham o livro da Lei. Josias rasga as roupas, renova a aliança e limpa a terra de ídolos. Sofonias e o jovem Jeremias pregam nesses anos." },
+  josias: {
+    story: "Sofonias e o jovem Jeremias pregam no reinado de Josias. Na reforma do templo, acham o livro da Lei. O rei rasga as roupas, renova a aliança e limpa a terra de ídolos.",
+    skeptic: "Muitos historiadores acham que o livro achado era uma forma de Deuteronômio, que pede um só lugar de culto (Dt 12), e que boa parte dele foi escrita perto dessa época. Outros o veem como a antiga Lei de Moisés: Ezequias já tinha feito reforma parecida (2Rs 18.22).",
+  },
   jeremias: {
     story: "Morto Josias, tudo volta atrás. No portão do templo, Jeremias avisa que o prédio não salva ninguém, e quase é morto. Ele chora pelo povo e pela própria missão.",
     doubt: "O livro de Jeremias não está em ordem de data. Aqui os capítulos foram reorganizados pelos reis que ele cita, e os que não citam nenhum, como de 7 a 20, são aproximados.",
@@ -199,13 +245,14 @@ export const STORIES: Record<string, Story> = {
   daniel: {
     story: "Em 605 a.C., Daniel e os amigos são levados para a Babilônia. Eles não se curvam, nem diante da fornalha, e o rei mais poderoso do mundo aprende quem governa.",
     doubt: "A leitura conservadora põe o livro no século 6 a.C., com Daniel como autor. Muitos estudiosos o datam de cerca de 165 a.C., porque descreve em detalhe os reinos que vieram depois.",
+    skeptic: "Daniel 1.1 fala do terceiro ano de Jeoaquim, e Jeremias 25.1 diz que o primeiro ano de Nabucodonosor foi o quarto de Jeoaquim. Há quem veja um erro de data. Outros respondem que Babilônia e Judá contavam os anos de reinado de modos diferentes.",
   },
-  levados: { story: "Em 597 a.C., o rei Joaquim e dez mil pessoas são levados. Jeremias escreve aos exilados: façam casas, orem pela cidade, eu sei os planos que tenho para vocês." },
+  levados: { story: "Joaquim, também chamado Jeconias, é filho do rei Jeoaquim. Em 597 a.C., ele e dez mil pessoas são levados, e Zedequias fica no trono. Jeremias escreve aos exilados: façam casas e orem pela cidade." },
   ezequiel: { story: "Na Babilônia, o sacerdote Ezequiel vê a glória de Deus sobre rodas. Com gestos e parábolas, mostra que Jerusalém vai cair, e vê a glória sair do templo." },
-  cerco: { story: "Com a cidade cercada, Jeremias é preso como traidor. Nesses dias, ele compra um campo e anuncia a nova aliança, com a lei escrita no coração (Jr 31.31)." },
+  cerco: { story: "Com a cidade cercada, Jeremias é preso e compra um campo, sinal de que Deus trará o povo de volta. Ele anuncia a nova aliança: lei no coração e pecados perdoados (Jr 31.31-34). Jesus a sela com o seu sangue (Lc 22.20)." },
   "ez-nacoes": {
     story: "As nações que se alegraram com a queda de Judá também serão julgadas, de Tiro ao Egito.",
-    doubt: "Ezequiel põe data em quase tudo. Aqui os capítulos ficam juntos, mas algumas mensagens ao Egito são de anos mais tarde.",
+    doubt: "Ezequiel põe data em quase tudo. Os capítulos 29 a 31 têm mensagens de pouco antes da queda, e Ez 29.17 é de uns 16 anos depois dela. Como os capítulos ficam inteiros, eles entram juntos aqui.",
   },
   "queda-juda": {
     story: "O muro cede, o templo é queimado, e o povo vai para o exílio. Parece o fim da promessa, mas 2 Reis termina com um filho de Davi vivo, comendo à mesa do rei.",
@@ -224,22 +271,28 @@ export const STORIES: Record<string, Story> = {
     story: "Depois da queda, a mensagem muda: Deus mesmo será o pastor, dará um coração novo e fará viver um vale de ossos secos. No fim, um templo de onde sai um rio.",
     doubt: "O templo de 40 a 48 nunca foi construído assim. Uns esperam um templo futuro, e outros, como muitos reformados, leem uma figura da presença de Deus com o seu povo, que termina em Apocalipse 21 e 22.",
   },
-  baruc: { story: "Uma oração de arrependimento e palavras de consolo, ligadas ao secretário de Jeremias.", doubt: "Está nas Bíblias católicas e não faz parte do cânon protestante. Costuma ser datado de séculos depois de Baruc." },
+  baruc: {
+    story: "Uma oração de arrependimento e palavras de consolo, ligadas ao secretário de Jeremias.",
+    doubt: "Está nas Bíblias católicas e não faz parte do cânon protestante. Costuma ser datado de séculos depois de Baruc.",
+  },
   rios: {
     story: "Como cantar ao Senhor em terra estranha? São salmos de saudade, de perguntas e de espera.",
     doubt: "Só o Salmo 137 fala claramente do exílio. Os outros combinam com ele pelo tema, e podem ser de outra derrota.",
   },
   imperios: {
-    story: "Daniel vê quatro impérios passarem e um Filho do Homem receber um reino sem fim. A Babilônia cai em uma noite, em 539 a.C., e ele sai vivo da cova dos leões.",
-    doubt: "Os capítulos 7 e 8 são de antes do 5, pelas datas que o próprio livro dá. Quem foi Dario, o medo, é discutido: pode ser outro nome de Ciro ou o governador que ele nomeou.",
+    story: "Daniel vê quatro impérios passarem e um Filho do Homem receber um reino sem fim: Jesus diz que é ele (Mc 14.62). A Babilônia cai em uma noite, em 539 a.C., e Daniel sai vivo da cova dos leões.",
+    doubt: "Os capítulos 7 e 8 são de antes do 5, pelas datas do livro. Dario, o medo, pode ser Ciro ou um governador dele. As setenta semanas (Dn 9): muitos reformados as veem cumpridas na primeira vinda de Cristo, e outros cristãos deixam a última para o futuro.",
   },
   volta: {
     story: "Em 538 a.C., Ciro deixa os judeus voltarem, como Isaías disse. Eles refazem o altar e lançam a base do templo, entre choro e gritos de alegria.",
     doubt: "Os salmos 85, 107 e 126 falam de uma volta, sem dizer qual. O retorno da Babilônia é a leitura mais comum.",
   },
-  "visao-final": { story: "Já velho, Daniel vê as guerras dos reis que virão e ouve sobre a ressurreição: muitos dos que dormem no pó acordarão." },
+  "visao-final": {
+    story: "Já velho, Daniel vê as guerras dos reis que virão e ouve sobre a ressurreição: muitos dos que dormem no pó acordarão.",
+    skeptic: "Daniel 11 segue de perto as guerras gregas até a profanação do templo (11.31), em 167 a.C. Muitos historiadores concluem que o livro foi escrito nesses anos. Outros veem profecia, e leem o fim do capítulo (11.36-45) como um rei ainda futuro.",
+  },
   "segundo-templo": {
-    story: "A obra para por quase vinte anos. Ageu e Zacarias animam o povo, e o templo fica pronto em 516 a.C. Os salmos de 113 a 118 eram cantados na Páscoa, e provavelmente foram o hino da última ceia (Mt 26.30).",
+    story: "A obra para por uns dezesseis anos. Ageu e Zacarias animam o povo, e o templo fica pronto por volta de 515 a.C. Os salmos de 113 a 118 eram cantados na Páscoa, e provavelmente foram o hino da última ceia (Mt 26.30).",
     doubt: "Os salmos deste trecho não têm data. Ficam aqui porque eram cantados nas festas do templo. O capítulo 4 de Esdras também cita oposições de reis posteriores.",
   },
   "rei-humilde": {
@@ -249,6 +302,7 @@ export const STORIES: Record<string, Story> = {
   ester: {
     story: "Uma jovem judia vira rainha da Pérsia e arrisca a vida para salvar o povo. O nome de Deus não aparece, mas a mão dele está em cada coincidência.",
     doubt: "Assuero costuma ser identificado como Xerxes I, o que põe a história por volta de 480 a.C., entre os capítulos 6 e 7 de Esdras.",
+    skeptic: "Ester 2.5-6 pode pôr Mordecai entre os exilados de 597 a.C., mais de cem anos antes de Xerxes. Por pontos assim, muitos historiadores leem o livro como conto com fundo persa real. Outros entendem que o exilado era Quis, bisavô dele.",
   },
   esdras: {
     story: "Cerca de 458 a.C., Esdras chega com a Lei e chama o povo de volta à aliança. O Salmo 119, o maior da Bíblia, é um canto de amor à Palavra.",
@@ -263,19 +317,29 @@ export const STORIES: Record<string, Story> = {
     story: "O culto esfriou, e Deus pergunta pelo coração. O Antigo Testamento termina esperando: virá um mensageiro para preparar o caminho.",
     doubt: "Não há data no livro. Os problemas são os mesmos do tempo de Neemias, por isso cerca de 430 a.C.",
   },
-  siraque: { story: "Conselhos de um mestre de Jerusalém, parecidos com Provérbios.", doubt: "Está nas Bíblias católicas e não faz parte do cânon protestante. Foi escrito por volta de 180 a.C." },
+  siraque: {
+    story: "Conselhos de um mestre de Jerusalém, parecidos com Provérbios.",
+    doubt: "Está nas Bíblias católicas e não faz parte do cânon protestante. Foi escrito por volta de 180 a.C.",
+  },
   macabeus: {
     story: "Um rei grego profana o templo, e a família dos macabeus se levanta. O templo é purificado em 164 a.C., origem da festa da Dedicação (Jo 10.22).",
     doubt: "Estão nas Bíblias católicas e não fazem parte do cânon protestante. Mesmo assim, os protestantes os usam como fonte de história, principalmente o primeiro.",
   },
-  sabedoria: { story: "Um elogio à sabedoria, escrito para judeus que viviam entre gregos.", doubt: "Está nas Bíblias católicas e não faz parte do cânon protestante. Leva o nome de Salomão, mas foi escrito em grego, provavelmente no século 1 a.C." },
-  natal: {
-    story: "Depois de séculos de espera, anjos falam a Zacarias, a Maria e a José. O filho de Davi nasce em Belém, e pastores e magos vão vê-lo.",
-    doubt: "Jesus nasceu antes da morte de Herodes, que costuma ser datada de 4 a.C. Por isso, cerca de 6 a 4 a.C.: o calendário foi calculado errado séculos depois.",
+  sabedoria: {
+    story: "Um elogio à sabedoria, escrito para judeus que viviam entre gregos.",
+    doubt: "Está nas Bíblias católicas e não faz parte do cânon protestante. Leva o nome de Salomão, mas foi escrito em grego, provavelmente no século 1 a.C.",
   },
-  batismo: { story: "João Batista chama ao arrependimento e batiza Jesus. O Pai fala, o Espírito desce, e no deserto Jesus vence onde Adão e Israel caíram." },
+  natal: {
+    story: "Uns 400 anos depois de Malaquias, Roma manda, e Herodes é rei na Judeia. Maria, virgem, engravida pelo Espírito Santo. Em Belém nasce Jesus, filho de Davi e Deus conosco, que salvará o seu povo dos pecados (Mt 1.21-23).",
+    doubt: "Jesus nasceu antes da morte de Herodes, que costuma ser datada de 4 a.C. Por isso, cerca de 6 a 4 a.C.: o calendário foi calculado errado séculos depois.",
+    skeptic: "Em Lucas, a família já mora em Nazaré e volta para lá depois de ir ao templo. Em Mateus, foge de Belém para o Egito e só então vai a Nazaré. Muitos estudiosos veem duas tradições separadas. Outros as encaixam numa só sequência.",
+  },
+  batismo: {
+    story: "João Batista chama ao arrependimento e batiza Jesus. O Pai fala, o Espírito desce, e no deserto Jesus vence onde Adão e Israel caíram.",
+    skeptic: "Nenhum dos quatro Evangelhos diz no texto o nome do autor: os nomes vêm da tradição da igreja antiga. Lucas conta que usou relatos anteriores (Lc 1.1-3). Para a maioria dos estudiosos, Marcos veio primeiro, e Mateus e Lucas o usaram.",
+  },
   sinais: {
-    story: "Água vira vinho em Caná. Nicodemos ouve que é preciso nascer de novo, e uma samaritana encontra a água viva.",
+    story: "Voltamos um pouco: João Batista ainda não tinha sido preso (Jo 3.24), embora Mateus e Lucas já tenham contado. Água vira vinho em Caná, Nicodemos ouve que é preciso nascer de novo, e uma samaritana encontra a água viva.",
     doubt: "João conta uma limpeza do templo aqui, no começo, e os outros três, na última semana. Podem ter sido duas, ou João pôs a cena antes por causa do tema.",
   },
   galileia: {
@@ -299,17 +363,17 @@ export const STORIES: Record<string, Story> = {
     doubt: "Lucas dá poucas pistas de lugar e de tempo aqui. A viagem pode reunir ensinos de momentos diferentes.",
   },
   lazaro: { story: "Eu sou a ressurreição e a vida. Lázaro sai do túmulo, e os líderes decidem matar Jesus. Em Jericó, a salvação entra na casa de Zaqueu." },
-  ramos: { story: "Montado em um jumentinho, Jesus entra como rei. Ele limpa o templo, responde às armadilhas e chora pela cidade." },
+  ramos: { story: "A entrada que Lucas 19 já contou, agora pelos outros três: montado em um jumentinho, Jesus chega como rei. Ele limpa o templo, responde às armadilhas dos líderes e lamenta por Jerusalém (Mt 23.37)." },
   oliveiras: {
     story: "Os discípulos admiram o templo, e Jesus diz que não ficará pedra sobre pedra. Ele manda vigiar: ninguém sabe o dia nem a hora.",
     doubt: "O templo caiu em 70 d.C. Os cristãos discordam sobre quanto do sermão fala disso e quanto fala da volta de Cristo.",
   },
   ceia: {
-    story: "Jesus lava os pés dos discípulos, parte o pão como o seu corpo e promete o Espírito. Ora por eles e pelos que ainda vão crer. No jardim, aceita o cálice.",
+    story: "Mateus, Marcos e Lucas contam a noite toda: a ceia, o jardim, a prisão e Pedro negando Jesus. Depois, João 13 volta à mesa: Jesus lava os pés dos discípulos, promete o Espírito e ora por eles e por nós.",
     doubt: "Mateus, Marcos e Lucas mostram a ceia como a da Páscoa. João parece pôr a Páscoa no dia seguinte, e há várias explicações para isso.",
   },
   cruz: {
-    story: "Inocente, Jesus é condenado, e morre no lugar de pecadores. O véu do templo se rasga, e ele diz: está consumado.",
+    story: "Inocente, Jesus é condenado e morre no lugar de pecadores. Ele diz: está consumado, e entrega o espírito. O véu do templo se rasga de alto a baixo: por ele, o caminho até Deus está aberto (Hb 10.19-20).",
     doubt: "As duas datas mais defendidas são abril de 30 e abril de 33 d.C.",
   },
   ressurreicao: {
@@ -322,8 +386,8 @@ export const STORIES: Record<string, Story> = {
     doubt: "A conversão de Paulo é posta entre 31 e 37 d.C., conforme a data da cruz e as contas de Gálatas 1 e 2.",
   },
   tiago: {
-    story: "Fé de verdade aparece: na prova, na língua, no cuidado com o pobre.",
-    doubt: "O autor costuma ser identificado como o irmão de Jesus, morto por volta de 62 d.C. Muitos o consideram um dos primeiros livros do Novo Testamento, de 45 a 49 d.C., e outros o põem mais tarde.",
+    story: "Não é o Tiago morto em Atos 12, que era irmão de João. Este costuma ser visto como o irmão de Jesus, líder em Jerusalém. Ele escreve a crentes espalhados: a fé de verdade aparece na prova, na língua e no cuidado com o pobre.",
+    doubt: "Tiago 2.24 parece contradizer Gálatas 2.16. A leitura protestante mais comum: Paulo fala de como Deus nos aceita, só pela fé; Tiago, de como a fé verdadeira aparece, nas obras. Muitos datam a carta de 45 a 49 d.C., e outros a põem mais tarde.",
   },
   viagem1: {
     story: "Paulo e Barnabé levam o evangelho a Chipre e à Galácia. Quando alguém exige a circuncisão, Paulo escreve: a pessoa é justificada pela fé em Cristo.",
@@ -332,34 +396,42 @@ export const STORIES: Record<string, Story> = {
   viagem2: {
     story: "O concílio de Jerusalém confirma: a salvação é pela graça. Paulo chega à Europa, e de Corinto escreve aos tessalonicenses sobre a volta de Cristo.",
     doubt: "Uma inscrição em Delfos data o governador Gálio (At 18.12) de cerca de 51 d.C. É ela que ajuda a acertar as datas de Paulo.",
+    skeptic: "Muitos estudiosos acham que Gálatas 2.1-10 conta esta mesma reunião de Atos 15, vista por Paulo. Outros a ligam à visita de Atos 11.30, anterior. As duas narrativas têm diferenças: Gálatas não cita a carta com as regras de Atos 15.",
   },
-  efeso: { story: "Em Éfeso por quase três anos, Paulo escreve a uma igreja dividida: o amor é o maior. Depois, abre o coração: o poder de Deus se aperfeiçoa na fraqueza." },
+  efeso: {
+    story: "Em Éfeso por quase três anos, Paulo escreve a uma igreja dividida: o amor é o maior. Depois, abre o coração: o poder de Deus se aperfeiçoa na fraqueza.",
+    skeptic: "Paulo cita uma carta anterior a 1 Coríntios (1Co 5.9) e outra escrita com lágrimas (2Co 2.4). O tom muda tanto em 2 Coríntios 10 que muitos estudiosos veem ali outra carta, juntada depois. Outros pensam que ele recebeu notícias novas.",
+  },
   romanos: { story: "De Corinto, por volta de 57 d.C., Paulo explica o evangelho do começo ao fim: todos pecaram, e Deus justifica de graça quem crê. Foi lendo Romanos que Lutero entendeu a justiça de Deus." },
   preso: { story: "Paulo se despede dos presbíteros de Éfeso e sobe a Jerusalém sabendo que será preso. Diante da multidão, conta como Jesus o encontrou." },
   roma: { story: "Dois anos preso em Cesareia, um naufrágio em Malta, e enfim Roma. Atos termina com Paulo ensinando sem impedimento." },
   prisao: {
-    story: "Preso, Paulo escreve sobre a grandeza de Cristo, a igreja como corpo dele e a alegria em qualquer situação. Filemom recebe de volta Onésimo, agora como irmão.",
+    story: "Preso, Paulo escreve sobre a grandeza de Cristo, a igreja como corpo dele e a alegria em qualquer situação. A Filemom, pede que receba Onésimo, o escravo que tinha saído de casa, não mais como escravo, mas como irmão.",
     doubt: "A posição mais comum é Roma, de 60 a 62 d.C. Outros pensam em Cesareia ou em Éfeso. Alguns estudiosos duvidam que Efésios e Colossenses sejam de Paulo, embora as duas cartas digam que são.",
   },
   pastorais: {
     story: "Como cuidar da igreja: sã doutrina, bons líderes, vida coerente.",
     doubt: "As viagens citadas não cabem em Atos. A explicação tradicional é que Paulo foi solto e viajou de novo, entre 62 e 65 d.C. Muitos estudiosos atribuem as cartas a um discípulo dele.",
   },
-  pedro1: { story: "A igrejas espalhadas e maltratadas, Pedro lembra a esperança viva: Cristo sofreu primeiro, e vocês são povo de Deus." },
+  pedro1: {
+    story: "A igrejas espalhadas e maltratadas, Pedro lembra a esperança viva: Cristo sofreu primeiro, e vocês são povo de Deus.",
+    skeptic: "A carta tem grego apurado, e Atos 4.13 diz que Pedro era homem sem instrução. Alguns estudiosos pensam que um discípulo a escreveu em nome dele. Outros notam que ele contou com a ajuda de Silvano (1Pe 5.12). Babilônia deve ser Roma.",
+  },
   hebreus: {
     story: "Jesus é maior que os anjos, que Moisés e que os sacerdotes. O sacrifício dele foi uma vez para sempre. Por isso, corram olhando para ele.",
     doubt: "Ninguém sabe quem escreveu. Já se pensou em Paulo, Barnabé, Apolo e Lucas. Como fala dos sacrifícios sem citar o fim do templo, muitos o datam de antes de 70 d.C.",
   },
   despedidas: {
     story: "Combati o bom combate, escreve Paulo perto da morte. Pedro também se despede, e Judas pede que se lute pela fé.",
-    doubt: "A tradição põe a morte de Paulo e de Pedro em Roma, entre 64 e 68 d.C. A autoria de 2 Pedro é a mais discutida do Novo Testamento. Ela e Judas se parecem muito, e não se sabe qual veio antes.",
+    doubt: "A tradição põe a morte de Paulo e de Pedro em Roma, entre 64 e 68 d.C. Muitos estudiosos duvidam que 2 Pedro seja dele, mas a carta leva o seu nome e diz que ele viu a glória de Jesus no monte (2Pe 1.1, 16-18). Ela e Judas se parecem, e não se sabe qual veio antes.",
   },
   "cartas-joao": {
-    story: "Deus é luz, e Deus é amor. Quem é dele anda na verdade e ama o irmão.",
+    story: "Deus é luz, e Deus é amor: ele nos amou primeiro e enviou o Filho para pagar pelos nossos pecados (1Jo 4.10). Quem crê confessa o pecado, anda na verdade, ama o irmão e pode ter certeza da vida eterna (1Jo 5.13).",
     doubt: "A data mais aceita é entre 85 e 95 d.C., em Éfeso. A segunda e a terceira cartas são de alguém que se chama só de presbítero, e a tradição entende que é João.",
   },
   apocalipse: {
     story: "Exilado em Patmos, João vê o Cordeiro que venceu. Os impérios caem, a morte morre, e Deus mora com o seu povo: faço novas todas as coisas.",
     doubt: "A data mais aceita é cerca de 95 d.C. Alguns defendem antes de 70. Também há leituras diferentes do milênio, e entre os reformados são comuns a amilenista, a pós-milenista e a pré-milenista histórica.",
+    skeptic: "O autor se chama só João, servo e irmão (Ap 1.1, 9), e não apóstolo. Como o grego é bem diferente do quarto Evangelho, muitos estudiosos pensam em outro João, profeta conhecido das igrejas da Ásia. A tradição antiga aponta o apóstolo.",
   },
 };

@@ -1132,6 +1132,10 @@ progress.thick { height: .55rem; margin: 0; }
 .portion .button { margin-top: .5rem; min-width: 0 !important; }
 .plan-card > a { display: flex; align-items: center; gap: .3rem; text-decoration: none; }
 .plan-card > a svg { width: 1rem; color: var(--soft); }
+.plan-rows { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
+.plan-rows a { display: grid; gap: .3rem; text-decoration: none; overflow-wrap: anywhere; }
+.plan-rows a > span { display: grid; line-height: 1.4; }
+.plan-rows small { color: var(--soft); }
 .plans { display: grid; gap: .9rem; }
 .plans .card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .plans .card > span:first-child { display: grid; line-height: 1.4; overflow-wrap: anywhere; }
@@ -1207,6 +1211,9 @@ progress.thick { height: .55rem; margin: 0; }
 .runs button:disabled { cursor: default; }
 .debate { padding: .8rem 1rem; border: 1.5px dashed var(--field); border-radius: 1rem; font-size: .92rem; }
 .debate p { color: var(--soft); }
+.debate.skeptic { border: 0; background: color-mix(in srgb, currentColor 9%, transparent); border-top-left-radius: .25rem; }
+.debate.skeptic b { display: flex; align-items: center; gap: .4rem; }
+.debate.skeptic svg { width: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .map-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .start-now { display: grid; gap: .7rem; }
 @media (min-width: 56rem) { .branches { padding-right: 0; } .map-section { width: 100%; max-width: 48rem; justify-self: center; } }

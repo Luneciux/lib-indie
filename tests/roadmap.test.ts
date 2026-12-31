@@ -80,7 +80,7 @@ test("na ordem dos acontecimentos entra cada capítulo da Bíblia, uma vez só",
   expect(new Set(keys).size).toBe(keys.length);
   expect([...keys].sort()).toEqual(chaptersOf(all).map((c) => `${c.book} ${c.chapter}`).sort());
   const at = (key: string) => keys.indexOf(key);
-  for (const [before, after] of [["gn 11", "jo 1"], ["jo 42", "gn 12"], ["1sm 19", "sl 59"], ["2sm 12", "sl 51"], ["sl 51", "1rs 1"], ["2rs 25", "lm 1"], ["ed 6", "et 1"], ["at 18", "1ts 1"], ["1ts 1", "at 28"]]) expect(at(before!)).toBeLessThan(at(after!));
+  for (const [before, after] of [["gn 11", "jo 1"], ["jo 42", "gn 12"], ["1sm 19", "sl 59"], ["2sm 12", "sl 51"], ["sl 51", "1rs 1"], ["2rs 25", "lm 1"], ["ed 6", "et 1"], ["at 18", "1ts 1"], ["1ts 1", "at 28"], ["1rs 1", "1cr 29"], ["1cr 29", "1rs 2"], ["jz 21", "jz 3"], ["jr 1", "2rs 22"], ["is 39", "2rs 18"], ["2rs 18", "2rs 19"], ["jr 39", "ez 33"], ["ez 24", "2rs 25"], ["2rs 25", "ez 25"]]) expect(at(before!)).toBeLessThan(at(after!));
   expect(keys.at(-1)).toBe("ap 22");
 });
 

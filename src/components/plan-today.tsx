@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { finishPlanBook, setPlanPage } from "@/app/actions";
 import { momentOf } from "@/lib/bible-timeline";
-import { formatDay } from "@/lib/dates";
+import { addDays, formatDay } from "@/lib/dates";
 import { readyPlan } from "@/lib/ready-plans";
-import type { PlanView } from "@/lib/roadmaps";
+import { isOver, type PlanView } from "@/lib/roadmaps";
 import { ActionForm } from "./action-form";
 import { ChapterChips } from "./chapter-chips";
 import { Passages } from "./passages";
@@ -112,18 +112,56 @@ export const PageForms = ({ book, goal }: { book: Item; goal?: number }) => (
   </>
 );
 
-/** Na tela inicial: a leitura de hoje de cada plano que já começou. */
+const hasToday = (p: PlanView) =>
+  p.today >= p.startsOn && ((p.passages ? p.passages.today.length : p.bible?.today.length) || p.books?.portions.length);
+
+const waitingFor = (p: PlanView) =>
+  p.today < p.startsOn
+    ? `Começa ${p.startsOn === addDays(p.today, 1) ? "amanhã" : `em ${formatDay(p.startsOn)}`}`
+    : p.bible?.rest || p.books?.rest
+      ? "Hoje é seu dia de descanso"
+      : "Nada para ler hoje";
+
+/** Na tela inicial, todos os planos em andamento: os que têm leitura hoje, abertos, e os outros em uma linha. */
 export function PlansToday({ plans }: { plans: PlanView[] }) {
-  const active = plans.filter((p) => p.today >= p.startsOn && ((p.passages ? p.passages.today.length > 0 : p.bible && p.bible.today.length > 0) || (p.books && p.books.portions.length > 0)));
-  return active.map((p) => (
-    <section key={p.id} className="card plan-card">
-      <Link href={`/planos/${p.id}`}>
-        <h2>{p.name}</h2>
-        <svg viewBox="0 0 24 24" aria-hidden>
-          <path d="M9 5l7 7-7 7" />
-        </svg>
-      </Link>
-      <PlanToday plan={p} brief />
-    </section>
-  ));
+  const active = plans.filter((p) => hasToday(p) || !isOver(p));
+  const others = active.filter((p) => !hasToday(p));
+  return (
+    <>
+      {active.filter(hasToday).map((p) => (
+        <section key={p.id} className="card plan-card">
+          <Link href={`/planos/${p.id}`}>
+            <h2>{p.name}</h2>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+          <PlanToday plan={p} brief />
+        </section>
+      ))}
+      {others.length > 0 && (
+        <section className="card plan-card">
+          <Link href="/planos">
+            <h2>{others.length < active.length ? "Outros planos" : others.length === 1 ? "Seu plano" : "Seus planos"}</h2>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+          <ul className="plan-rows">
+            {others.map((p) => (
+              <li key={p.id}>
+                <Link href={`/planos/${p.id}`}>
+                  <span>
+                    <b>{p.name}</b>
+                    <small>{waitingFor(p)}</small>
+                  </span>
+                  <progress value={(p.books?.read ?? 0) + (p.bible?.done ?? 0)} max={(p.books?.total ?? 0) + (p.bible?.total ?? 0) || 1} aria-label={`Quanto de ${p.name} já foi`} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
 }

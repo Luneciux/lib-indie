@@ -8,7 +8,7 @@ export type MapState = "falta" | "hoje" | "lido";
 export type MapChapter = { chapter: number; state: MapState; /** Está na leitura de hoje. */ due: boolean };
 /** Capítulos seguidos do mesmo livro. */
 export type MapRun = { book: string; name: string; chapters: MapChapter[] };
-export type MapMoment = { id: string; title: string; story?: string; doubt?: string; runs: MapRun[]; done: number; total: number };
+export type MapMoment = { id: string; title: string; story?: string; doubt?: string; skeptic?: string; runs: MapRun[]; done: number; total: number };
 export type MapEra = { id: string; title: string; when?: string; tone: Era["tone"]; moments: MapMoment[]; done: number; total: number };
 
 /** Para quem lê na ordem da Bíblia: os livros agrupados como no índice. */

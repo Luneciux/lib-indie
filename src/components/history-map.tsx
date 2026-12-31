@@ -114,6 +114,17 @@ function Branch({ moment: m, isOpen, onToggle, marking, mark }: { moment: MapMom
               <p>{m.doubt}</p>
             </aside>
           )}
+          {m.skeptic && (
+            <aside className="debate skeptic">
+              <b>
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  <path d="M4 5h16v11h-8.5L7 20v-4H4z" />
+                </svg>
+                O cético comenta
+              </b>
+              <p>{m.skeptic}</p>
+            </aside>
+          )}
         </div>
       )}
     </div>

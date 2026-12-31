@@ -126,7 +126,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
             <details>
               <summary>De onde vem esta ordem</summary>
               <p className="hint">
-                A sequência foi montada para este app e comparada com planos cronológicos conhecidos. As explicações seguem uma leitura conservadora, próxima da tradição batista reformada, e as datas são aproximadas. Quando há mais de uma posição séria, o momento traz O que se discute.
+                A sequência foi montada para este app e comparada com planos cronológicos conhecidos. As explicações seguem uma leitura conservadora, próxima da tradição batista reformada, e as datas são aproximadas. Quando há mais de uma posição séria, o momento traz O que se discute, e O cético comenta mostra o que muitos estudiosos diriam. Os textos foram escritos e revisados com IA.
               </p>
             </details>
           )}
