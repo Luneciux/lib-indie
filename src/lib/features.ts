@@ -79,6 +79,7 @@ export const FEATURES: FeatureGroup[] = [
       { title: "Platina", text: "Leia todos os capítulos da meta e passe nos quizzes para platinar o livro.", href: "/leitura#badges" },
       { title: "Nível e XP", text: "Dia lido, meta batida, capítulo e livro terminado dão XP. No perfil, a medalha vai do bronze ao diamante, e um foguinho mostra os dias seguidos.", href: "/perfil" },
       { title: "Badges", text: "São mais de trinta tipos: sequência, livros, quizzes, voltar a ler, terminar uma saga, emprestar e até não gostar de um livro.", href: "/perfil#badges" },
+      { title: "Badges do ano", text: "São 50 coisas para fazer de janeiro a dezembro, de ler em uma cafeteria a terminar 12 livros. A lembrança de cada uma só você vê, e em janeiro recomeça.", href: "/perfil/ano" },
       { title: "Seu ano em quadradinhos", text: "Um por dia, mais forte quanto mais você lê.", href: "/leitura" },
       { title: "Modo concentração", text: "Um pomodoro para ler, que continua contando com o app fechado.", href: "/leitura/foco" },
       { title: "Tempo por página", text: "Cronometre algumas páginas e veja quantas horas e quantos dias o livro inteiro leva no seu ritmo. Só você vê.", href: "/leitura/ritmo" },

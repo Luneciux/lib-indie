@@ -295,6 +295,13 @@
       "when": 1798736846047,
       "tag": "0041_duelos_do_leitor",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798741233935,
+      "tag": "0042_badges_do_ano",
+      "breakpoints": true
     }
   ]
 }

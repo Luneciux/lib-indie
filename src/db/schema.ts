@@ -977,6 +977,23 @@ export const pageTiming = pgTable(
   (t) => [index("page_timing_user_idx").on(t.userId, t.bookId), check("page_timing_amounts", sql`${t.seconds} > 0 and ${t.pages} > 0`)],
 );
 
+/** Badges do ano que a própria pessoa marcou como feitas (year-badges.ts). As que o app percebe sozinho não entram aqui. */
+export const yearMark = pgTable(
+  "year_mark",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    badge: text("badge").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    /** Lembrança que só a pessoa vê. */
+    note: text("note").notNull().default(""),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.year, t.badge] })],
+);
+
 /** Livros novos cuja relação com a Bíblia o Claude pesquisa fora do app. Cada obra é pesquisada uma vez, tenha relação ou não. */
 export const bibleResearch = pgTable("bible_research", {
   /** Título e autor (researchKey). */

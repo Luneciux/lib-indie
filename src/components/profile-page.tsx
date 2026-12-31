@@ -5,10 +5,12 @@ import { getDb } from "@/db";
 import { getProfile, getProfileEssays } from "@/lib/profile";
 import { getActivity } from "@/lib/profile-activity";
 import { showsBible } from "@/lib/taste";
+import { getYearBadges } from "@/lib/year-marks";
 import { Avatar } from "./avatar";
 import { BadgeGrid, BadgesToWin } from "./badge-grid";
 import { EssayList } from "./essay-list";
 import { LevelTile } from "./level-tile";
+import { Medal } from "./medal";
 import { MoreList } from "./more-list";
 import { BookOf, KINDS } from "./person-books";
 import { ProfileEditor } from "./profile-editor";
@@ -17,6 +19,7 @@ import { Screen } from "./screen";
 import { Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
 import { StreakFire } from "./streak-fire";
+import { YearDone, YearProgress } from "./year-badges";
 import { YearSquares } from "./year-squares";
 
 const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
@@ -33,7 +36,8 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
   const db = getDb();
   const p = await getProfile(db, viewerId, id);
   if (!p) notFound();
-  const [game, essays] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p)]);
+  const [game, essays, year] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p), getYearBadges(db, id, { family: !p.isFriend })]);
+  const yearDone = year.badges.filter((b) => b.done);
   const first = p.name.split(" ")[0]!;
   const numbers = [
     game.challenges > 0 && { label: game.challenges === 1 ? "disputa" : "disputas", value: game.challenges },
@@ -139,6 +143,29 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
             </Link>
           )}
         </YearSquares>
+      )}
+
+      {(p.isMe || yearDone.length > 0) && (
+        <section className="card year-progress">
+          <h2>Badges de {year.year}</h2>
+          <YearProgress of={year} />
+          {yearDone.length > 0 && (
+            <span className="year-medals">
+              {yearDone.slice(0, 6).map((b) => (
+                <Medal key={b.id} icon={b.icon} tone={b.tone} />
+              ))}
+            </span>
+          )}
+          {p.isMe ? (
+            <Link href="/perfil/ano" className="button quiet">
+              Ver as {year.badges.length} do ano
+            </Link>
+          ) : (
+            <Sheet title={`O ano de ${first}`} trigger="Ver quais" triggerClass="button quiet">
+              <YearDone badges={yearDone} />
+            </Sheet>
+          )}
+        </section>
       )}
 
       {(p.isMe || game.won > 0) && (

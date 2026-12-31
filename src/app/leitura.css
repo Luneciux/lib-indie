@@ -401,3 +401,21 @@ body:has(.focus) { background: #0f0f11; }
 
 .medal { transition: scale .2s; }
 .badge-tile:active .medal { scale: .92; }
+
+/* Badges do ano: uma linha para cada coisa a fazer. */
+.year-progress .xp-bar { height: .8rem; }
+.year-progress > small { font-size: .95rem; }
+.year-badges { display: grid; gap: .6rem; }
+.year-badge { width: 100%; height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .9rem; padding: .8rem 1rem .8rem .8rem; border: 1px solid var(--line); border-radius: 1.3rem; background: var(--glass); line-height: 1.3; text-align: left; cursor: pointer; }
+.year-badge .medal { width: 3.2rem; height: 3.2rem; }
+.year-badge > span:nth-child(2) { display: grid; gap: .1rem; }
+.year-badge progress { margin-top: .4rem; }
+.year-badge .when { white-space: nowrap; }
+.year-badge:active .medal { scale: .92; }
+.year-one { display: grid; gap: .9rem; justify-items: center; text-align: center; }
+.year-one .medal { width: 6rem; height: 6rem; }
+.year-one .form { width: 100%; text-align: left; }
+.year-medals { display: flex; flex-wrap: wrap; gap: .5rem; }
+.year-medals .medal { width: 2.6rem; height: 2.6rem; }
+@media (min-width: 56rem) { .year-badges { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 80rem) { .year-badges { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
