@@ -106,6 +106,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
               <progress className="thick" value={bible.done} max={bible.total} aria-label="Capítulos lidos no plano" />
             </>
           )}
+          {plan.bibleReady && !bible.started && bible.total > 0 && <ActionForm action={startPlanNow} submit="Começar hoje" pendingLabel="Começando…" tone="quiet" hidden={{ id }} />}
         </section>
       )}
 

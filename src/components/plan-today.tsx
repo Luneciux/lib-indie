@@ -17,7 +17,7 @@ export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial
   const { bible, books, passages } = plan;
   const ready = readyPlan(plan.bibleReady);
   if (plan.today < plan.startsOn) {
-    const daily = [ready ? bible!.total > 0 && (ready.pace ?? "um pouco da Bíblia") : bible?.total && `${bible.perDay} ${bible.perDay === 1 ? "capítulo" : "capítulos"} da Bíblia`, books && pagesOf(books.perDay)].filter(Boolean).join(" e ");
+    const daily = [ready ? bible!.total > 0 && (ready.pace?.replace(" por dia", " da Bíblia") ?? "um pouco da Bíblia") : bible?.total && `${bible.perDay} ${bible.perDay === 1 ? "capítulo" : "capítulos"} da Bíblia`, books && pagesOf(books.perDay)].filter(Boolean).join(" e ");
     return (
       <p>
         Começa em {formatDay(plan.startsOn)}
