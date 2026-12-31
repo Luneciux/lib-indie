@@ -1,13 +1,18 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { bibleRead } from "@/db/schema";
+import { bibleRead, bibleStop } from "@/db/schema";
 import { bibleBook, chapterNames } from "./bible";
+import type { Slice } from "./bible-ready";
+import { versesIn } from "./bible-verses";
 import { setDayCheckin } from "./checkins";
 import { today } from "./dates";
 import { UserError } from "./library";
 
 export const getBibleReads = (db: Db, userId: string) =>
   db.select({ book: bibleRead.book, chapter: bibleRead.chapter, day: bibleRead.day }).from(bibleRead).where(eq(bibleRead.userId, userId));
+
+export const getBibleStops = (db: Db, userId: string) =>
+  db.select({ book: bibleStop.book, chapter: bibleStop.chapter, verse: bibleStop.verse, day: bibleStop.day }).from(bibleStop).where(eq(bibleStop.userId, userId));
 
 /** hoje: li agora; antes: já tinha lido, sem data; desfazer: tira só a marca de hoje; nunca: não li. */
 export type ChapterMark = "hoje" | "antes" | "desfazer" | "nunca";
@@ -30,8 +35,33 @@ export async function markChapters(db: Db, userId: string, book: string, chapter
   if (mark !== "nunca") await tellDays(db, userId, [today()]);
 }
 
+/** Marca ou desmarca um trecho de hoje. Capítulo que acabou conta como lido, e o que ficou no meio guarda o versículo. */
+export async function markPassage(db: Db, userId: string, slices: Slice[], done: boolean) {
+  if (!slices.length || slices.length > 200) throw new UserError("Esse trecho não existe.");
+  for (const s of slices) {
+    checked(s.book, [s.chapter]);
+    if (!Number.isInteger(s.from) || !Number.isInteger(s.to) || s.from < 1 || s.to < s.from || s.to > versesIn(s.book, s.chapter)) throw new UserError("Esse trecho não existe.");
+  }
+  const ended = slices.filter((s) => s.to === versesIn(s.book, s.chapter));
+  const day = today();
+  await db.transaction(async (tx) => {
+    for (const s of slices.filter((x) => !ended.includes(x))) {
+      // Desmarcar volta ao versículo de antes deste trecho.
+      const verse = done ? s.to : s.from - 1;
+      if (verse < 1) await tx.delete(bibleStop).where(and(eq(bibleStop.userId, userId), eq(bibleStop.book, s.book), eq(bibleStop.chapter, s.chapter), eq(bibleStop.day, day)));
+      else
+        await tx
+          .insert(bibleStop)
+          .values({ userId, book: s.book, chapter: s.chapter, verse, day })
+          .onConflictDoUpdate({ target: [bibleStop.userId, bibleStop.book, bibleStop.chapter, bibleStop.day], set: { verse: done ? sql`greatest(${bibleStop.verse}, ${verse})` : verse } });
+    }
+  });
+  for (const book of new Set(ended.map((s) => s.book))) await markChapters(db, userId, book, ended.filter((s) => s.book === book).map((s) => s.chapter), done ? "hoje" : "desfazer");
+}
+
 /** Desmarca de vez, e acerta os check-ins dos dias em que estes capítulos contaram. */
 async function forget(db: Db, userId: string, book: string, chapters: number[]) {
+  await db.delete(bibleStop).where(and(eq(bibleStop.userId, userId), eq(bibleStop.book, book), inArray(bibleStop.chapter, chapters)));
   const gone = await db.delete(bibleRead).where(and(eq(bibleRead.userId, userId), eq(bibleRead.book, book), inArray(bibleRead.chapter, chapters))).returning({ day: bibleRead.day });
   await tellDays(db, userId, [...new Set(gone.flatMap((r) => r.day ?? []))]);
 }

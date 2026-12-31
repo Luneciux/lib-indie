@@ -2,7 +2,8 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { bookSet, bookSetItem, reading, roadmap, roadmapBook } from "@/db/schema";
 import { bibleBook, bibleToday } from "./bible";
-import { getBibleReads } from "./bible-reads";
+import { readyBooks, readyToday } from "./bible-ready";
+import { getBibleReads, getBibleStops } from "./bible-reads";
 import type { bookInfo } from "./book-info";
 import { pagesKey, searchPages, storedPages } from "./book-pages";
 import { setDayCheckin } from "./checkins";
@@ -13,6 +14,7 @@ import { daysBetween, isDay } from "./plan-days";
 import { bornFinished, finishBook, forgetFinish } from "./finish";
 import { startReading } from "./reading";
 import { balance, booksToday, PACES, usualPages } from "./roadmap";
+import { readyPlan } from "./ready-plans";
 import { sameWork } from "./title";
 
 // O plano guarda só as escolhas da pessoa e onde ela parou. Datas e metas saem de roadmap.ts e bible.ts, na hora.
@@ -32,13 +34,17 @@ export type PlanSettings = {
   bibleEndsOn: string | null;
   bibleMixed: boolean;
   bibleTimeline?: boolean;
+  /** Um plano pronto (ready-plans.ts). Ele decide os livros e a ordem. */
+  bibleReady?: string | null;
   bibleAgain: boolean;
 };
 
 const dayOf = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
 function cleanSettings(input: PlanSettings) {
-  const bible = [...new Set(input.bible)];
+  const ready = input.bible.length ? readyPlan(input.bibleReady) : undefined;
+  if (input.bibleReady && input.bible.length && !ready) throw new UserError("Esse plano não existe.");
+  const bible = ready ? readyBooks(ready.id) : [...new Set(input.bible)];
   const weekdays = [...new Set(input.weekdays)].sort();
   if (!isDay(input.startsOn)) throw new UserError("Escolha o dia em que o plano começa.");
   if (!weekdays.length || weekdays.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new UserError("Escolha pelo menos um dia da semana.");
@@ -58,9 +64,10 @@ function cleanSettings(input: PlanSettings) {
     pace: input.pace,
     bible,
     bibleEndsOn: bible.length ? input.bibleEndsOn : null,
-    bibleMixed: input.bibleMixed && !input.bibleTimeline,
-    bibleTimeline: Boolean(input.bibleTimeline),
-    bibleAgain: input.bibleAgain,
+    bibleMixed: input.bibleMixed && !input.bibleTimeline && !ready,
+    bibleTimeline: Boolean(input.bibleTimeline) && !ready,
+    bibleReady: ready?.id ?? null,
+    bibleAgain: input.bibleAgain || Boolean(ready?.loops),
   };
 }
 
@@ -276,9 +283,10 @@ type Row = typeof roadmap.$inferSelect;
 async function viewsOf(db: Db, userId: string, plans: Row[]) {
   if (!plans.length) return [];
   const today = now();
-  const [rows, bible, shelf, readings] = await Promise.all([
+  const [rows, bible, stops, shelf, readings] = await Promise.all([
     db.select().from(roadmapBook).where(inArray(roadmapBook.roadmapId, plans.map((p) => p.id))).orderBy(asc(roadmapBook.position)),
     plans.some((p) => p.bible.length) ? getBibleReads(db, userId) : [],
+    plans.some((p) => p.bibleReady) ? getBibleStops(db, userId) : [],
     getShelf(db, userId),
     db.select().from(reading).where(eq(reading.userId, userId)),
   ]);
@@ -307,6 +315,9 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
         open: mine.some((r) => !r.finishedAt),
       };
     });
+    const biblePlan = { books: plan.bible, mixed: plan.bibleMixed, timeline: plan.bibleTimeline, again: plan.bibleAgain, startsOn: plan.startsOn, endsOn: plan.bibleEndsOn ?? plan.startsOn, weekdays: plan.weekdays };
+    const ready = plan.bible.length ? readyPlan(plan.bibleReady) : undefined;
+    const passages = ready ? readyToday(ready.id, biblePlan, bible, stops, today) : null;
     return {
       id: plan.id,
       name: plan.name,
@@ -318,6 +329,7 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
       bibleEndsOn: plan.bibleEndsOn,
       bibleMixed: plan.bibleMixed,
       bibleTimeline: plan.bibleTimeline,
+      bibleReady: ready?.id ?? null,
       bibleAgain: plan.bibleAgain,
       today,
       items,
@@ -325,8 +337,14 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
       unchecked: own.filter(unsearched).length,
       books: plan.pace !== null && items.length ? booksToday({ startsOn: plan.startsOn, pace: plan.pace, weekdays: plan.weekdays }, items, today) : null,
       bible: plan.bible.length
-        ? bibleToday({ books: plan.bible, mixed: plan.bibleMixed, timeline: plan.bibleTimeline, again: plan.bibleAgain, startsOn: plan.startsOn, endsOn: plan.bibleEndsOn!, weekdays: plan.weekdays }, bible, today)
+        ? {
+            ...bibleToday(biblePlan, bible, today),
+            // No plano pronto a conta é dele: há capítulos que se leem duas vezes, e outros que ficam de fora.
+            ...(passages && { total: passages.total, done: passages.done, late: passages.late, rest: passages.rest, endsOn: biblePlan.endsOn }),
+          }
         : null,
+      /** Os trechos do dia de um plano pronto, no lugar dos capítulos de hoje. */
+      passages,
     };
   });
 }

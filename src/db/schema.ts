@@ -739,6 +739,23 @@ export const bibleRead = pgTable(
   (t) => [unique("bible_read_once").on(t.userId, t.book, t.chapter, t.day).nullsNotDistinct()],
 );
 
+/** Até que versículo a pessoa leu de um capítulo que ficou no meio. Quando ele acaba, entra em bible_read. */
+export const bibleStop = pgTable(
+  "bible_stop",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    book: text("book").notNull(),
+    chapter: integer("chapter").notNull(),
+    verse: integer("verse").notNull(),
+    /** Dia de São Paulo. */
+    day: date("day", { mode: "string" }).notNull(),
+  },
+  (t) => [unique("bible_stop_once").on(t.userId, t.book, t.chapter, t.day)],
+);
+
 /** Um plano da pessoa: livros em um ritmo, capítulos da Bíblia até uma data, ou os dois juntos. */
 export const roadmap = pgTable(
   "roadmap",
@@ -762,6 +779,8 @@ export const roadmap = pgTable(
     bibleMixed: boolean("bible_mixed").notNull().default(false),
     /** Na ordem dos acontecimentos, seja qual for o livro. */
     bibleTimeline: boolean("bible_timeline").notNull().default(false),
+    /** Um plano pronto, como "mcheyne" (src/lib/ready-plans.ts). Vazio: a pessoa montou o dela. */
+    bibleReady: text("bible_ready"),
     /** Ler de novo: o que foi lido antes do plano não conta. */
     bibleAgain: boolean("bible_again").notNull().default(false),
     createdAt: now("created_at"),

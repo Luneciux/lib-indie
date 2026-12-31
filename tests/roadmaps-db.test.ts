@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
-import { getBibleReads, markChapters, setBibleBooks } from "@/lib/bible-reads";
+import { getBibleReads, getBibleStops, markChapters, markPassage, setBibleBooks } from "@/lib/bible-reads";
 import { today } from "@/lib/dates";
 import { saveGoal } from "@/lib/goals";
 import { byHouse } from "@/components/book-chooser";
@@ -186,4 +186,23 @@ test("escolha do plano: livros por casa e páginas guardadas para todos", async 
   expect(item.pages).toBe(320);
   await plans.setPlanPages(db, "ana", item.id, 350);
   expect((await getCandidates(db, "ana")).find((b) => b.title === "Das duas")!.pages).toEqual({ count: 350, exact: true });
+});
+
+test("plano pronto: marcar guarda capítulo e versículo, e desmarcar volta", async () => {
+  const id = await plans.createRoadmap(db, "ana", { ...base(), bible: ["gn"], bibleEndsOn: addDays(today(), 364), bibleReady: "365", bibleMixed: true, bibleAgain: true }, []);
+  const passages = async () => (await plans.getRoadmap(db, "ana", id))!.passages!;
+  const first = await passages();
+  expect(first.today.map((p) => p.track)).toEqual(["antigo", "novo", "salmos", "proverbios"]);
+  for (const p of first.today) await markPassage(db, "ana", p.slices, true);
+  expect((await passages()).today.every((p) => p.done)).toBe(true);
+  expect(await getBibleStops(db, "bia")).toEqual([]);
+  // Adiantar no mesmo capítulo e desistir deixa o trecho de hoje marcado.
+  const ahead = (await passages()).next.find((p) => p.track === "proverbios")!;
+  await markPassage(db, "ana", ahead.slices, true);
+  await markPassage(db, "ana", ahead.slices, false);
+  expect((await passages()).today).toEqual(first.today.map((p) => ({ ...p, done: true })));
+  for (const p of first.today) await markPassage(db, "ana", p.slices, false);
+  expect(await getBibleReads(db, "ana")).toEqual([]);
+  expect((await passages()).today).toEqual(first.today);
+  await expect(markPassage(db, "ana", [{ book: "gn", chapter: 1, from: 1, to: 99, end: true }], true)).rejects.toThrow("não existe");
 });

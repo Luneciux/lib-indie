@@ -2,9 +2,11 @@ import Link from "next/link";
 import { finishPlanBook, setPlanPage } from "@/app/actions";
 import { momentOf } from "@/lib/bible-timeline";
 import { formatDay } from "@/lib/dates";
+import { readyPlan } from "@/lib/ready-plans";
 import type { PlanView } from "@/lib/roadmaps";
 import { ActionForm } from "./action-form";
 import { ChapterChips } from "./chapter-chips";
+import { Passages } from "./passages";
 import { Cover } from "./cover";
 import { Sheet } from "./sheet";
 
@@ -12,9 +14,10 @@ const pagesOf = (n: number) => `${n} ${n === 1 ? "página" : "páginas"}`;
 
 /** A leitura de hoje de um plano: capítulos para marcar e até que página ir. */
 export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial, sem o que é só para adiantar. */ brief?: boolean }) {
-  const { bible, books } = plan;
+  const { bible, books, passages } = plan;
+  const ready = readyPlan(plan.bibleReady);
   if (plan.today < plan.startsOn) {
-    const daily = [bible?.total && `${bible.perDay} ${bible.perDay === 1 ? "capítulo" : "capítulos"} da Bíblia`, books && pagesOf(books.perDay)].filter(Boolean).join(" e ");
+    const daily = [ready ? bible!.total > 0 && (ready.pace ?? "um pouco da Bíblia") : bible?.total && `${bible.perDay} ${bible.perDay === 1 ? "capítulo" : "capítulos"} da Bíblia`, books && pagesOf(books.perDay)].filter(Boolean).join(" e ");
     return (
       <p>
         Começa em {formatDay(plan.startsOn)}
@@ -34,7 +37,8 @@ export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial
   return (
     <div className="plan-today">
       {rest && <p className="hint">Hoje é seu dia de descanso. Se quiser ler mesmo assim, pode adiantar.</p>}
-      {bible && bible.total > 0 && !(rest && brief && !bible.today.length) && (
+      {passages && passages.total > 0 && !(rest && brief && !passages.today.length) && <Passages today={passages.today} next={brief ? [] : passages.next} />}
+      {!passages && bible && bible.total > 0 && !(rest && brief && !bible.today.length) && (
         <div>
           <h3>
             Bíblia{" "}
@@ -110,7 +114,7 @@ export const PageForms = ({ book, goal }: { book: Item; goal?: number }) => (
 
 /** Na tela inicial: a leitura de hoje de cada plano que já começou. */
 export function PlansToday({ plans }: { plans: PlanView[] }) {
-  const active = plans.filter((p) => p.today >= p.startsOn && ((p.bible && p.bible.today.length > 0) || (p.books && p.books.portions.length > 0)));
+  const active = plans.filter((p) => p.today >= p.startsOn && ((p.passages ? p.passages.today.length > 0 : p.bible && p.bible.today.length > 0) || (p.books && p.books.portions.length > 0)));
   return active.map((p) => (
     <section key={p.id} className="card plan-card">
       <Link href={`/planos/${p.id}`}>

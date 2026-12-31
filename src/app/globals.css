@@ -1056,6 +1056,12 @@ progress.thick { height: .55rem; margin: 0; }
 .plan-modes button b { font-size: 1.1rem; font-weight: 650; }
 .plan-modes button { background: color-mix(in srgb, var(--tone) 45%, var(--card)); border-color: transparent; }
 .plan-modes button small { color: inherit; }
+.ready { display: grid; gap: .5rem; }
+.ready button { display: grid; gap: .1rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 1.1rem; background: var(--card); text-align: start; line-height: 1.35; cursor: pointer; }
+.ready button b { font-size: 1.05rem; font-weight: 650; }
+.ready button small { color: var(--soft); }
+.ready button[aria-pressed=true] { border-color: transparent; background: var(--leaf); color: var(--on-block); }
+.ready button[aria-pressed=true] small { color: inherit; }
 .maker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .maker .dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; }
 .maker input[type=date] { min-width: 0; -webkit-appearance: none; appearance: none; }
@@ -1106,6 +1112,16 @@ progress.thick { height: .55rem; margin: 0; }
 .chapters-today button:not([aria-pressed=true]) svg { color: var(--field); }
 .chapters-today button[aria-pressed=true] { border-color: transparent; background: var(--leaf); color: var(--on-block); font-weight: 550; }
 .chapters-today button[aria-pressed=true] svg { stroke-width: 2.6; }
+
+.passages { display: grid; gap: .5rem; }
+.passages button { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .65rem 1rem; border: 1px solid var(--line); border-radius: 1.1rem; background: var(--card); text-align: start; line-height: 1.35; cursor: pointer; overflow-wrap: anywhere; }
+.passages button > span { display: grid; min-width: 0; font-weight: 550; }
+.passages small { color: var(--soft); font-weight: 400; }
+.passages svg { flex: none; width: 1.3rem; }
+.passages button:not([aria-pressed=true]) svg { color: var(--field); }
+.passages button[aria-pressed=true] { border-color: transparent; background: var(--leaf); color: var(--on-block); }
+.passages button[aria-pressed=true] small { color: inherit; opacity: .85; }
+.passages button[aria-pressed=true] svg { stroke-width: 2.6; }
 
 .plan-today { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .plan-today > div:not(.portion) { display: grid; gap: .7rem; }

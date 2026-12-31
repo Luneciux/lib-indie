@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { bibleRead, book, bookQuiz, checkin, essay, quizResult, reading, readingGoal, readYear, review, reviewAudio, roadmap, roadmapBook } from "@/db/schema";
+import { bibleRead, bibleStop, book, bookQuiz, checkin, essay, quizResult, reading, readingGoal, readYear, review, reviewAudio, roadmap, roadmapBook } from "@/db/schema";
 import { badgesOf, bestBadges, wonByKey, type Won } from "./badges";
 import { chapterNames } from "./bible";
 import { dayCheckinId, getStats } from "./checkins";
@@ -153,6 +153,7 @@ async function wipe(tx: Db, userId: string, { ids, onlyToday }: ClearInput) {
   const days = keys("biblia");
   const logs = [...keys("checkin"), ...days.map((day) => dayCheckinId(userId, day, "biblia"))];
   if (logs.length) await tx.delete(checkin).where(and(eq(checkin.userId, userId), inArray(checkin.id, logs)));
+  if (days.length) await tx.delete(bibleStop).where(and(eq(bibleStop.userId, userId), inArray(bibleStop.day, days)));
   if (days.length) await tx.delete(bibleRead).where(and(eq(bibleRead.userId, userId), inArray(bibleRead.day, days)));
   const goals = keys("meta");
   if (goals.length) await tx.delete(readingGoal).where(and(eq(readingGoal.userId, userId), inArray(readingGoal.bookId, goals)));

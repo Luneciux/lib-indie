@@ -22,7 +22,7 @@ export default async function EditarPlano({ params }: { params: Promise<{ id: st
         editing={{
           id,
           count: plan.items.length,
-          settings: { name: plan.name, startsOn: plan.startsOn, weekdays: plan.weekdays, pace: plan.pace, bible: plan.bibleBooks, bibleEndsOn: plan.bibleEndsOn, bibleMixed: plan.bibleMixed, bibleTimeline: plan.bibleTimeline, bibleAgain: plan.bibleAgain },
+          settings: { name: plan.name, startsOn: plan.startsOn, weekdays: plan.weekdays, pace: plan.pace, bible: plan.bibleBooks, bibleEndsOn: plan.bibleEndsOn, bibleMixed: plan.bibleMixed, bibleTimeline: plan.bibleTimeline, bibleReady: plan.bibleReady, bibleAgain: plan.bibleAgain },
         }}
       />
     </Screen>

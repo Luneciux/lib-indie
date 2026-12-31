@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPlan, updatePlan } from "@/app/actions";
 import { BIBLE, bibleToday, PARTS, type ChapterRead } from "@/lib/bible";
 import { formatDay, formatShortDay } from "@/lib/dates";
-import { daysText, defaultEnd, EVERY_DAY, isDay } from "@/lib/plan-days";
+import { daysText, defaultEnd, EVERY_DAY, isDay, nthDay, readingDays } from "@/lib/plan-days";
+import { READY, readyPlan, type ReadyId, type ReadyPlan } from "@/lib/ready-plans";
 import { booksEnd, booksFit, PACES } from "@/lib/roadmap";
 import type { PlanSettings } from "@/lib/roadmaps";
 import { BookChooser, fill, type Candidate } from "./book-chooser";
@@ -46,6 +47,9 @@ type Draft = {
   endsOn: string;
   mixed: boolean;
   timeline: boolean;
+  ready: ReadyId | null;
+  /** No plano pronto, deixa de fora o que já foi lido. */
+  skip: boolean;
   scope: "falta" | "toda" | "escolher";
   picked: string[];
   again: boolean;
@@ -71,6 +75,8 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
     endsOn: old?.bibleEndsOn ?? defaultEnd(start),
     mixed: old?.bibleMixed ?? false,
     timeline: old?.bibleTimeline ?? false,
+    ready: readyPlan(old?.bibleReady)?.id ?? null,
+    skip: old ? !old.bibleAgain : false,
     scope: old?.bible.length ? "escolher" : "falta",
     picked: old?.bible ?? [],
     again: old?.bibleAgain ?? false,
@@ -79,6 +85,8 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
   const set = (change: Partial<Draft>) => setDraft((now) => ({ ...now, ...change }));
   const { mode, name, startsOn, weekdays, pace, endsOn, mixed, picked, again } = draft;
   const timeline = draft.timeline ?? false;
+  const ready = readyPlan(draft.ready);
+  const skip = draft.skip ?? false;
   const chosen = draft.chosen.filter((key) => books.some((b) => b.key === key));
   const scope = draft.scope === "falta" && !missing.length ? "toda" : draft.scope;
   const [error, setError] = useState("");
@@ -112,15 +120,19 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
     top.current?.focus({ preventScroll: true });
   }, [at]);
 
-  const bible = !hasBible ? [] : scope === "falta" ? missing : scope === "toda" ? MAIN : picked;
-  const bibleAgain = scope === "toda" || (scope === "escolher" && again);
+  const bible = !hasBible ? [] : ready ? MAIN : scope === "falta" ? missing : scope === "toda" ? MAIN : picked;
+  const bibleAgain = ready ? Boolean(ready.loops) || !skip : scope === "toda" || (scope === "escolher" && again);
   const count = editing ? editing.count : chosen.length;
   // Livros e Bíblia sem nenhum livro escolhido é um plano só da Bíblia.
   const usesBooks = hasBooks && (Boolean(editing) || count > 0);
   const dates = isDay(startsOn) && (!hasBible || (isDay(endsOn) && endsOn >= startsOn));
   const fits = dates ? booksFit(startsOn, defaultEnd(startsOn), pace) : 0;
-  const daily = dates && bible.length && weekdays.length ? bibleToday({ books: bible, mixed, timeline, again: bibleAgain, startsOn, endsOn, weekdays }, reads, today) : null;
+  const daily = !ready && dates && bible.length && weekdays.length ? bibleToday({ books: bible, mixed, timeline, again: bibleAgain, startsOn, endsOn, weekdays }, reads, today) : null;
   const kind: PlanMode = !usesBooks ? "biblia" : hasBible ? "juntos" : "livros";
+
+  const usual = kind === "biblia" && ready ? ready.name : NAMES[kind];
+  const perDay = ready?.days && dates && weekdays.length ? Math.ceil(ready.days / (readingDays(startsOn, endsOn, weekdays) || 1)) : 1;
+  const pacing = ready && (ready.pace ?? `${skip ? "Até " : ""}${perDay} ${perDay === 1 ? "capítulo" : "capítulos"} por dia`);
 
   /** O que ainda impede de seguir. */
   const lacks =
@@ -142,7 +154,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
   const save = () =>
     begin(async () => {
       const settings: PlanSettings = {
-        name: name.trim() || NAMES[kind],
+        name: name.trim() || usual,
         startsOn,
         weekdays,
         pace: usesBooks ? pace : null,
@@ -150,6 +162,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
         bibleEndsOn: hasBible ? endsOn : null,
         bibleMixed: mixed,
         bibleTimeline: timeline,
+        bibleReady: hasBible && ready ? ready.id : null,
         bibleAgain,
       };
       const list = usesBooks ? chosen.flatMap((key) => books.filter((b) => b.key === key)).map(({ title, author, coverUrl, bookId }) => ({ title, author, coverUrl, bookId })) : [];
@@ -169,6 +182,13 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
         setFrozen(null);
       }
     });
+  /** Um plano pronto já vem com o prazo e os dias dele. */
+  const choose = (p: ReadyPlan | null) => {
+    if ((p?.id ?? null) === (ready?.id ?? null)) return;
+    const days = p?.weekdays ?? EVERY_DAY;
+    const from = isDay(startsOn) ? startsOn : start;
+    set({ ready: p?.id ?? null, weekdays: days, endsOn: p?.days ? nthDay(from, p.days, days) : defaultEnd(from) });
+  };
   const flip = (list: string[], ids: string[]) => (ids.every((id) => list.includes(id)) ? list.filter((id) => !ids.includes(id)) : [...new Set([...list, ...ids])]);
 
   return (
@@ -196,73 +216,95 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
       {hasBible && shows("biblia") && (
         <section className="card form">
           <h2>{editing ? "Bíblia" : "O que ler da Bíblia?"}</h2>
-          <div className="chips wrap" role="group" aria-label="O que ler da Bíblia">
-            {missing.length > 0 && !editing && (
-              <button type="button" aria-pressed={scope === "falta"} onClick={() => set({ scope: "falta" })}>
-                Só o que falta ler
+          <div className="ready" role="group" aria-label="Plano da Bíblia">
+            <button type="button" aria-pressed={!ready} onClick={() => choose(null)}>
+              <b>Do meu jeito</b>
+              <small>Você escolhe os livros e a ordem</small>
+            </button>
+            {READY.map((p) => (
+              <button key={p.id} type="button" aria-pressed={ready?.id === p.id} onClick={() => choose(p)}>
+                <b>{p.name}</b>
+                <small>{p.about}</small>
               </button>
-            )}
-            {!editing && (
-              <button type="button" aria-pressed={scope === "toda"} onClick={() => set({ scope: "toda" })}>
-                Ela toda
-              </button>
-            )}
-            {!editing && (
-              <button type="button" aria-pressed={scope === "escolher"} onClick={() => { set({ scope: "escolher", picked: picked.length ? picked : missing }); }}>
-                Escolher os livros
-              </button>
-            )}
+            ))}
           </div>
-          {scope === "falta" && (
-            <p className="hint">
-              {reads.length ? "O que você marcou como lido fica de fora. " : "Você ainda não marcou nada como lido, então entram os 66 livros. "}
-              <Link href="/biblia">Marcar o que já li</Link>
-            </p>
+          {ready && !ready.loops && reads.length > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={skip} onChange={(e) => set({ skip: e.target.checked })} />
+              Pular os capítulos que já li
+            </label>
           )}
-          {scope === "toda" && reads.length > 0 && <p className="hint">Conta do zero, mesmo o que você já leu.</p>}
-          {scope === "escolher" && (
+          {!ready && (
             <>
-              {PARTS.map((p) => {
-                const ids = BIBLE.filter((b) => b.part === p.id).map((b) => b.id);
-                return (
-                  <details key={p.id} open={p.id !== "deutero"} className="bible-pick">
-                    <summary>{p.label}</summary>
-                    <div className="chips wrap">
-                      <button type="button" className="all" onClick={() => set({ picked: flip(picked, ids) })}>
-                        {ids.every((id) => picked.includes(id)) ? "Tirar todos" : "Todos"}
-                      </button>
-                      {BIBLE.filter((b) => b.part === p.id).map((b) => (
-                        <button key={b.id} type="button" aria-pressed={picked.includes(b.id)} onClick={() => set({ picked: flip(picked, [b.id]) })}>
-                          {b.name}
-                        </button>
-                      ))}
-                    </div>
-                  </details>
-                );
-              })}
-              {(again || picked.some((id) => readKeys(id) > 0)) && (
-                <label className="check">
-                  <input type="checkbox" checked={again} onChange={(e) => set({ again: e.target.checked })} />
-                  Ler de novo os capítulos que já li
-                </label>
+              <div className="chips wrap" role="group" aria-label="O que ler da Bíblia">
+                {missing.length > 0 && !editing && (
+                  <button type="button" aria-pressed={scope === "falta"} onClick={() => set({ scope: "falta" })}>
+                    Só o que falta ler
+                  </button>
+                )}
+                {!editing && (
+                  <button type="button" aria-pressed={scope === "toda"} onClick={() => set({ scope: "toda" })}>
+                    Ela toda
+                  </button>
+                )}
+                {!editing && (
+                  <button type="button" aria-pressed={scope === "escolher"} onClick={() => { set({ scope: "escolher", picked: picked.length ? picked : missing }); }}>
+                    Escolher os livros
+                  </button>
+                )}
+              </div>
+              {scope === "falta" && (
+                <p className="hint">
+                  {reads.length ? "O que você marcou como lido fica de fora. " : "Você ainda não marcou nada como lido, então entram os 66 livros. "}
+                  <Link href="/biblia">Marcar o que já li</Link>
+                </p>
               )}
+              {scope === "toda" && reads.length > 0 && <p className="hint">Conta do zero, mesmo o que você já leu.</p>}
+              {scope === "escolher" && (
+                <>
+                  {PARTS.map((p) => {
+                    const ids = BIBLE.filter((b) => b.part === p.id).map((b) => b.id);
+                    return (
+                      <details key={p.id} open={p.id !== "deutero"} className="bible-pick">
+                        <summary>{p.label}</summary>
+                        <div className="chips wrap">
+                          <button type="button" className="all" onClick={() => set({ picked: flip(picked, ids) })}>
+                            {ids.every((id) => picked.includes(id)) ? "Tirar todos" : "Todos"}
+                          </button>
+                          {BIBLE.filter((b) => b.part === p.id).map((b) => (
+                            <button key={b.id} type="button" aria-pressed={picked.includes(b.id)} onClick={() => set({ picked: flip(picked, [b.id]) })}>
+                              {b.name}
+                            </button>
+                          ))}
+                        </div>
+                      </details>
+                    );
+                  })}
+                  {(again || picked.some((id) => readKeys(id) > 0)) && (
+                    <label className="check">
+                      <input type="checkbox" checked={again} onChange={(e) => set({ again: e.target.checked })} />
+                      Ler de novo os capítulos que já li
+                    </label>
+                  )}
+                </>
+              )}
+              <fieldset>
+                <legend>Ordem</legend>
+                <div className="chips wrap">
+                  <button type="button" aria-pressed={!mixed && !timeline} onClick={() => set({ mixed: false, timeline: false })}>
+                    Na ordem da Bíblia
+                  </button>
+                  <button type="button" aria-pressed={timeline} onClick={() => set({ mixed: false, timeline: true })}>
+                    Na ordem dos acontecimentos
+                  </button>
+                  <button type="button" aria-pressed={mixed} onClick={() => set({ mixed: true, timeline: false })}>
+                    Antigo e Novo juntos
+                  </button>
+                </div>
+                <p className="hint">{timeline ? "Do que aconteceu primeiro até o final, passando de um livro para outro. Um salmo de Davi, por exemplo, vem junto com a história dele. Algumas datas são discutidas, e aí a posição é aproximada." : mixed ? "Alterna os dois Testamentos, e eles terminam juntos." : "Um livro depois do outro, do começo ao fim."}</p>
+              </fieldset>
             </>
           )}
-          <fieldset>
-            <legend>Ordem</legend>
-            <div className="chips wrap">
-              <button type="button" aria-pressed={!mixed && !timeline} onClick={() => set({ mixed: false, timeline: false })}>
-                Na ordem da Bíblia
-              </button>
-              <button type="button" aria-pressed={timeline} onClick={() => set({ mixed: false, timeline: true })}>
-                Na ordem dos acontecimentos
-              </button>
-              <button type="button" aria-pressed={mixed} onClick={() => set({ mixed: true, timeline: false })}>
-                Antigo e Novo juntos
-              </button>
-            </div>
-            <p className="hint">{timeline ? "Do que aconteceu primeiro até o final, passando de um livro para outro. Um salmo de Davi, por exemplo, vem junto com a história dele. Algumas datas são discutidas, e aí a posição é aproximada." : mixed ? "Alterna os dois Testamentos, e eles terminam juntos." : "Um livro depois do outro, do começo ao fim."}</p>
-          </fieldset>
         </section>
       )}
 
@@ -308,7 +350,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
           <h2>{editing ? "Quando" : "Quando você vai ler?"}</h2>
           <label>
             Nome do plano
-            <input value={name} onChange={(e) => set({ name: e.target.value })} maxLength={80} placeholder={NAMES[kind]} autoComplete="off" />
+            <input value={name} onChange={(e) => set({ name: e.target.value })} maxLength={80} placeholder={usual} autoComplete="off" />
           </label>
           <div className="dates">
             <label>
@@ -322,19 +364,23 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
               </label>
             )}
           </div>
-          <fieldset>
-            <legend>Dias de leitura</legend>
-            <div className="days">
-              {DAYS.map((label, d) => (
-                <button key={label} type="button" aria-label={label} aria-pressed={weekdays.includes(d)} onClick={() => set({ weekdays: weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d].sort() })}>
-                  {label[0]}
-                </button>
-              ))}
-            </div>
-            <p className="hint" aria-live="polite">
-              {daysText(weekdays)}
-            </p>
-          </fieldset>
+          {hasBible && !usesBooks && ready?.fixed ? (
+            <p className="hint">Neste plano, cada dia da semana já tem a sua leitura.</p>
+          ) : (
+            <fieldset>
+              <legend>Dias de leitura</legend>
+              <div className="days">
+                {DAYS.map((label, d) => (
+                  <button key={label} type="button" aria-label={label} aria-pressed={weekdays.includes(d)} onClick={() => set({ weekdays: weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d].sort() })}>
+                    {label[0]}
+                  </button>
+                ))}
+              </div>
+              <p className="hint" aria-live="polite">
+                {daysText(weekdays)}
+              </p>
+            </fieldset>
+          )}
         </section>
       )}
 
@@ -350,6 +396,11 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
               <span>{lacks}</span>
             ) : (
               <>
+                {hasBible && pacing && dates && (
+                  <span>
+                    <b>{pacing}</b> até {formatShortDay(endsOn)}
+                  </span>
+                )}
                 {hasBible && daily && (
                   <span>
                     <b>

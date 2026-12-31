@@ -38,6 +38,7 @@ import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
 import * as wishes from "@/lib/wishes";
+import type { Slice } from "@/lib/bible-ready";
 import * as bibleReads from "@/lib/bible-reads";
 import * as plans from "@/lib/roadmaps";
 
@@ -721,6 +722,12 @@ export async function previewClear(ids: string[], onlyToday: boolean) {
 
 export async function markChapters(book: string, chapters: number[], mark: bibleReads.ChapterMark): Promise<Result> {
   return run((userId) => bibleReads.markChapters(getDb(), userId, String(book), chapters.map(Number), mark));
+}
+
+export async function markPassage(slices: Slice[], done: boolean): Promise<Result> {
+  return run((userId) =>
+    bibleReads.markPassage(getDb(), userId, slices.map((s) => ({ book: String(s.book), chapter: Number(s.chapter), from: Number(s.from), to: Number(s.to), end: Boolean(s.end) })), Boolean(done)),
+  );
 }
 
 export async function setBibleBooks(read: string[], unread: string[]): Promise<Result> {

@@ -267,6 +267,13 @@
       "when": 1798680217916,
       "tag": "0037_biblia_cronologica",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798712499181,
+      "tag": "0038_planos_prontos",
+      "breakpoints": true
     }
   ]
 }
