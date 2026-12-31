@@ -12,9 +12,10 @@ import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
 import { planMap } from "@/lib/bible-map";
+import { relatedTo } from "@/lib/bible-related";
 import { relatedBooks } from "@/lib/bible-shelf";
 import { getBibleReads } from "@/lib/bible-reads";
-import { BIBLE } from "@/lib/bible";
+import { BIBLE, type Chapter } from "@/lib/bible";
 import { formatDay, formatShortDay } from "@/lib/dates";
 import { getShelf } from "@/lib/library";
 import { getCandidates } from "@/lib/plan-candidates";
@@ -34,7 +35,8 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
   const { books, bible } = plan;
   const [candidates, reads] = await Promise.all([plan.pace === null ? [] : getCandidates(getDb(), user.id), bible ? getBibleReads(getDb(), user.id) : []]);
   // Livros da estante sobre o que o plano manda ler hoje.
-  const reading = [...new Set(plan.passages ? plan.passages.today.flatMap((p) => p.slices.map((s) => s.book)) : bible?.today.map((c) => c.book))];
+  const reading: Chapter[] = plan.passages ? plan.passages.today.flatMap((p) => p.slices) : (bible?.today ?? []);
+  const chaptersOf = (id: string) => reading.filter((c) => c.book === id).map((c) => c.chapter);
   const related = reading.length ? relatedBooks(await getShelf(getDb(), user.id)) : {};
   const free = candidates.filter((c) => !plan.items.some((b) => sameWork(b, c)));
   // Com tudo já lido antes, não há o que mapear.
@@ -100,9 +102,9 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
         )}
       </section>
 
-      {BIBLE.filter((b) => reading.includes(b.id) && related[b.id]).map((b) => (
+      {BIBLE.filter((b) => relatedTo(related[b.id], chaptersOf(b.id)).length > 0).map((b) => (
         <div key={b.id} className="card">
-          <RelatedShelf about={b.name} books={related[b.id]} />
+          <RelatedShelf about={b.name} books={related[b.id]} chapters={chaptersOf(b.id)} />
         </div>
       ))}
 

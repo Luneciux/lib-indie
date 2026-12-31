@@ -1,9 +1,10 @@
-// Que livros da estante falam do livro da Bíblia que a pessoa está lendo. Sai do título, do gênero e do tema, sem IA.
+// Que livros da estante falam do que a pessoa está lendo na Bíblia. Sai da lista de bible-links.ts ou, fora dela, do título, do gênero e do tema.
 import { BIBLE, isBible } from "./bible";
+import { linksOf, type Link } from "./bible-links";
+import type { Related } from "./bible-related";
 import { groupWorks } from "./title";
 
 type Shelved = { id: string; title: string; author: string; coverUrl: string | null; genre: string; themes: string[]; isMine: boolean; ownerName: string };
-export type Related = { id: string; title: string; author: string; coverUrl: string | null; owner: string | null };
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -60,16 +61,15 @@ export function biblicalBooksIn({ title, genre, themes }: Pick<Shelved, "title" 
   return [...found];
 }
 
-const SHOWN = 6;
-
-/** Para cada livro da Bíblia, os da estante que falam dele. Os meus vêm primeiro, e cada obra aparece uma vez. */
+/** Para cada livro da Bíblia, os da estante que falam dele. Cada obra aparece uma vez. */
 export function relatedBooks(shelf: Shelved[]): Record<string, Related[]> {
   const related: Record<string, Related[]> = {};
   for (const copies of groupWorks(shelf)) {
     const b = copies.find((c) => c.isMine) ?? copies[0]!;
     const cover = b.coverUrl ?? copies.find((c) => c.coverUrl)?.coverUrl ?? null;
-    for (const id of biblicalBooksIn(b)) (related[id] ??= []).push({ id: b.id, title: b.title, author: b.author, coverUrl: cover, owner: b.isMine ? null : b.ownerName });
+    const links = linksOf(b) ?? biblicalBooksIn(b).map((book): Link => ({ book, direct: true }));
+    for (const { book, chapters, direct } of links)
+      (related[book] ??= []).push({ id: b.id, title: b.title, author: b.author, coverUrl: cover, owner: b.isMine ? null : b.ownerName, chapters, direct });
   }
-  for (const id of Object.keys(related)) related[id] = related[id]!.sort((a, b) => Number(a.owner !== null) - Number(b.owner !== null)).slice(0, SHOWN);
   return related;
 }

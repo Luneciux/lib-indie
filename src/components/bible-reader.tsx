@@ -8,7 +8,7 @@ import type { PlanReading } from "@/lib/bible-reader";
 import { offlineOwner } from "@/lib/offline";
 import { flushMarks, keepMark, SENT, waitingMarks, withMarks, type Mark } from "@/lib/offline-marks";
 import { findPlace, type Hit, isReadable, loadBook, neighbor, numberOf, type Place, plain, READABLE, searchText, TRANSLATION, type ChapterText, type Verse } from "@/lib/bible-text";
-import type { Related } from "@/lib/bible-shelf";
+import type { Related } from "@/lib/bible-related";
 import type { Original } from "@/lib/bible-words";
 import { RelatedShelf } from "./related-shelf";
 import { Sheet, useCloseSheet } from "./sheet";
@@ -459,7 +459,7 @@ export function BibleReader({ plans: sentPlans, first, readToday: sentToday, rel
                     Próximo: {nameOf(next)}
                   </button>
                 )}
-                <RelatedShelf about={bibleBook(spot.book)!.name} books={related[spot.book]} />
+                <RelatedShelf about={bibleBook(spot.book)!.name} books={related[spot.book]} chapters={[spot.chapter]} />
               </div>
             </>
           )}
