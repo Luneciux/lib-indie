@@ -435,6 +435,32 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         </div>
       </section>
 
+      {toAsk && queued ? (
+        <p className="empty">Você pediu este livro. {book.ownerName} vê o aviso e marca o empréstimo quando entregar.</p>
+      ) : (
+        !loan && blocked && <p className="empty">{book.ownerName} bloqueou este livro. Você pode pedir, e só {book.joint ? "quem mora na casa" : "o dono"} empresta.</p>
+      )}
+
+      {queue.length > 0 && (
+        <section className="card">
+          <h2>Fila para ler</h2>
+          <ol className="queue">
+            {queue.map((q) => (
+              <li key={q.id}>
+                <Avatar name={q.name} image={q.image} />
+                <span>
+                  <b>{q.id === user.id ? "Você" : q.name}</b>
+                  <small>Pediu em {formatDate(q.since)}</small>
+                </span>
+                {(q.id === user.id || book.isMine) && (
+                  <ActionForm action={leaveQueue} submit={q.id === user.id ? "Sair" : "Tirar"} pendingLabel="…" tone="quiet" hidden={{ bookId: book.id, userId: q.id }} />
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       {set && set.books.length > 1 && (
         <section className="reel volumes">
           <h2>{set.name}</h2>
@@ -469,12 +495,6 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           ))}
         </ul>
       )}
-      {toAsk && queued ? (
-        <p className="empty">Você pediu este livro. {book.ownerName} vê o aviso e marca o empréstimo quando entregar.</p>
-      ) : (
-        !loan && blocked && <p className="empty">{book.ownerName} bloqueou este livro. Você pode pedir, e só {book.joint ? "quem mora na casa" : "o dono"} empresta.</p>
-      )}
-
       {loan && (
         <section className={isLate(loan.dueOn) ? "card loan late" : "card loan"}>
           <p>Está com</p>
@@ -528,26 +548,6 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       {(goal || myReading || (!iRead && (!loan || loan.borrowerId === user.id))) && <BookGoal bookId={myReading?.bookId ?? book.id} goal={goal} reading={Boolean(myReading)} />}
 
       <BookAbout bookId={book.id} title={book.title} author={book.author} key={`${book.id}|${book.title}|${book.author}`} />
-
-      {queue.length > 0 && (
-        <section className="card">
-          <h2>Fila para ler</h2>
-          <ol className="queue">
-            {queue.map((q) => (
-              <li key={q.id}>
-                <Avatar name={q.name} image={q.image} />
-                <span>
-                  <b>{q.id === user.id ? "Você" : q.name}</b>
-                  <small>Pediu em {formatDate(q.since)}</small>
-                </span>
-                {(q.id === user.id || book.isMine) && (
-                  <ActionForm action={leaveQueue} submit={q.id === user.id ? "Sair" : "Tirar"} pendingLabel="…" tone="quiet" hidden={{ bookId: book.id, userId: q.id }} />
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
 
       {copies.length > 1 && (
         <section className="card">
