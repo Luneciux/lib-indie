@@ -23,7 +23,7 @@ type Props = {
   /** Famílias com gente sem casa. */
   loose: string[];
   branch: (id: string, loose: boolean) => Branch;
-  /** Com uma família só, cada casa tem a sua cor. */
+  /** Com uma família só, cada casa tem a sua cor. No celular, o desenho vira uma lista vertical ligada pelas mesmas cores. */
   byHouse?: boolean;
   /** Fica depois da última casa. */
   extra?: ReactNode;
@@ -38,7 +38,7 @@ export function FamilyGraph({ families, loose, branch, byHouse, extra }: Props) 
 
   return (
     <Zoomable width={layout.width}>
-      <div className="graph">
+      <div className={!byHouse ? "graph" : families[0]?.node ? "graph tree" : "graph tree rootless"}>
         <div className="graph-families">
           {layout.families.map(({ id, x }, i) => (
             <div key={id} style={{ left: x, "--tone": tone(i) } as CSSProperties}>
@@ -64,9 +64,10 @@ export function FamilyGraph({ families, loose, branch, byHouse, extra }: Props) 
             const { node, people, tones } = find(h.id, h.loose);
             const width = widthOf(people.length);
             const start = (width - people.length * PERSON) / 2 + PERSON / 2;
+            const next = layout.houses[index + 1] ? color(index + 1, 0) : undefined;
             const colors = people.map((_, n) => tones?.[n] ?? [color(index, h.families[0]!)]);
             return (
-              <li key={`${h.loose}:${h.id}`} className={byHouse && h.id !== "extra" ? "toned" : undefined} style={{ width, "--tone": color(index, h.families[0]!) } as CSSProperties}>
+              <li key={`${h.loose}:${h.id}`} className={h.id === "extra" ? "extra" : byHouse ? "toned" : undefined} style={{ width, "--tone": color(index, h.families[0]!), "--next": next } as CSSProperties}>
                 {node}
                 {people.length > 0 && (
                   <>

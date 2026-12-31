@@ -551,6 +551,61 @@ progress::-moz-progress-bar { background: var(--main); }
 .graph-people .node { width: 5.2rem; }
 .pair > .button { flex: 1; width: auto; }
 
+/* No celular, a árvore de uma família desce em uma coluna: cada casa sai do tronco e as pessoas saem da casa. */
+.count { display: none; }
+@media (max-width: 40rem) {
+  .families { justify-self: center; justify-content: safe start; gap: 0; max-width: 100%; margin: 0; padding: .25rem; border: 1px solid var(--line); border-radius: 2rem; background: var(--card); }
+  .families a { flex: none; border-color: transparent; background: none; }
+
+  .screen:has(.tree) > .head::before { content: none; }
+  .screen:has(.tree) > .head > .headline { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .zoomable:has(.tree) .zoom-bar, .tree .wires, .tree .wide { display: none; }
+  .zoomable:has(.tree) .zoom-area { margin: 0; padding: 0; overflow: visible; }
+  .zoomable:has(.tree) .zoom-content { width: auto !important; zoom: 1 !important; }
+  .zoomable:has(.tree) .zoom-content dialog { zoom: 1; }
+
+  .tree { --trunk: 1.2rem; --bend: .9rem; --row: 3rem; --gap: .9rem; }
+  .tree .graph-families { height: auto; }
+  .tree .graph-families > div { position: static; translate: none; display: flex; align-items: center; gap: .6rem; }
+  .tree .node.root { flex: 0 1 auto; width: auto; min-height: 2.75rem; padding: .4rem 1.3rem; text-align: left; }
+  .tree .count { display: block; flex: none; color: var(--soft); font-size: .82rem; line-height: 1.3; }
+  .tree small.count, .tree .graph-people .node > small { padding: .2rem .6rem; border-radius: 1rem; background: var(--wash); white-space: nowrap; }
+  .tree .graph-houses, .tree .graph-people { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .tree li { position: relative; display: block; justify-items: stretch; width: auto !important; }
+  .tree .graph-houses > li { padding: var(--gap) 0 0 2.8rem; }
+
+  .tree .node:not(.root) { display: grid; grid-template-columns: auto minmax(0, max-content) max-content; justify-content: start; align-items: center; justify-items: start; column-gap: .7rem; row-gap: 0; width: 100%; min-height: var(--row); font-size: 1rem; text-align: left; }
+  .tree .node > .avatar { align-self: start; margin-block: calc((var(--row) - var(--size)) / 2); width: var(--size); height: var(--size); }
+  .tree .node.house { --size: 2.5rem; font-size: 1.05rem; }
+  .tree .node.house > .avatar { border-radius: .75rem; }
+  .tree .node.house > .avatar svg { width: 1.4rem; }
+  .tree .node.house > small:not(.count) { grid-area: 2 / 2 / auto / -1; padding-bottom: .3rem; }
+  .tree .graph-people .node { --size: 2.7rem; }
+  .tree .graph-people .avatar { padding: 2px; border-width: 3px; }
+  .tree .graph-people > li { padding-left: 2.7rem; }
+  .tree .node em { top: -.1rem; left: 1.7rem; }
+  .tree .extra .node { color: var(--soft); }
+  .tree span.count { font-size: 1.05rem; }
+
+  /* As linhas: ::before é a curva até a casa ou a pessoa, e ::after é o tronco que segue para a próxima, já na cor dela. */
+  .tree .graph-houses > li::before, .tree .graph-people > li::before { content: ""; position: absolute; z-index: 1; top: 0; left: var(--trunk); width: 1.1rem; height: calc(var(--top, 0rem) + var(--row) / 2 + 1px); border: solid var(--tone); border-width: 0 0 3px 3px; border-bottom-left-radius: var(--bend); pointer-events: none; }
+  .tree .graph-houses > li:not(:last-child)::after, .tree .graph-people > li:not(:last-child)::after { content: ""; position: absolute; top: calc(var(--top, 0rem) + var(--row) / 2 - var(--bend)); bottom: 0; left: var(--trunk); border-left: 3px solid var(--next); pointer-events: none; }
+  .tree .graph-houses > li { --top: var(--gap); }
+  .tree .graph-people > li { --top: 0rem; --next: var(--tone); }
+  .tree .graph-people > li::before, .tree .graph-people > li::after { border-width: 0 0 2px 2px; }
+  .tree .graph-people > li:not(:last-child)::after { border-width: 0 0 0 2px; }
+  .tree li:has(> .graph-people) .node.house::after { content: ""; position: absolute; top: calc(var(--row) / 2 + 1.25rem); bottom: 0; left: var(--trunk); border-left: 2px solid var(--tone); }
+  .tree .graph-houses .node::before { content: ""; position: absolute; top: calc(var(--row) / 2 - .25rem); left: -.75rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--tone); }
+  .tree .graph-houses > .extra::before, .tree .graph-houses > li:has(+ .extra)::after { border-style: dashed; }
+  .tree .graph-houses > .extra::before, .tree .graph-houses > li:has(+ .extra)::after { border-width: 0 0 2px 2px; }
+  .tree .graph-houses > li:has(+ .extra)::after { border-width: 0 0 0 2px; }
+  .tree .extra .node::before { border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+
+  /* Quem ainda não tem família vê só as casas, sem tronco. */
+  .rootless .graph-houses > li { padding-left: 0; }
+  .rootless .graph-houses > li::before, .rootless .graph-houses > li::after, .rootless .node.house::before { content: none !important; }
+}
+
 .install { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .install img { border-radius: 1rem; }
 .install > :is(p, button) { grid-column: 1 / -1; }

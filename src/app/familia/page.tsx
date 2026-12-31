@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import {
   addHouse,
   cancelFamilyInvite,
@@ -71,16 +72,21 @@ function HouseFields({ name, address }: { name?: string; address?: string }) {
   );
 }
 
-const NoHouse = () => (
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Contagem ao lado do nome, só na árvore vertical do celular. */
+const People = ({ n }: { n: number }) => <small className="count">{count(n, "pessoa", "pessoas")}</small>;
+
+const NoHouse = ({ people }: { people: number }) => (
   <span className="node house none">
     <i className="avatar" aria-hidden>
       ?
     </i>
     <b>Sem casa</b>
+    <People n={people} />
   </span>
 );
 
-const Plus = ({ label }: { label: string }) => (
+const Plus = ({ label }: { label: ReactNode }) => (
   <>
     <i className="avatar add" aria-hidden>
       <svg viewBox="0 0 24 24">
@@ -445,6 +451,7 @@ export default async function Familia({ searchParams }: Props) {
                 <HouseIcon />
                 <b>{b.name}</b>
                 {b.elsewhere.length > 0 && <small>também em {b.elsewhere.join(" e ")}</small>}
+                <People n={b.leaves.length} />
               </>
             }
             items={b.items}
@@ -460,6 +467,7 @@ export default async function Familia({ searchParams }: Props) {
     };
   };
   const loose = residents(null);
+  const total = houses.reduce((sum, h) => sum + residents(h.id).length, loose.length);
 
   const familyForm = (submit: string) => (
     <ActionForm action={createFamily} submit={submit}>
@@ -594,14 +602,21 @@ export default async function Familia({ searchParams }: Props) {
             {
               id: family.id,
               houses,
-              node: <Sheet title={`Família ${family.name}`} triggerClass="node root" trigger={<b>{family.name}</b>} items={familyItems} />,
+              node: (
+                <>
+                  <Sheet title={`Família ${family.name}`} triggerClass="node root" trigger={<b>{family.name}</b>} items={familyItems} />
+                  <small className="count">
+                    {count(houses.length, "casa", "casas")} · {count(total, "pessoa", "pessoas")}
+                  </small>
+                </>
+              ),
             },
           ]}
           loose={loose.length ? [family.id] : []}
-          branch={(id, isLoose) => (isLoose ? { node: <NoHouse />, people: loose } : branchOf(id))}
+          branch={(id, isLoose) => (isLoose ? { node: <NoHouse people={loose.length} />, people: loose } : branchOf(id))}
           extra={
             admin && (
-              <Sheet title="Adicionar casa" triggerClass="node house" trigger={<Plus label="Casa" />}>
+              <Sheet title="Adicionar casa" triggerClass="node house" trigger={<Plus label={<><span className="wide">Casa</span><span className="count">Adicionar casa</span></>} />}>
                 {housePanel}
               </Sheet>
             )
