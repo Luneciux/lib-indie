@@ -2,7 +2,7 @@
 
 App de celular para organizar a biblioteca de casa: o que você tem, com quem está cada livro e a estante da família em um lugar só.
 
-- **Estante**: as capas dos livros, com busca e filtros por situação, autor, lista e dono. Livro emprestado fica apagado, com o nome de quem levou.
+- **Estante**: as capas dos livros, com busca e filtros por situação, autor, lista e dono. Livro emprestado mostra na capa quem levou, quanto falta para voltar e quanto do prazo já passou (`src/components/lent.tsx`).
 - **Gênero e tema**: saem dos assuntos do Open Library ou do prompt da foto (`src/lib/genres.ts`), e o dono pode mudar.
 - **Privacidade do livro**: aberto, bloqueado (só o dono empresta) ou escondido (só o dono vê).
 - **PDF**: fica só no aparelho, no IndexedDB, e abre no leitor do app (pdf.js). Nada vai para o servidor.

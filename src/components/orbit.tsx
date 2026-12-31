@@ -1,5 +1,6 @@
 import { openLibraryCover } from "@/lib/covers";
 import { Cover } from "./cover";
+import { Lent } from "./lent";
 
 const ring = (title: string, author: string, cover: number, withWhom?: string) => ({
   title,
@@ -12,7 +13,7 @@ export const RING = [
   ring("Torto Arado", "Itamar Vieira Junior", 12369648),
   ring("Vidas Secas", "Graciliano Ramos", 14618961),
   ring("Capitães da Areia", "Jorge Amado", 14832770),
-  ring("A Hora da Estrela", "Clarice Lispector", 14565305, "com a Bia"),
+  ring("A Hora da Estrela", "Clarice Lispector", 14565305, "Bia"),
   ring("Quarto de Despejo", "Carolina Maria de Jesus", 14510512),
   ring("O Pequeno Príncipe", "Antoine de Saint-Exupéry", 15096605),
   ring("Dom Casmurro", "Machado de Assis", 10558903),
@@ -32,7 +33,7 @@ export function Orbit() {
             {/* Desgira no mesmo ritmo, para o livro ficar sempre em pé. */}
             <span className="upright">
               <Cover title={b.title} author={b.author} url={b.url} />
-              {b.withWhom && <i className="tag">{b.withWhom}</i>}
+              {b.withWhom && <Lent name={b.withWhom} spent={0.4} />}
             </span>
           </span>
         ))}

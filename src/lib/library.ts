@@ -454,6 +454,13 @@ export const getPeople = cache(async (db: Db, userId: string) => {
     .orderBy(asc(sql`lower(${person.name})`));
 });
 
+/** A foto de quem está com um livro, se for alguém que eu conheço. De outra pessoa, só aparece o nome. */
+export async function borrowerImages(db: Db, userId: string) {
+  const [{ members }, friends, people] = await Promise.all([getHousehold(db, userId), getFriends(db, userId), getPeople(db, userId)]);
+  const images = new Map<string, string | null>([...people, ...friends, ...members].map((p) => [p.id, p.image]));
+  return (l: { borrowerId: string | null; personId: string | null }) => images.get(l.borrowerId ?? l.personId ?? "") ?? null;
+}
+
 /** Os campos da pessoa. Família e casa, só se ela for da família. */
 async function personRow(db: Db, userId: string, input: PersonInput) {
   const values = personValues(input);

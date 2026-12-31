@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, markRead, recallBook, returnBook, setCopies, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
+import { LoanTime } from "@/components/lent";
 import { BookGoal } from "@/components/book-goal";
 import { BookAbout } from "@/components/book-about";
 import { Backdrop } from "@/components/backdrop";
@@ -22,7 +23,7 @@ import { Stepper } from "@/components/stepper";
 import { WishButton } from "@/components/wish-button";
 import { Dots, Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
-import { formatDate, formatDay, isLate } from "@/lib/dates";
+import { formatDate, isLate } from "@/lib/dates";
 import { GENRES, THEMES } from "@/lib/genres";
 import { appUrl } from "@/lib/auth";
 import { getBookSet } from "@/lib/book-sets";
@@ -30,7 +31,7 @@ import { getHomeBooks } from "@/lib/copies";
 import { essaysOf } from "@/lib/essays";
 import { getGoals } from "@/lib/goals";
 import { getQueue } from "@/lib/lending";
-import { familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
+import { borrowerImages, familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
 import { getCopies, getReadingNow, hasRead, reviewsOf } from "@/lib/reading";
 import { average, formatScore } from "@/lib/review-score";
@@ -58,7 +59,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals, imageOf] = await Promise.all([
     getBorrowers(getDb(), user.id, book.owners),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
@@ -71,6 +72,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     book.canEdit ? getHomeBooks(getDb(), user.id) : [],
     getSetup(getDb(), user.id),
     getGoals(getDb(), user.id),
+    borrowerImages(getDb(), user.id),
   ]);
   const ids = copies.map((c) => c.id);
   const family = members.map((m) => m.id);
@@ -497,21 +499,19 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       )}
       {loan && (
         <section className={isLate(loan.dueOn) ? "card loan late" : "card loan"}>
-          <p>Está com</p>
-          <h2>{loan.borrowerName}</h2>
+          <div className="holder">
+            <Avatar name={loan.borrowerName} image={imageOf(loan)} tone={loan.borrowerId ? "account" : "saved"} />
+            <span>
+              <small>Está com</small>
+              <h2>{loan.borrowerId === user.id ? "Você" : loan.borrowerName}</h2>
+            </span>
+          </div>
+          {loan.dueOn && <LoanTime lentAt={loan.lentAt} dueOn={loan.dueOn} />}
           <dl>
             {loan.house && (
               <>
                 <dt>Casa</dt>
                 <dd>{loan.house}</dd>
-              </>
-            )}
-            <dt>Desde</dt>
-            <dd>{formatDate(loan.lentAt)}</dd>
-            {loan.dueOn && (
-              <>
-                <dt>{isLate(loan.dueOn) ? "Venceu em" : "Volta até"}</dt>
-                <dd>{formatDay(loan.dueOn)}</dd>
               </>
             )}
             {loan.contact && (

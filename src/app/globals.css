@@ -210,11 +210,34 @@ input.search { border-radius: 2rem; padding-inline: 1.25rem; }
 .house-shelf > .shelf { margin-top: .5rem; }
 .tile, .shelf li > span { position: relative; display: block; text-decoration: none; }
 .caption { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: .55rem; font-size: .82rem; line-height: 1.3; overflow-wrap: anywhere; }
-/* Livro emprestado: a capa some aos poucos e fica o nome de quem está com ele. */
-.away .cover { opacity: .42; box-shadow: none; }
+/* Livro emprestado: a capa perde um pouco da cor e o pé dela mostra quem levou, quanto falta e o tempo que já passou. */
+.away .cover { filter: saturate(.55) brightness(.82); }
+.lent { position: absolute; inset: 0 0 auto; aspect-ratio: 2 / 3; display: grid; align-content: end; gap: .2rem; padding: .55rem; border-radius: .7rem; overflow: hidden; background: linear-gradient(#0f0f1100 38%, #0f0f11b8 66%, #0f0f11f0); color: #fff; font-style: normal; text-align: left; pointer-events: none; }
+.lent > span:first-child { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.lent .avatar { width: 1.6rem; height: 1.6rem; font-size: .75rem; box-shadow: 0 0 0 1.5px #fff; }
+.lent b { min-width: 0; overflow: hidden; font-size: .82rem; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.lent small { color: #ffffffd1; font-size: .72rem; line-height: 1.3; }
+.lent.late small { justify-self: start; padding: .05rem .45rem; border-radius: 1rem; background: #b8351f; color: #fff; font-weight: 600; }
+.time-line { display: block; height: .22rem; margin-top: .15rem; border-radius: 1rem; background: linear-gradient(currentColor, currentColor) 0 0 / max(.3rem, calc(var(--spent) * 100%)) 100% no-repeat, color-mix(in srgb, currentColor 28%, transparent); }
+.lent.late .time-line { color: #ff5a45; }
+/* Na capa desenhada, o autor ficaria por baixo do nome. */
+:is(.tile, .upright):has(.lent) .cover small { display: none; }
+.tile:has(.lent) > .copies { top: 2.4rem; }
+.loan-time { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1rem; }
+.loan-time .time-line { grid-column: 1 / -1; height: .3rem; margin: 0; }
+.loan-time small:last-child { text-align: right; }
+.loan-time b { color: var(--ink); }
+.loan-time.late :is(.time-line, b) { color: var(--red); }
+.holder { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.row .holder .avatar { width: 1.6rem; height: 1.6rem; font-size: .75rem; }
+.out-row { grid-template-columns: 4.2rem minmax(0, 1fr); }
+.out-row > span:nth-child(2) { gap: .35rem; }
+.out-row > .loan-time { grid-column: 1 / -1; }
+@media (min-width: 60rem) {
+  .out-row > .cover { grid-row: span 2; }
+  .out-row > .loan-time { grid-column: 2; max-width: 32rem; }
+}
 .tag { position: absolute; left: .35rem; right: .35rem; top: 4.2rem; padding: .3rem .5rem; border: 1px solid #ffffff33; border-radius: 1rem; background: #141416bf; color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); font-size: .75rem; font-style: normal; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
-.tag.late { background: #b8351fd9; }
-.tag.outside { border-style: dashed; border-color: #ffffffb3; }
 .lock { position: absolute; top: .4rem; right: .4rem; width: 1.8rem; height: 1.8rem; display: grid; place-items: center; border-radius: 50%; background: #141416a6; color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .lock svg { width: 1rem; }
 
@@ -270,8 +293,10 @@ button.row, label.row { cursor: pointer; }
 .covers img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .preview { width: 7rem; justify-self: center; }
 
-.loan > p { color: var(--soft); }
-.loan h2 { margin-top: -.9rem; font-size: 1.8rem; font-weight: 700; }
+.loan .holder { gap: 1rem; }
+.loan .holder > span { display: grid; min-width: 0; }
+.loan h2 { font-size: 1.6rem; font-weight: 700; }
+.loan dl:empty { display: none; }
 .loan.late { border-color: var(--red); }
 .loan dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem 1rem; margin: 0; }
 .loan dt { color: var(--soft); }
@@ -368,7 +393,9 @@ body:has(.welcome) { background: linear-gradient(var(--wash) 42dvh, var(--bg) 42
 .ring > span:nth-child(5) { --turn: 206deg; }
 .ring > span:nth-child(6) { --turn: 257deg; }
 .ring > span:nth-child(7) { --turn: 309deg; }
-.orbit .tag { left: -.7rem; right: -.7rem; top: 1.7rem; font-size: .7rem; padding-inline: .2rem; }
+.orbit .lent { border-radius: .5rem; padding: .35rem; }
+.orbit .lent .avatar { width: 1.1rem; height: 1.1rem; font-size: .6rem; }
+.orbit .lent b { font-size: .7rem; }
 
 /* Página de apresentação */
 body:has(.landing) { background: linear-gradient(var(--wash) 38rem, var(--bg) 38rem); }
@@ -730,7 +757,6 @@ details.outside { width: 100%; text-align: left; }
   body:has(.welcome .orbit) { background: linear-gradient(90deg, var(--wash) 52%, var(--bg) 52%); }
   .welcome .orbit, .hero .orbit { --radius: 13rem; --small: 5.2rem; width: 33rem; }
   :is(.welcome, .hero) .orbit .halo { width: 9rem; }
-  :is(.welcome, .hero) .orbit .tag { top: 3rem; left: 0; right: 0; font-size: .8rem; }
   .landing { padding-inline: 2.5rem; }
   body:has(.landing) { background: linear-gradient(var(--wash) 44rem, var(--bg) 44rem); }
   .hero { grid-template-columns: minmax(0, 1fr) 33rem; align-items: center; min-height: 38rem; text-align: left; }

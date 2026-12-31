@@ -110,7 +110,8 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     );
 
   const works = groupCopies(items).length;
-  const away = items.filter((b) => b.withWhom && !b.withMe);
+  // Os atrasados vêm na frente.
+  const away = items.filter((b) => b.withWhom && !b.withMe).sort((a, b) => Number(b.late) - Number(a.late));
   const recent = [...items].sort((a, b) => b.addedAt - a.addedAt);
   const showcase = groupCopies(recent.filter((b) => b.coverUrl)).slice(0, 9);
   const favorite = await favoriteCard(getDb(), user.id, items);

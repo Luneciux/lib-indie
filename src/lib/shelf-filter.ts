@@ -20,6 +20,8 @@ export type ShelfItem = {
   /** casa: o responsável escondeu da família, só a casa vê. */
   privacy: "aberto" | "bloqueado" | "escondido" | "casa";
   late: boolean;
+  /** Para desenhar o empréstimo na capa: a foto de quem levou, quanto falta e quanto do prazo passou. */
+  loan: { image: string | null; account: boolean; note: string; spent: number } | null;
   lists: string[];
   /** Média das avaliações da família, de 0 a 100. */
   score: number | null;
