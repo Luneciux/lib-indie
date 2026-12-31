@@ -34,12 +34,38 @@
 .landing .won { display: flex; gap: .7rem; }
 .landing .won .medal { width: 3.4rem; height: 3.4rem; }
 .art-retro .wrapped { width: 9.5rem; rotate: 4deg; }
+.art-faces { --w: clamp(4.6rem, 23.5vw, 8.5rem); grid-auto-flow: column; justify-content: center; }
+.art-faces .face { width: var(--w); }
+.art-faces .face:nth-child(1) { rotate: -6deg; translate: 0 .6rem; }
+.art-faces .face:nth-child(2) { z-index: 1; scale: 1.14; }
+.art-faces .face:nth-child(3) { rotate: 6deg; translate: 0 .6rem; }
+.plan-sheet { display: grid; width: 100%; max-width: 27rem; padding: 1.2rem; border-radius: 1.4rem; background: var(--card); box-shadow: var(--lift); }
+.plan-sheet > b { font-size: 1.15rem; font-weight: 650; }
+.plan-sheet ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.plan-sheet li { display: grid; gap: .45rem; justify-items: center; }
+.plan-sheet li .cover { width: 100%; border-radius: .4rem; }
+.plan-sheet li:not([class]) .cover { opacity: .55; }
+.plan-sheet li i { width: 100%; height: .35rem; border-radius: 1rem; background: var(--line); }
+.plan-sheet .done i { background: var(--leaf); }
+.plan-sheet .now i { background: linear-gradient(var(--main) 0 0) 0 / 55% 100% no-repeat var(--line); }
+.plan-sheet li small { font-size: .78rem; }
+.art-game .ranking { width: 100%; max-width: 24rem; padding: 1.2rem; border-radius: 1.4rem; background: var(--card); box-shadow: var(--lift); }
+.art-game .avatar { width: 3.2rem; height: 3.2rem; }
+.art-bible { align-content: center; gap: 1rem; }
+.art-bible > p { max-width: 25rem; color: var(--ink); font: 1.15rem/1.6 Georgia, "Noto Serif", serif; }
+.art-bible > p > small { display: block; font-family: var(--body), system-ui, sans-serif; }
+.art-bible u { text-decoration: underline dotted var(--main); text-decoration-thickness: .1em; text-underline-offset: .28em; }
+.art-bible > div { width: 100%; max-width: 25rem; padding: .8rem 1.2rem 1rem; border-radius: 1.4rem; background: var(--card); box-shadow: var(--lift); }
+.art-bible > div p { color: var(--ink); }
+.art-bible > div p:first-child { display: flex; align-items: baseline; gap: .7rem; }
+.art-bible > div b { font: 600 1.7rem/1.4 "SBL Hebrew", "Noto Serif Hebrew", "Noto Serif", serif; }
 
 @media (min-width: 56rem) {
   .landing .feature-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .latest ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .landing-days { grid-template-rows: repeat(5, 2rem); grid-auto-columns: 2rem; }
   .art-retro .wrapped { width: 12rem; }
+  .art-bible > p { font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.releases) { scroll-behavior: smooth; }

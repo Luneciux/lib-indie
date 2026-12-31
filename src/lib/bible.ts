@@ -38,6 +38,24 @@ export const PARTS = [
   { id: "deutero", label: "Deuterocanônicos" },
 ] as const;
 
+/** Os livros agrupados como no índice de uma Bíblia. */
+export const SHELVES = (
+  [
+    ["A Lei", "sky", "gn", "dt"],
+    ["Livros históricos", "leaf", "js", "et"],
+    ["Poesia e sabedoria", "yellow", "jo", "ct"],
+    ["Profetas maiores", "coral", "is", "dn"],
+    ["Profetas menores", "lilac", "os", "ml"],
+    ["Evangelhos e Atos", "leaf", "mt", "at"],
+    ["Cartas de Paulo", "coral", "rm", "fm"],
+    ["Outras cartas e Apocalipse", "sky", "hb", "ap"],
+    ["Deuterocanônicos", "pink", "tb", "br"],
+  ] as const
+).map(([title, tone, from, to]) => {
+  const at = (id: string) => BIBLE.findIndex((b) => b.id === id);
+  return { id: from as string, title, tone, books: BIBLE.slice(at(from), at(to) + 1) };
+});
+
 const byId = new Map(BIBLE.map((b) => [b.id, b]));
 export const bibleBook = (id: string) => byId.get(id);
 

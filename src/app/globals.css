@@ -1121,6 +1121,9 @@ progress.thick { height: .55rem; margin: 0; }
 .full > .bible-book small { color: inherit; }
 .bible-books.small .bible-book { min-height: 3.2rem; padding: .35rem .8rem; font-size: .92rem; }
 /* Um quadradinho por capítulo, que acende quando ele é lido. */
+.bible-page, .bible-side { display: contents; }
+.bible-parts, .bible-shelf > h3 { display: none; }
+.bible-shelves { display: grid; gap: .3rem; }
 .bible-rows { display: grid; gap: .3rem; }
 .bible-row { display: grid; grid-template-columns: 8.4rem minmax(0, 1fr); gap: .7rem; align-items: center; width: 100%; min-height: 2.9rem; padding: .45rem .5rem; border: 0; border-radius: 1rem; background: none; color: var(--ink); line-height: 1.25; text-align: left; cursor: pointer; }
 .bible-row > span:first-child { display: grid; overflow-wrap: anywhere; }
@@ -1263,8 +1266,34 @@ progress.thick { height: .55rem; margin: 0; }
   .plan-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .plan-modes h2 { grid-column: 1 / -1; }
   .summary { position: sticky; bottom: 1.5rem; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: .8rem .8rem .8rem 1.4rem; border: 1px solid var(--line); border-radius: 2rem; box-shadow: var(--lift); }
-  .bible > .button { max-width: 24rem; justify-self: center; }
-  .bible-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 2.5rem; }
+  .bible-page { display: grid; grid-template-columns: 18rem minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+  .bible-side { position: sticky; top: 6rem; display: grid; gap: .8rem; padding: 1.4rem; border: 1px solid var(--line); border-radius: 1.8rem; background: var(--card); }
+  .bible-side .button { padding: .6rem 1.2rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .bible-side .button.main ~ .button.main { background: color-mix(in srgb, var(--main) 22%, var(--card)); color: var(--ink); }
+  .bible-parts { display: grid; gap: .9rem; margin: .4rem 0 .6rem; }
+  .bible-parts > div { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; font-size: .92rem; }
+  .bible-parts dd { margin: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .bible-parts progress { grid-column: 1 / -1; }
+  .bible-parts progress::-webkit-progress-value { background: var(--leaf); }
+  .bible-parts progress::-moz-progress-bar { background: var(--leaf); }
+  .bible { position: relative; gap: 2rem; }
+  .bible > .button { position: absolute; top: 0; right: 0; width: auto; }
+  .bible > .group { gap: 1.2rem; }
+  .bible > .group > h2 { min-height: 3.56rem; display: flex; align-items: center; color: var(--ink); font-size: 1.6rem; }
+  .bible-shelves { gap: 1.8rem; }
+  .bible-shelf { display: grid; gap: .7rem; }
+  .bible-shelf > h3 { display: flex; align-items: center; gap: .5rem; }
+  .bible-shelf > h3::before { content: ""; width: .7rem; height: .7rem; border-radius: 50%; background: var(--tone); }
+  .bible-shelf.sky { --tone: var(--sky); } .bible-shelf.leaf { --tone: var(--leaf); } .bible-shelf.coral { --tone: var(--coral); }
+  .bible-shelf.lilac { --tone: var(--lilac); } .bible-shelf.pink { --tone: var(--pink); } .bible-shelf.yellow { --tone: var(--yellow); }
+  .bible-rows { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .7rem; }
+  .bible-rows > li { display: grid; }
+  .bible-rows > .long { grid-column: span 2; }
+  .bible-row { grid-template-columns: minmax(0, 1fr); align-content: start; gap: .6rem; padding: .9rem 1rem 1rem; border: 1px solid var(--line); border-radius: 1.2rem; background: var(--card); }
+  .bible-row:hover { border-color: var(--field); }
+  .bible-row > span:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+  .bible-row small { flex: none; }
+  .bible > .pair.sticky { bottom: 1.5rem; justify-self: center; min-width: 24rem; }
   .maker { width: 100%; max-width: 48rem; justify-self: center; }
   .maker .days { max-width: 24rem; }
   .screen:has(> .path) > :not(.head), .plans, .screen:has(> .plans) > .button { width: 100%; max-width: 48rem; justify-self: center; }
