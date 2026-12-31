@@ -117,12 +117,12 @@ export function nextReads(items: Item[], reads: MyRead[], taste: Taste | null = 
       if (theme.length) reasons.push({ points: theme.length * 0.6, why: `Fala de ${theme[0]!.toLowerCase()}, como você gosta` });
       const traits = inSelection(book)?.traits ?? GENRE_TRAITS[book.genre];
       const tune = reader && traits ? inTune(reader, traits) * 4 : 0;
-      if (tune > 0) reasons.push({ points: tune, why: "Tem o clima dos livros de que você gosta" });
-      const best = reasons.reduce((a, b) => (b.points > a.points ? b : a), { points: 0, why: "Esperando você na estante" });
+      // Um motivo com nome diz mais que o clima, que só aparece quando está sozinho.
+      const best = reasons.reduce((a, b) => (b.points > a.points ? b : a), tune > 0.4 ? { points: 0, why: "Tem o clima dos livros de que você gosta" } : { points: 0, why: "Esperando você na estante" });
       const against = disliked.reduce((total, d) => total + (sameWriter(d.author, book.author) ? 3 : 0) + (book.genre && d.genre === book.genre ? 0.4 : 0) + book.themes.filter((t) => d.themes.includes(t)).length * 0.15, 0);
-      const sum = reasons.reduce((total, r) => total + r.points, 0) - against + Math.min(0, tune);
+      const sum = reasons.reduce((total, r) => total + r.points, 0) - against + tune;
       // O que a família não gostou vai para o fim.
-      return { points: score !== null && score < BAD ? -1 : sum, book, coverUrl: copies.find((c) => c.coverUrl)?.coverUrl ?? null, why: best.why, fits: best.points > 0 && sum > 0 };
+      return { points: score !== null && score < BAD ? -1 : sum, book, coverUrl: copies.find((c) => c.coverUrl)?.coverUrl ?? null, why: best.why, fits: (best.points > 0 || tune > 0.4) && sum > 0 };
     })
     .sort((a, b) => b.points - a.points || b.book.addedAt - a.book.addedAt);
 

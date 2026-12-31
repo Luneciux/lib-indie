@@ -158,6 +158,12 @@ input.search { border-radius: 2rem; padding-inline: 1.25rem; }
 .error { color: var(--red); }
 
 .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+.to-discover { display: flex; align-items: center; gap: .8rem; padding: .7rem 1rem .7rem .7rem; border-radius: 1.4rem; background: color-mix(in srgb, var(--sky) 45%, var(--card)); text-decoration: none; }
+.to-discover i { width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center; border-radius: .9rem; background: var(--sky); color: var(--on-block); }
+.to-discover svg { width: 1.3rem; height: 1.3rem; flex: none; }
+.to-discover span { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+.to-discover b { font-weight: 650; }
+.to-discover small { overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
 .toggle { display: flex; align-items: center; gap: .4rem; padding: 0 1.1rem; border: 0; border-radius: 2rem; background: var(--wash); cursor: pointer; }
 .toggle[aria-expanded=true] { background: var(--ink); color: var(--on-ink); }
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .8rem; }
@@ -658,9 +664,11 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; text-align: 
 /* Leitura e avaliações */
 .reel > .now > li { width: min(17rem, 80vw); }
 .reel > .now > .load { width: 7.4rem; }
-.load > button { display: grid; place-content: center; justify-items: center; gap: .5rem; width: 100%; aspect-ratio: 2 / 3; padding: .5rem; border: 1.5px dashed var(--line); border-radius: .7rem; background: none; color: var(--soft); font-size: .88rem; cursor: pointer; }
-.now > .load > button { height: 100%; aspect-ratio: auto; border-radius: 1.4rem; }
-.load svg { width: 1.5rem; height: 1.5rem; }
+.load > button { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3rem; padding: .5rem; border: 1.5px dashed var(--line); border-radius: .7rem; background: none; color: var(--soft); font-size: .88rem; cursor: pointer; }
+.load svg { width: 1.25rem; height: 1.25rem; }
+/* No meio de capas, tem o tamanho de uma. Em qualquer outra lista, é só uma linha. */
+:is(.reel > ul, .shelf) > .load > button { flex-direction: column; aspect-ratio: 2 / 3; }
+.reel > .now > .load > button { height: 100%; aspect-ratio: auto; border-radius: 1.4rem; }
 .now-card { grid-template-columns: 3.6rem minmax(0, 1fr); align-items: center; gap: .9rem; height: 100%; padding: .8rem; }
 .now-card.me { border-color: var(--main); }
 .now-card > span:last-child { display: grid; line-height: 1.3; overflow-wrap: anywhere; }
@@ -975,7 +983,7 @@ details.outside { width: 100%; text-align: left; }
 .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 .stats .card { gap: .1rem; }
-.stats b { font-size: 2rem; font-weight: 650; line-height: 1.15; letter-spacing: -.02em; }
+.stats .card > b { font-size: 2rem; font-weight: 650; line-height: 1.15; letter-spacing: -.02em; }
 .columns { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); height: 11rem; }
 .columns li { position: relative; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
 .columns i { width: min(1.4rem, calc(100% - 2px)); height: calc((100% - 2rem) * var(--n) / var(--top)); border-radius: 4px 4px 0 0; background: var(--main); }
@@ -1418,7 +1426,6 @@ progress.thick { height: .55rem; margin: 0; }
 .account-photo img { object-fit: cover; }
 .numbers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: 0; padding: 0; list-style: none; }
 .numbers b { font-size: 1.15rem; }
-.level > .pair { grid-column: 1 / -1; }
 @media (min-width: 56rem) { .year-foot + .button { justify-self: start; } }
 .my-essays { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
 .my-essays .card { grid-template-columns: 4rem minmax(0, 1fr); align-items: start; text-decoration: none; }

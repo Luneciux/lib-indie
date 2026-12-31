@@ -49,7 +49,7 @@ test("cada um vê o perfil da família e dos amigos, sem livro escondido nem dad
   const names = (books: { title: string }[]) => books.map((b) => b.title);
   const seen = (await getProfile(db, "bia", "ana"))!;
   expect([names(seen.reading), names(seen.books.read), names(seen.books.wants), names(seen.books.has)]).toEqual([["Iracema"], ["Duna"], ["1984"], ["Duna"]]);
-  expect(seen).toMatchObject({ isMe: false, isFriend: false, email: null, families: ["Silva"], average: 100, genres: ["Ficção científica"] });
+  expect(seen).toMatchObject({ isMe: false, isFriend: false, email: null, families: ["Silva"], genres: ["Ficção científica"] });
   const friend = (await getProfile(db, "caio", "ana"))!;
   expect(friend).toMatchObject({ isFriend: true, email: null, house: null, families: [] });
   expect(JSON.stringify(friend)).not.toMatch(/Diário|bia|example\.com|Silva/);

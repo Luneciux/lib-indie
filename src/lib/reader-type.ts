@@ -113,7 +113,6 @@ export const KINDS: Kind[] = [
       { styles: ["Teologia"], name: "Fé que pergunta", text: "Você quer crer com o coração e entender com a cabeça." },
       { styles: ["Ficção cristã"], name: "Fé em histórias", text: "Uma boa parábola ensina você mais do que um sermão." },
       { styles: ["Clássicos da fé"], name: "Raiz profunda", text: "Você caminha com quem veio séculos antes." },
-      { styles: ["Vida cristã"], name: "Fé de todo dia", text: "Você lê para viver melhor a segunda-feira." },
     ],
   },
 ];

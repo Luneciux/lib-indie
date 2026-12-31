@@ -29,6 +29,35 @@ export type ReadingStats = {
   perfect: number;
   /** Livros platinados. */
   platinum: number;
+  /** Minutos lidos no dia em que mais leu. */
+  longest: number;
+  /** Livros diferentes no mesmo dia. */
+  juggled: number;
+  /** Fins de semana com leitura no sábado e no domingo. */
+  weekends: number;
+  /** Voltas depois de uma semana ou mais sem ler. */
+  returns: number;
+  lunches: number;
+  /** Check-ins com recado. */
+  notes: number;
+  months: number;
+  /** Datas de FEASTS em que leu, de qualquer ano. */
+  feasts: number;
+  /** Livros lidos em até três dias. */
+  fast: number;
+  /** Livros com HEAVY páginas ou mais. */
+  heavy: number;
+  /** Livros lidos do autor preferido. */
+  sameAuthor: number;
+  /** Séries, boxes e coleções lidos por inteiro. */
+  sagas: number;
+  /** Notas 10 dadas. */
+  tens: number;
+  /** Notas 4 ou menos dadas. */
+  harsh: number;
+  lent: number;
+  /** Livros dos outros devolvidos no prazo. */
+  returned: number;
 };
 
 /** O que vale ponto. As metas pesam mais que o tamanho da leitura, para o nível servir para todo mundo. */
@@ -43,6 +72,19 @@ export function levelOf(points: number) {
   return { level, from, to: from + level * 100 };
 }
 
+export const HEAVY = 500;
+
+/** O que o fogo do nível vira conforme a pessoa sobe. */
+export const STAGES = [
+  { from: 1, id: "brasa", name: "Brasa" },
+  { from: 3, id: "chama", name: "Chama" },
+  { from: 6, id: "fogueira", name: "Fogueira" },
+  { from: 10, id: "estrela", name: "Estrela" },
+  { from: 15, id: "cometa", name: "Cometa" },
+  { from: 20, id: "supernova", name: "Supernova" },
+] as const;
+export const stageOf = (level: number) => STAGES.findLast((s) => level >= s.from) ?? STAGES[0];
+
 /** A sequência de agora e a maior de todas. */
 export function streaks(days: string[], today: string) {
   const read = new Set(days);
@@ -55,7 +97,7 @@ export function streaks(days: string[], today: string) {
   return { streak: back(read.has(today) ? today : addDays(today, -1)), best: Math.max(0, ...ends.map(back)) };
 }
 
-type Kind = { id: string; label: string; about: string; tone: string; icon: string; one: string; many: string; value: (s: ReadingStats) => number; tiers: [goal: number, name: string][] };
+type Kind = { id: string; label: string; about: string; tone: string; icon: string; one: string; many: string; value: (s: ReadingStats) => number; tiers: [goal: number, name: string][]; /** Fala de empréstimo, que só a família vê. */ loans?: boolean };
 
 export const BADGES: Kind[] = [
   {
@@ -159,6 +201,102 @@ export const BADGES: Kind[] = [
     icon: "M4 8l4 4 4-7 4 7 4-4-2 11H6z",
     value: (s) => s.wins,
     tiers: [[1, "Campeão"], [3, "Tricampeão"], [10, "Realeza"]],
+  },
+  {
+    id: "maratona", label: "Maratona", about: "Leia muito em um dia só, somando os minutos", tone: "coral", one: "minuto", many: "minutos",
+    icon: "M13.5 6a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4M6 10.5l4-2.5 3.5 1.5-2.5 5 3 2.5-1 4.5M11 14.5L9 18H5M13.5 9.5l2 2.5h3",
+    value: (s) => s.longest,
+    tiers: [[60, "Só mais uma página"], [120, "Sessão dupla"], [240, "Esqueci o almoço"], [360, "Que dia é hoje?"]],
+  },
+  {
+    id: "relampago", label: "Relâmpago", about: "Comece e termine um livro em até três dias, com check-in da leitura", tone: "yellow", one: "livro", many: "livros",
+    icon: "M13 3L5 13.5h6L10 21l9-11h-6.5z",
+    value: (s) => s.fast,
+    tiers: [[1, "Num piscar"], [5, "Raio duplo"], [15, "Velocidade da luz"]],
+  },
+  {
+    id: "fenix", label: "Fênix", about: "Volte a ler depois de uma semana ou mais parado", tone: "main", one: "volta", many: "voltas",
+    icon: "M12 21c-3-2-4-4.5-4-7C5.5 13.5 3.5 11.5 3 8c2.5 1.5 5 1.5 7 3l2-6 2 6c2-1.5 4.5-1.5 7-3-.5 3.5-2.5 5.5-5 6 0 2.5-1 5-4 7",
+    value: (s) => s.returns,
+    tiers: [[1, "Das cinzas"], [3, "Fênix"], [7, "Sete vidas"]],
+  },
+  {
+    id: "malabarista", label: "Malabarista", about: "Leia livros diferentes no mesmo dia", tone: "pink", one: "livro no mesmo dia", many: "livros no mesmo dia",
+    icon: "M12 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M19 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M12 13.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M4 14l4 3.5h8l4-3.5M9.5 17.5V21M14.5 17.5V21",
+    value: (s) => s.juggled,
+    tiers: [[2, "Dois pratos no ar"], [3, "Malabarista"], [5, "Circo completo"]],
+  },
+  {
+    id: "peso", label: "Peso-pesado", about: "Termine livros com 500 páginas ou mais", tone: "sky", one: "tijolo", many: "tijolos",
+    icon: "M3 10v4M6 7.5v9M18 7.5v9M21 10v4M6 12h12",
+    value: (s) => s.heavy,
+    tiers: [[1, "Levantou um tijolo"], [5, "Braço forte"], [15, "Construiu um muro"]],
+  },
+  {
+    id: "saga", label: "Fim da saga", about: "Leia todos os livros de uma série, box ou coleção da estante", tone: "lilac", one: "saga", many: "sagas",
+    icon: "M5 20V7h3.5v13zM8.5 20V4H12v16zM12 20V9h3v11zM15.5 9.5l3-.8L21 19l-3 .8z",
+    value: (s) => s.sagas,
+    tiers: [[1, "Até o último volume"], [3, "Sem pontas soltas"], [10, "Guardião das sagas"]],
+  },
+  {
+    id: "autor", label: "Fã de carteirinha", about: "Leia vários livros do mesmo autor", tone: "pink", one: "livro do mesmo autor", many: "livros do mesmo autor",
+    icon: "M4 6h16v12H4zM8.5 12.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6M6 15.8c.5-1.3 4.5-1.3 5 0M14 10h3.5M14 13.5h3.5",
+    value: (s) => s.sameAuthor,
+    tiers: [[3, "Virou fã"], [5, "Fã-clube"], [10, "Quase da família"]],
+  },
+  {
+    id: "sofa", label: "Fim de semana no sofá", about: "Leia no sábado e no domingo do mesmo fim de semana", tone: "leaf", one: "fim de semana", many: "fins de semana",
+    icon: "M6 11V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3M3.5 12.5a1.8 1.8 0 0 1 3.5 0V14h10v-1.5a1.8 1.8 0 0 1 3.5 0V18h-17zM6 18v2M18 18v2",
+    value: (s) => s.weekends,
+    tiers: [[1, "Lugar reservado"], [5, "Marca no sofá"], [20, "Não me chame para sair"]],
+  },
+  {
+    id: "almoco", label: "Livro no prato", about: "Faça check-in entre 11h e 14h", tone: "coral", one: "almoço", many: "almoços",
+    icon: "M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21v-7h-2.5V7c0-2.5 1-4 2.5-4z",
+    value: (s) => s.lunches,
+    tiers: [[1, "Couvert"], [10, "Prato principal"], [30, "Repetiu três vezes"]],
+  },
+  {
+    id: "recado", label: "Bilhetinho", about: "Deixe um recado no check-in", tone: "yellow", one: "recado", many: "recados",
+    icon: "M5 4h14v10l-6 6H5zM13 20v-6h6M8.5 8.5h7M8.5 12h3.5",
+    value: (s) => s.notes,
+    tiers: [[1, "Bilhete na margem"], [10, "Diário de bordo"], [50, "Memórias póstumas"]],
+  },
+  {
+    id: "meses", label: "Volta ao sol", about: "Leia em meses diferentes", tone: "yellow", one: "mês", many: "meses",
+    icon: "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4",
+    value: (s) => s.months,
+    tiers: [[3, "Uma estação"], [6, "Meia volta"], [12, "Volta ao sol"], [24, "Segunda órbita"]],
+  },
+  {
+    id: "festa", label: "Dia de festa", about: "Leia no Natal, em 31 de dezembro, no Ano-Novo ou em um dia do livro: 18 de abril, 23 de abril e 29 de outubro", tone: "coral", one: "data", many: "datas",
+    icon: "M4 20l4.5-11 6.5 6.5zM14 9c0-2 1-3 3-3M16 11.5c2-.5 3.5 0 4.5 1M12 6.5V4M19 4h.01M20 8.5h.01M8 5h.01",
+    value: (s) => s.feasts,
+    tiers: [[1, "Feriado com livro"], [3, "Convidado de honra"], [6, "Calendário completo"]],
+  },
+  {
+    id: "dez", label: "Coração mole", about: "Dê nota 10 a um livro", tone: "pink", one: "nota 10", many: "notas 10",
+    icon: "M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.3 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z",
+    value: (s) => s.tens,
+    tiers: [[1, "Amor à primeira página"], [5, "Apaixonado"], [15, "Ama todo mundo"]],
+  },
+  {
+    id: "exigente", label: "Paladar exigente", about: "Dê nota 4 ou menos a um livro que não agradou", tone: "lilac", one: "nota baixa", many: "notas baixas",
+    icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M8 10l2.5-.8M16 10l-2.5-.8M8.5 16c1.5-1.6 5.5-1.6 7 0",
+    value: (s) => s.harsh,
+    tiers: [[1, "Não desceu"], [5, "Difícil de agradar"], [15, "Terror dos autores"]],
+  },
+  {
+    id: "emprestou", label: "Mão aberta", about: "Empreste os seus livros", tone: "leaf", one: "empréstimo", many: "empréstimos", loans: true,
+    icon: "M8 8.5V4.5h8v4M12 3v9M9 9.5l3 3 3-3M3 15l3-1.5 5 2h3a1.5 1.5 0 0 1 0 3h-4M14.5 17.5L19 15.5a1.4 1.4 0 0 1 1.5 2.3L14 21l-6-1.5H3",
+    value: (s) => s.lent,
+    tiers: [[1, "Vai com cuidado"], [5, "Mão aberta"], [20, "Livraria ambulante"]],
+  },
+  {
+    id: "devolveu", label: "Palavra de leitor", about: "Devolva no prazo os livros que pegou", tone: "sky", one: "devolução", many: "devoluções", loans: true,
+    icon: "M4 9h11a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4",
+    value: (s) => s.returned,
+    tiers: [[1, "Voltou inteiro"], [5, "Palavra de leitor"], [15, "Pode levar outro"]],
   },
 ];
 

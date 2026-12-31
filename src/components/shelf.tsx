@@ -97,6 +97,9 @@ export function Shelf({ items, owners, houses, lists }: Props) {
     </label>
   );
 
+  const q = filters.q.trim().length > 1 ? filters.q.trim() : "";
+  const outside = q ? `/descobrir?q=${encodeURIComponent(q)}` : "/descobrir";
+
   return (
     <>
       <div className="bar">
@@ -115,6 +118,20 @@ export function Shelf({ items, owners, houses, lists }: Props) {
           Filtros{extras > 0 && ` ${extras}`}
         </button>
       </div>
+      <Link href={outside} className="to-discover">
+        <i>
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M15.5 8.5l-2 5-5 2 2-5z" />
+          </svg>
+        </i>
+        <span>
+          <b>Descobrir livros</b>
+          <small>{q ? `Procurar “${q}” fora da estante` : "Ache um que ninguém daqui tem"}</small>
+        </span>
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </Link>
       {open && (
         <div className="filters">
           <label>
@@ -186,11 +203,6 @@ export function Shelf({ items, owners, houses, lists }: Props) {
       {shown.length === 0 ? (
         <div className="empty">
           <p>Nenhum livro com esses filtros.</p>
-          {filters.q.trim().length > 1 && (
-            <Link href={`/descobrir?q=${encodeURIComponent(filters.q.trim())}`} className="button main small">
-              Procurar fora da estante
-            </Link>
-          )}
           <button className="button quiet small" onClick={() => change({ ...NO_FILTERS, sort: filters.sort })}>
             Limpar filtros
           </button>
