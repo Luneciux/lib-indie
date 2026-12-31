@@ -5,7 +5,7 @@ import { getShelf } from "./library";
 import { getLists, setInList } from "./lists";
 import { getReadShelf, readingOf, setRead, startMany, stopReading, toReview } from "./reading";
 import { groupWorks, sameWork } from "./title";
-import { getWishList, setWish } from "./wishes";
+import { getWishList, setWish, type WishPlace } from "./wishes";
 
 // As três listas prontas e as que a pessoa cria têm a mesma tela: capas, editar e adicionar.
 
@@ -19,6 +19,8 @@ export type ListBook = {
   href: string | null;
   /** Já li: "avaliar" ou "avaliado". */
   state?: "avaliar" | "avaliado";
+  /** Quero ler: onde o livro está. */
+  place?: WishPlace;
 };
 type Work = { id: string; title: string; author: string; coverUrl: string | null };
 export type ListView = {
@@ -42,7 +44,7 @@ export async function getListView(db: Db, userId: string, id: string): Promise<L
         id,
         name: "Quero ler",
         own: false,
-        books: wishes.map((w) => ({ id: w.key, title: w.title, author: w.author, coverUrl: w.coverUrl, href: w.href ?? null })),
+        books: wishes.map((w) => ({ id: w.key, title: w.title, author: w.author, coverUrl: w.coverUrl, href: w.href ?? null, place: w.place })),
         others: shelf.filter((b) => !b.read && !wishes.some((w) => sameWork(w, b))).map(plain),
       };
     if (id === "estou-lendo")

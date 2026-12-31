@@ -20,7 +20,8 @@ export const FEATURES: FeatureGroup[] = [
     icon: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5",
     items: [
       { title: "Busca com filtros", text: "Por situação, gênero, tema, autor, dono, casa ou lista. Os livros aparecem por casa, agrupados por autor e série.", href: "/buscar" },
-      { title: "Listas prontas", text: "Quero ler, Estou lendo e Já li já vêm no app. No menu de cada uma, edite ou adicione vários livros.", href: "/listas" },
+      { title: "Listas prontas", text: "Quero ler, Estou lendo e Já li já vêm no app. Quero ler separa o que você tem do que ainda não tem. No menu de cada uma, edite ou adicione vários livros.", href: "/listas" },
+      { title: "Descobrir livros", text: "Procure um livro que ninguém da casa tem e guarde em Quero ler. Embaixo vêm sugestões pelo seu gosto.", href: "/descobrir" },
       { title: "Listas suas", text: "Crie quantas quiser. Só você vê.", href: "/listas" },
       { title: "Box, coleção e continuações", text: "Livros que andam juntos ficam em ordem na página de cada um." },
       { title: "Quantas cópias", text: "Livros iguais viram um cartão só, que mostra em qual casa está cada um." },

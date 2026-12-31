@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
@@ -185,6 +186,11 @@ export function Shelf({ items, owners, houses, lists }: Props) {
       {shown.length === 0 ? (
         <div className="empty">
           <p>Nenhum livro com esses filtros.</p>
+          {filters.q.trim().length > 1 && (
+            <Link href={`/descobrir?q=${encodeURIComponent(filters.q.trim())}`} className="button main small">
+              Procurar fora da estante
+            </Link>
+          )}
           <button className="button quiet small" onClick={() => change({ ...NO_FILTERS, sort: filters.sort })}>
             Limpar filtros
           </button>

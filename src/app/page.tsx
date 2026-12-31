@@ -107,7 +107,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
             Criar ou chamar a família
           </Link>
         )}
-        {taste.genres.length + taste.authors.length + (taste.loved?.length ?? 0) > 0 && <BuyReel />}
+        {taste.genres.length + taste.authors.length + (taste.loved?.length ?? 0) > 0 && <BuyReel wanted={wishes} />}
       </Screen>
     );
 
@@ -177,7 +177,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <BookRow title="Adicionados por último" href="/buscar?sort=recentes" books={recent} />
       <Recommended books={recommended} />
       <WishReel books={wishes} />
-      <BuyReel />
+      <BuyReel wanted={wishes} />
       {bare.length > 0 && (
         <section className="reel">
           <Link href="/capas">

@@ -2,6 +2,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-31", title: "Quero ler separa o que você já tem", text: "A lista agora mostra em partes o que você tem em casa, o que está com a família e o que você ainda não tem.", href: "/listas/quero-ler" },
+  { day: "2026-12-31", title: "Descobrir livros que você não tem", text: "O livro que você lê citou outro? Procure pelo título, autor ou ISBN e guarde em Quero ler com um toque. Se nenhum catálogo tiver, escreva à mão.", href: "/descobrir" },
   { day: "2026-12-31", title: "NVI no leitor da Bíblia", text: "No leitor, toque no nome da tradução e escolha NVI. Ela vem com títulos, poesia em versos e notas, e precisa de internet. Sem sinal, abre a Bíblia Livre.", href: "/biblia/ler", bible: true },
   { day: "2026-12-31", title: "Em quanto tempo você lê um livro?", text: "Cronometre uma página, ou várias, com um toque em cada. O app calcula quantas horas o livro inteiro leva e em quantos dias você termina.", href: "/leitura/ritmo" },
   { day: "2026-12-31", title: "Árvore da família no celular", text: "Agora ela desce em uma coluna: a família, cada casa com a sua cor e quem mora nela, com o nome inteiro ao lado da foto.", href: "/familia" },

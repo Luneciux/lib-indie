@@ -199,9 +199,10 @@ export async function leaveQueue(_: Result, form: FormData): Promise<Result> {
 
 /** Marca ou desmarca um livro que quero ler. */
 export async function setWish(book: { title: string; author: string; coverUrl: string | null }, on: boolean): Promise<Result> {
-  return run((userId) =>
-    wishes.setWish(getDb(), userId, { title: String(book.title), author: String(book.author), coverUrl: book.coverUrl && String(book.coverUrl) }, Boolean(on)),
-  );
+  return run(async (userId) => {
+    const saved = await wishes.setWish(getDb(), userId, { title: String(book.title), author: String(book.author), coverUrl: book.coverUrl && String(book.coverUrl) }, Boolean(on));
+    if (!saved) return { error: "Quero ler já tem um livro com esse título, de outro autor." };
+  });
 }
 
 /** Link público com a avaliação de quem manda. */

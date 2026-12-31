@@ -12,15 +12,18 @@ export const MAX_COPIES = 20;
 
 export type HomeBook = OwnedBook & { ownerId: string };
 
+/** Quem mora na minha casa, e eu. */
+export async function getHomePeople(db: Db, userId: string): Promise<Set<string>> {
+  const home = db.select({ id: resident.houseId }).from(resident).where(eq(resident.userId, userId));
+  const people = await db.select({ id: resident.userId }).from(resident).where(inArray(resident.houseId, home));
+  return new Set([userId, ...people.flatMap((p) => p.id ?? [])]);
+}
+
 /** Os livros da minha casa: os meus e os de quem mora comigo. */
 export async function getHomeBooks(db: Db, userId: string): Promise<HomeBook[]> {
-  const home = db.select({ id: resident.houseId }).from(resident).where(eq(resident.userId, userId));
-  const [shelf, people] = await Promise.all([
-    getShelf(db, userId),
-    db.select({ id: resident.userId }).from(resident).where(inArray(resident.houseId, home)),
-  ]);
+  const [shelf, people] = await Promise.all([getShelf(db, userId), getHomePeople(db, userId)]);
   return shelf
-    .filter((b) => b.ownerId === userId || people.some((p) => p.id === b.ownerId))
+    .filter((b) => people.has(b.ownerId))
     .map(({ id, title, author, coverUrl, ownerId, ownerName, isMine }) => ({ id, title, author, coverUrl, ownerId, owner: ownerName, isMine }));
 }
 

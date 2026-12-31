@@ -159,6 +159,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         />
       ),
     },
+    { label: "Livro citado neste", hint: "Ache e guarde em Quero ler, mesmo sem ter", href: "/descobrir" },
     {
       label: "PDF do livro",
       hint: "Para ler neste aparelho",

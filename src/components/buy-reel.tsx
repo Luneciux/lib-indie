@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { ToBuy } from "@/lib/suggestions";
-import { titleKey } from "@/lib/title";
+import { sameWork, titleKey } from "@/lib/title";
 import { BuyPanel } from "./buy-panel";
 import { Cover } from "./cover";
 import { LoadMore } from "./more-list";
@@ -11,8 +12,10 @@ import { useKept } from "./way-back";
 
 type Loaded = { books: ToBuy[]; pages: number; more: boolean };
 
-/** Sugestões de compra, com busca pronta nas lojas. */
-export function BuyReel() {
+type Work = { title: string; author: string };
+
+/** Sugestões de compra, com busca pronta nas lojas. Na tela inicial é uma fileira. Com `grid`, a parte de baixo de Descobrir. */
+export function BuyReel({ wanted, grid }: { /** O que já está em Quero ler. */ wanted: Work[]; grid?: boolean }) {
   const [loaded, setLoaded] = useKept<Loaded | null>("comprar", null);
   const [state, setState] = useState<"" | "busy" | "error">("");
   const asked = useRef(false);
@@ -42,9 +45,18 @@ export function BuyReel() {
 
   if (loaded ? !loaded.books.length : state === "error") return null;
   return (
-    <section className="reel" aria-busy={!loaded}>
-      <h2>Para comprar</h2>
-      <ul>
+    <section className={grid ? "discover" : "reel"} aria-busy={!loaded}>
+      {grid ? (
+        <h2>Sugestões para você</h2>
+      ) : (
+        <Link href="/descobrir">
+          <h2>Para comprar</h2>
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </Link>
+      )}
+      <ul className={grid ? "shelf" : undefined}>
         {loaded
           ? loaded.books.map((b) => (
               <li key={`${b.title}|${b.author}`}>
@@ -60,7 +72,7 @@ export function BuyReel() {
                     </>
                   }
                 >
-                  <BuyPanel book={b} />
+                  <BuyPanel book={b} wanted={wanted.some((w) => sameWork(w, b))} />
                 </Sheet>
               </li>
             ))
@@ -69,7 +81,7 @@ export function BuyReel() {
                 <span className="ghost" />
               </li>
             ))}
-        {loaded?.more && <LoadMore label="Para comprar" busy={state === "busy"} onClick={() => load(loaded.pages)} />}
+        {loaded?.more && <LoadMore label={grid ? "Sugestões" : "Para comprar"} busy={state === "busy"} onClick={() => load(loaded.pages)} />}
       </ul>
       {loaded && state === "error" && (
         <p className="error" role="alert">
