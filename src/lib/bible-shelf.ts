@@ -1,4 +1,4 @@
-// Que livros da estante falam do que a pessoa está lendo na Bíblia. Sai da lista de bible-links.ts ou, fora dela, do título, do gênero e do tema.
+// Que livros da estante falam do que a pessoa está lendo na Bíblia. Sai da lista de bible-links.ts, da pesquisa dos livros novos ou, fora delas, do título, do gênero e do tema.
 import { BIBLE, isBible } from "./bible";
 import { linksOf, type Link } from "./bible-links";
 import type { Related } from "./bible-related";
@@ -61,16 +61,19 @@ export function biblicalBooksIn({ title, genre, themes }: Pick<Shelved, "title" 
   return [...found];
 }
 
+/** O que a pesquisa dos livros novos achou para uma obra (bible-research.ts). */
+export type Researched = (work: { title: string; author: string }) => Link[] | null;
+
 /** Os livros da Bíblia de que esta obra fala. Os que ela trata direto vêm primeiro. */
-export const bibleLinks = (b: Pick<Shelved, "title" | "author" | "genre" | "themes">): Link[] => linksOf(b) ?? biblicalBooksIn(b).map((book) => ({ book, direct: true }));
+export const bibleLinks = (b: Pick<Shelved, "title" | "author" | "genre" | "themes">, researched?: Researched): Link[] => linksOf(b) ?? researched?.(b) ?? biblicalBooksIn(b).map((book) => ({ book, direct: true }));
 
 /** Para cada livro da Bíblia, os da estante que falam dele. Cada obra aparece uma vez. */
-export function relatedBooks(shelf: Shelved[]): Record<string, Related[]> {
+export function relatedBooks(shelf: Shelved[], researched?: Researched): Record<string, Related[]> {
   const related: Record<string, Related[]> = {};
   for (const copies of groupWorks(shelf)) {
     const b = copies.find((c) => c.isMine) ?? copies[0]!;
     const cover = b.coverUrl ?? copies.find((c) => c.coverUrl)?.coverUrl ?? null;
-    for (const { book, chapters, direct } of bibleLinks(b))
+    for (const { book, chapters, direct } of bibleLinks(b, researched))
       (related[book] ??= []).push({ id: b.id, title: b.title, author: b.author, coverUrl: cover, owner: b.isMine ? null : b.ownerName, chapters, direct });
   }
   return related;

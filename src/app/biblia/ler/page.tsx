@@ -5,6 +5,7 @@ import { BibleReader } from "@/components/bible-reader";
 import { getDb } from "@/db";
 import { chapterKey } from "@/lib/bible";
 import { planReadings } from "@/lib/bible-reader";
+import { researchedLinks } from "@/lib/bible-research";
 import { relatedBooks } from "@/lib/bible-shelf";
 import { getBibleReads, getBibleStops } from "@/lib/bible-reads";
 import { today } from "@/lib/dates";
@@ -25,8 +26,8 @@ export default async function LerBiblia({ searchParams }: { searchParams: Promis
   const user = await requireUser(plano ? `/biblia/ler?plano=${encodeURIComponent(plano)}` : livro ? `/biblia/ler?livro=${encodeURIComponent(livro)}&capitulo=${encodeURIComponent(capitulo ?? "1")}` : "/biblia/ler");
   const db = getDb();
   if (!(await showsBible(db, user.id))) redirect("/biblia");
-  const [reads, stops, roadmaps, shelf] = await Promise.all([getBibleReads(db, user.id), getBibleStops(db, user.id), getRoadmaps(db, user.id), getShelf(db, user.id)]);
+  const [reads, stops, roadmaps, shelf, researched] = await Promise.all([getBibleReads(db, user.id), getBibleStops(db, user.id), getRoadmaps(db, user.id), getShelf(db, user.id), researchedLinks(db)]);
   const plans = planReadings(roadmaps, reads, stops);
   const day = today();
-  return <BibleReader nvi={hasNvi()} related={relatedBooks(shelf)} className={serif.variable} plans={plans} at={livro ? { book: livro, chapter: Number(capitulo ?? 1) } : null} first={plans.find((p) => p.id === plano)?.id ?? null} readToday={reads.filter((r) => r.day === day).map(chapterKey)} />;
+  return <BibleReader nvi={hasNvi()} related={relatedBooks(shelf, researched)} className={serif.variable} plans={plans} at={livro ? { book: livro, chapter: Number(capitulo ?? 1) } : null} first={plans.find((p) => p.id === plano)?.id ?? null} readToday={reads.filter((r) => r.day === day).map(chapterKey)} />;
 }
