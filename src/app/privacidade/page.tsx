@@ -7,7 +7,7 @@ export default function Privacidade() {
   return (
     <main className="legal">
       <h1>Política de Privacidade</h1>
-      <p>Minha estante é um app pequeno, gratuito e sem anúncios, para organizar livros de casa. Vale desde 29 de dezembro de 2026.</p>
+      <p>Minha estante é um app pequeno, gratuito e sem anúncios, para organizar livros de casa. Vale desde 31 de dezembro de 2026.</p>
 
       <h2>O que o app guarda</h2>
       <ul>
@@ -16,7 +16,7 @@ export default function Privacidade() {
         <li>O endereço IP e o navegador de cada acesso à conta, para manter a sessão segura.</li>
         <li>Os dias em que você abriu o app e a hora do último acesso de cada dia, sem as telas que você viu.</li>
         <li>Seus livros, anotações, listas, histórico de empréstimos, família, amigos e convites.</li>
-        <li>O que você quer ler, está lendo ou já leu, suas avaliações, com as perguntas que a IA fez para você, o áudio que você guarda nelas e as resenhas que você publica. Você pode trocar ou apagar tudo isso quando quiser.</li>
+        <li>O que você quer ler, está lendo ou já leu, suas avaliações, com as perguntas criadas sobre o que você contou, o áudio que você guarda nelas e as resenhas que você publica. Você pode trocar ou apagar tudo isso quando quiser.</li>
         <li>Seus planos de leitura, a página em que você parou e os capítulos da Bíblia que você marcou, com o dia.</li>
         <li>Seus check-ins de leitura: o dia, o livro, os minutos, as páginas, os capítulos e a frase que você escrever, as disputas de que você participa, as suas respostas nos quizzes e as perguntas que você escrever para um quiz. Guarda também as suas metas, com os capítulos do livro. Você pode apagar cada check-in e cada meta, sair de uma disputa, e limpar o histórico de um livro, na página dele, ou o da conta, no Perfil. O histórico de um livro só você vê.</li>
         <li>As respostas do seu perfil de leitor: livros que você ama, gêneros, assuntos, autores, jeito de ler e, se você marcar, cristianismo, que só serve para abrir a leitura bíblica. Só você vê as respostas, e o app usa as outras para sugerir livros. Você pode mudar ou limpar quando quiser. Para buscar as sugestões, o Open Library recebe os gêneros e os autores, sem saber de quem são.</li>
@@ -57,10 +57,9 @@ export default function Privacidade() {
         <li>A foto que você tira da capa de um livro, ou a imagem que você cola, fica guardada no app e aparece para quem vê esse livro. Trocar a capa ou apagar o livro apaga a foto.</li>
         <li>Open Library, Google Livros e BrasilAPI recebem o título, autor ou ISBN buscado, também quando o app procura sozinho a capa de um livro. Para sugerir livros, o Open Library recebe o nome de autores e gêneros da sua estante, sem dizer de quem ela é. As capas do Open Library e da BrasilAPI chegam pelo próprio app, e as do Google são carregadas direto do Google.</li>
         <li>Quando você abre um livro, o app procura a sinopse e o número de páginas no Google Livros, no Open Library e na BrasilAPI, que recebem o título, o autor ou o ISBN sem saber quem perguntou. O ISBN pode ser achado pela capa: a comparação das imagens é feita no próprio app, e a sua foto não é enviada a ninguém. A história do livro e de quem escreveu vem da Wikipédia, pedida direto pelo seu navegador, como quando você abre o site dela.</li>
-        <li>Na importação por foto, você pode enviar a foto por conta própria para a IA que escolher, e aí o app não a recebe. Se o botão de ler a foto pelo app estiver ligado, ela passa pelo app e vai para o Groq, que lê os títulos. O app não guarda a foto. Em “Várias capas de uma vez”, as fotos também passam pelo Groq, que diz que livro é cada uma, e ficam guardadas como capa dos livros.</li>
-        <li>Quando você toca em “Gerar perguntas pelo áudio” ou “pelo texto”, o que você gravou ou escreveu e o título do livro vão para o Groq, que devolve o texto, uma sugestão de respostas e perguntas sobre o que você contou. Sem esse toque, o áudio da avaliação fica só no app.</li>
-        <li>Quando alguém pede o quiz de um livro ou de um capítulo, o título, o autor, a sinopse e os nomes dos capítulos vão para o Groq, que cria e confere as perguntas. O pedido não diz quem é a pessoa.</li>
-        <li>Quando você toca em “Escrever com a IA” na resenha, o áudio, as suas anotações, o título e o autor do livro vão para o Groq, que devolve um rascunho. O app não guarda esse áudio, e a resenha só aparece para os outros depois que você publica. O Groq informa que não guarda, por padrão, o que recebe.</li>
+        <li>O app não envia nada a nenhuma inteligência artificial. Quando ele oferece um pedido pronto para você levar a uma IA, como na foto da estante, no quiz, na avaliação, na resenha e nas capas, quem escolhe a IA e envia o texto, a foto ou o áudio é você, e valem as regras dela. O app só recebe a resposta que você colar.</li>
+        <li>Até 31 de dezembro de 2026, o app tinha funções de IA que enviavam ao Groq o que você mandava por elas. Elas foram desligadas. O que elas criaram, como perguntas e textos, continua no app até você apagar.</li>
+        <li>O áudio da avaliação fica guardado no app. O áudio que você grava para escrever uma resenha não sai do seu aparelho, a não ser que você o envie para alguém.</li>
       </ul>
 
       <h2>PDFs</h2>

@@ -3,17 +3,12 @@
 import { useState } from "react";
 import type { OwnedBook } from "@/lib/owned";
 import { ImportError, parseShelf, SHELF_PROMPT, type ImportedBook } from "@/lib/shelf-import";
-import { shrinkPhoto } from "@/lib/photo";
 import { ImportReview } from "./import-review";
-import { AiPaused, Assistants, CopyPrompt, useAiPause } from "./outside-ai";
+import { Assistants, CopyPrompt } from "./outside-ai";
 
-export function ShelfImporter({ owned, ai, paused = null }: { owned: OwnedBook[]; ai: boolean; paused?: string | null }) {
+export function ShelfImporter({ owned }: { owned: OwnedBook[] }) {
   const [books, setBooks] = useState<ImportedBook[] | null>(null);
   const [answer, setAnswer] = useState("");
-  const [until, setUntil] = useAiPause(paused);
-  /** Se a IA do app falhar, o jeito manual já aparece aberto. */
-  const [manual, setManual] = useState(false);
-  const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
 
   const show = (text: string) => {
@@ -24,31 +19,6 @@ export function ShelfImporter({ owned, ai, paused = null }: { owned: OwnedBook[]
       if (!(failure instanceof ImportError)) throw failure;
       setError(failure.message);
     }
-  };
-
-  const fail = (message: string) => {
-    setError(message);
-    setManual(true);
-  };
-
-  const sendPhoto = async (file: File | undefined) => {
-    if (!file) return;
-    setError("");
-    setReading(true);
-    try {
-      const response = await fetch("/api/foto", {
-        method: "POST",
-        headers: { "content-type": "image/jpeg" },
-        body: await shrinkPhoto(file),
-      });
-      const data = (await response.json()) as { answer?: string; error?: string; until?: string };
-      if (response.ok) show(data.answer ?? "");
-      else if (data.until) setUntil(data.until);
-      else fail(data.error ?? "A IA não conseguiu ler a foto.");
-    } catch {
-      fail("Não deu para ler a foto agora. Tente de novo, ou use a sua própria IA.");
-    }
-    setReading(false);
   };
 
   const problem = error && (
@@ -72,7 +42,7 @@ export function ShelfImporter({ owned, ai, paused = null }: { owned: OwnedBook[]
       />
     );
 
-  const byHand = (
+  return (
     <ol className="steps">
       <li className="card">
         <h2>Fotografe uma prateleira</h2>
@@ -110,31 +80,5 @@ export function ShelfImporter({ owned, ai, paused = null }: { owned: OwnedBook[]
         </form>
       </li>
     </ol>
-  );
-
-  if (!ai) return byHand;
-  if (until)
-    return (
-      <section className="scanner">
-        <AiPaused until={until}>Enquanto isso, dá para usar a sua própria IA, aqui embaixo.</AiPaused>
-        {byHand}
-      </section>
-    );
-  return (
-    <section className="scanner">
-      <div className="card">
-        <h2>Fotografe uma prateleira</h2>
-        <p>De frente, com boa luz e as lombadas legíveis. A IA lê a foto, e você confere os livros um por um.</p>
-        <label className="button main file" aria-busy={reading}>
-          {reading ? "Lendo a foto…" : "Tirar ou escolher a foto"}
-          <input type="file" accept="image/*" disabled={reading} onChange={(e) => sendPhoto(e.target.files?.[0])} />
-        </label>
-        {problem}
-      </div>
-      <details open={manual} onToggle={(e) => setManual(e.currentTarget.open)}>
-        <summary>Prefiro usar a minha própria IA</summary>
-        {byHand}
-      </details>
-    </section>
   );
 }

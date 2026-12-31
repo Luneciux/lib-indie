@@ -1,7 +1,7 @@
 import { parseLoose } from "./ai-json";
 import { ANSWERS, cleanAnswers, cleanExtras, QUESTIONS, type Answers, type Extra } from "./review-score";
 
-/** Como a IA cria perguntas pelo que a pessoa contou, a do app ou a de fora. */
+/** Como a IA cria perguntas pelo que a pessoa contou. */
 export const EXTRA_RULES = [
   'Em "perguntas", crie de 3 a 5 perguntas novas para a pessoa, sobre o que ela contou: um personagem, uma cena, uma comparação ou um incômodo que ela citou.',
   `- Cada uma precisa poder ser respondida com ${ANSWERS.map((a) => `"${a}"`).join(", ")}, e "${ANSWERS.at(-1)}" tem que significar que ela gostou mais do livro. Certo: "A amizade dos dois convenceu você?". Errado: "O meio cansou você?".`,

@@ -4,14 +4,11 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
-import { readShelfPhoto } from "@/lib/ai";
-import { rememberQuota } from "@/lib/ai-pause";
 import { today } from "@/lib/dates";
 import * as lib from "@/lib/library";
 import { getUsage, isAdmin, recordVisit } from "@/lib/usage";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
@@ -35,16 +32,8 @@ test("painel: só quem cuida do app abre, e os números não contam os dados de 
   await recordVisit(db, "ana");
   await recordVisit(db, "robo");
 
-  vi.spyOn(console, "info").mockImplementation(() => {});
-  vi.stubGlobal("fetch", async () =>
-    Response.json({ choices: [] }, { headers: { "x-ratelimit-remaining-requests": "97", "x-ratelimit-limit-requests": "100" } }),
-  );
-  await readShelfPhoto("data:image/jpeg;base64,AA", "leia");
-  await rememberQuota(db);
-  await rememberQuota(db);
-
   const usage = await getUsage(db);
-  expect(usage).toMatchObject({ accounts: 2, active: 1, books: 2, lent: 0, families: 1, quotas: [{ kind: "texto", remaining: 97, limit: 100 }] });
+  expect(usage).toMatchObject({ accounts: 2, active: 1, books: 2, lent: 0, families: 1 });
   expect(usage.daily).toHaveLength(14);
   expect(usage.daily.at(-1)).toEqual({ day: today(), n: 1 });
   expect(usage.features[0]).toEqual({ label: "Livros adicionados", n: 2 });

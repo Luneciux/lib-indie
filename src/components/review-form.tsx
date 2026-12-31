@@ -5,23 +5,17 @@ import { saveReview } from "@/app/actions";
 import { MAX_AUDIO } from "@/lib/audio";
 import { ANSWERS, formatScore, questionsFor, scoreFrom, type Answers, type Extra } from "@/lib/review-score";
 import { parseReview, reviewPrompt } from "@/lib/review-import";
-import { AudioButtons, DownloadAudio, useAudioInput } from "./audio-input";
-import { AiPaused, Assistants, CopyPrompt, useAiPause } from "./outside-ai";
+import { AudioButtons, TakeAudio, useAudioInput } from "./audio-input";
+import { Assistants, CopyPrompt } from "./outside-ai";
 
 const LIMIT = 120;
-/** Com menos letras que isso não dá para tirar perguntas de um texto. */
-const ENOUGH = 40;
 
 type Props = {
   book: { id: string; title: string; author: string; coverUrl: string | null };
   before?: { answers: Answers; questions: Extra[]; score: number | null; comment: string; hasAudio: boolean };
-  /** Com IA, o que a pessoa conta vira perguntas sobre o que ela contou. */
-  ai: boolean;
-  /** Até quando ela está parada pelo limite grátis. */
-  paused: string | null;
 };
 
-export function ReviewForm({ book, before, ai, paused }: Props) {
+export function ReviewForm({ book, before }: Props) {
   /** 0 é a tela em que dá para avaliar e salvar de uma vez. As perguntas são opcionais: uma tela cada, e no fim a nota. */
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(before?.answers ?? {});
@@ -33,22 +27,18 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
   );
   const [comment, setComment] = useState(before?.comment ?? "");
   const [keepOld, setKeepOld] = useState(before?.hasAudio ?? false);
-  /** Depois da IA, só pergunta o que a pessoa ainda não respondeu. */
+  /** Depois da resposta da IA, só pergunta o que a pessoa ainda não respondeu. */
   const [heard, setHeard] = useState(false);
-  const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
-  const [until, setUntil] = useAiPause(paused);
-  const [outside, setOutside] = useState(false);
   const [reply, setReply] = useState("");
   const [pending, start] = useTransition();
   const input = useAudioInput({ limit: LIMIT, maxSize: MAX_AUDIO, onAudio: () => setKeepOld(false), onError: setError });
   const { audio, recording } = input;
-  const listens = ai && !until && !recording && (audio !== null || comment.trim().length >= ENOUGH);
   const last = asked.length + 1;
   const score = adjusted ?? scoreFrom(answers, extras);
   const nothing = score === null && !comment.trim() && !audio && !keepOld;
 
-  /** Preenche com o que uma IA entendeu e pula para a primeira pergunta sem resposta. */
+  /** Preenche com o que a IA entendeu e pula para a primeira pergunta sem resposta. */
   const fill = (text: string, given: Answers, questions: Extra[]) => {
     const list = questionsFor(given, questions);
     setComment(text || comment);
@@ -59,29 +49,6 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
     setHeard(true);
     const missing = list.findIndex((q) => !given[q.id]);
     setStep(missing < 0 ? list.length + 1 : missing + 1);
-  };
-
-  const listen = async () => {
-    setListening(true);
-    setError("");
-    const form = new FormData();
-    if (audio) form.set("audio", audio);
-    else form.set("notes", comment);
-    form.set("title", book.title);
-    try {
-      const response = await fetch("/api/avaliacao/ouvir", { method: "POST", body: form });
-      const data = (await response.json()) as { error?: string; text?: string; answers?: Answers; questions?: Extra[]; until?: string };
-      if (data.text) setComment(data.text);
-      if (data.until) {
-        setUntil(data.until);
-        setOutside(true);
-      } else if (!response.ok || data.error) throw new Error(data.error);
-      else fill(data.text ?? "", data.answers ?? {}, data.questions ?? []);
-    } catch (failure) {
-      setError((failure instanceof Error && failure.message) || "Não deu para ouvir o áudio agora.");
-      setOutside(true);
-    }
-    setListening(false);
   };
 
   const takeReply = () => {
@@ -134,7 +101,7 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
     />
   );
   const saveButton = (
-    <button type="button" className="button main" onClick={save} disabled={pending || recording || listening || nothing}>
+    <button type="button" className="button main" onClick={save} disabled={pending || recording || nothing}>
       {pending ? "Salvando…" : "Salvar avaliação"}
     </button>
   );
@@ -178,7 +145,7 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
       {step === 0 && (
         <div className="ask extra" key="ajuda">
           <h2>Se quiser, fale ou responda perguntas</h2>
-          <AudioButtons input={input} again={Boolean(audio) || keepOld} disabled={listening} />
+          <AudioButtons input={input} again={Boolean(audio) || keepOld} />
           {!audio && keepOld && <p className="hint">O áudio que você já mandou continua.</p>}
           {(audio || keepOld) && !recording && (
             <button
@@ -193,16 +160,10 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
             </button>
           )}
           {audio && !recording && <p className="hint">O áudio vai junto quando você salvar.</p>}
-          {ai && until && <AiPaused until={until}>Você pode avaliar à mão ou usar a sua própria IA.</AiPaused>}
-          {listens && (
-            <button type="button" className="button quiet" onClick={listen} disabled={listening}>
-              {listening ? (audio ? "Ouvindo…" : "Lendo…") : `Gerar perguntas pelo ${audio ? "áudio" : "texto"}`}
-            </button>
-          )}
           <button
             type="button"
             className="button quiet"
-            disabled={recording || listening}
+            disabled={recording}
             onClick={() => {
               setHeard(false);
               setStep(1);
@@ -210,8 +171,8 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
           >
             Responder perguntas para chegar na nota
           </button>
-          <details className="outside" open={outside} onToggle={(e) => setOutside(e.currentTarget.open)}>
-            <summary>Gerar as perguntas com outra IA</summary>
+          <details className="outside">
+            <summary>Gerar perguntas sobre o que eu contei, com a minha IA</summary>
             <ol className="steps">
               <li className="card">
                 <h2>Copie o prompt</h2>
@@ -219,8 +180,8 @@ export function ReviewForm({ book, before, ai, paused }: Props) {
               </li>
               <li className="card">
                 <h2>Mande para uma IA</h2>
-                <p>{comment.trim() ? "A sua opinião escrita já vai no prompt." : "Mande junto o áudio, ou conte lá mesmo o que achou."}</p>
-                <DownloadAudio input={input} />
+                <p>{comment.trim() ? "A sua opinião escrita já vai no prompt." : "Mande o áudio na mesma conversa, ou conte lá mesmo o que achou."}</p>
+                <TakeAudio input={input} />
                 <Assistants />
               </li>
               <li className="card">

@@ -4,17 +4,14 @@ import { book, bookQuiz, checkin, quizResult, readingGoal, review, type QuizQues
 import { today } from "./dates";
 import { getGoal } from "./goals";
 import { getBook, UserError } from "./library";
-import { BATCH, cleanList, enough, passed, rightOf, type Chapter } from "./quiz-score";
+import { cleanList, enough, passed, rightOf, type Chapter } from "./quiz-score";
 import { getCopies, hasRead } from "./reading";
 import { titleKey } from "./title";
 import { firstAuthor, surname } from "./wiki";
 
-// Um quiz por obra e um por capítulo, iguais para todo mundo: a IA é chamada uma vez por livro, e não uma vez por pessoa.
+// Um quiz por obra e um por capítulo, iguais para todo mundo. Quem já leu cria, com uma IA de fora ou à mão.
 // As respostas certas só saem do servidor depois que a pessoa respondeu.
 // O do livro só dá para responder uma vez, porque vale nas disputas. O do capítulo pode ser refeito até passar.
-
-/** A IA que não conhecia o livro ganha outra chance depois disso. */
-const TRY_AGAIN = 7 * 86_400_000;
 
 type Work = { title: string; author: string };
 export const quizKey = (work: Work) => `${titleKey(work.title)}:${surname(firstAuthor(work.author))}`;
@@ -30,16 +27,13 @@ export async function quizSpot(db: Db, userId: string, bookId: string, number = 
     const ids = (await getCopies(db, userId, found)).map((b) => b.id);
     const reviewed = async () => (await db.select({ id: review.bookId }).from(review).where(eq(review.userId, userId))).some((r) => ids.includes(r.id));
     if (!(await hasRead(db, userId, ids)) && !(await reviewed())) throw new UserError("O quiz abre quando você marcar o livro como lido.");
-    return { book: found, key: quizKey(found), chapter: null, next: [] };
+    return { book: found, key: quizKey(found), chapter: null };
   }
   const goal = await getGoal(db, userId, bookId);
   if (!goal || !Number.isInteger(number) || number < 1 || number > goal.chapters) throw new UserError("Este capítulo não está na sua trilha.");
   if (number > goal.done) throw new UserError("O quiz abre quando você marcar o capítulo como lido.");
-  const at = (n: number) => {
-    const chapter = { number: n, name: goal.names[n - 1] ?? "" };
-    return { chapter, key: chapterKey(found, chapter, goal.chapters) };
-  };
-  return { book: found, ...at(number), total: goal.chapters, next: Array.from({ length: Math.min(BATCH, goal.chapters - number + 1) }, (_, i) => at(number + i)) };
+  const chapter = { number, name: goal.names[number - 1] ?? "" };
+  return { book: found, chapter, key: chapterKey(found, chapter, goal.chapters) };
 }
 type Spot = Pick<Awaited<ReturnType<typeof quizSpot>>, "key">;
 
@@ -52,7 +46,6 @@ const resultOf = async (db: Db, key: string, userId: string) =>
 export type QuizView =
   /** Ainda não existe: a pessoa escolhe como criar. */
   | { state: "new" }
-  | { state: "unknown" }
   /** Eu escrevi as perguntas, então não respondo. */
   | { state: "mine"; answered: number; questions: QuizQuestion[] }
   | { state: "open"; questions: { text: string; options: string[] }[] }
@@ -62,8 +55,7 @@ export type QuizView =
 export async function getQuiz(db: Db, userId: string, { key }: Spot): Promise<QuizView> {
   const result = await resultOf(db, key, userId);
   const quiz = await quizOf(db, result?.key ?? key);
-  if (!quiz) return { state: "new" };
-  if (!quiz.questions.length) return { state: Date.now() - quiz.createdAt.getTime() > TRY_AGAIN ? "new" : "unknown" };
+  if (!quiz?.questions.length) return { state: "new" };
   if (quiz.createdBy === userId) return { state: "mine", answered: await db.$count(quizResult, eq(quizResult.key, quiz.key)), questions: quiz.questions };
   if (!result) return { state: "open", questions: quiz.questions.map(({ text, options }) => ({ text, options })) };
   const good = !chapterOf(key) || passed(quiz.questions, result.answers);
@@ -77,21 +69,6 @@ export async function getQuiz(db: Db, userId: string, { key }: Spot): Promise<Qu
       return { ...q, mine, answer: good || mine === q.answer ? q.answer : null };
     }),
   };
-}
-
-/** As chaves que ainda precisam de perguntas. */
-export async function missingQuizzes(db: Db, keys: string[]) {
-  const rows = await db.select().from(bookQuiz).where(inArray(bookQuiz.key, keys));
-  const ready = new Set(rows.filter((r) => r.questions.length || Date.now() - r.createdAt.getTime() < TRY_AGAIN).map((r) => r.key));
-  return keys.filter((k) => !ready.has(k));
-}
-
-/** Guarda as perguntas. Se duas pessoas pediram juntas, ficam as da primeira. */
-export async function keepQuiz(db: Db, key: string, questions: QuizQuestion[]) {
-  await db
-    .insert(bookQuiz)
-    .values({ key, questions })
-    .onConflictDoUpdate({ target: bookQuiz.key, set: { questions, createdAt: new Date() }, setWhere: sql`${bookQuiz.questions} = '[]'::jsonb` });
 }
 
 /** Quem já leu cria as perguntas, à mão ou com outra IA. Se já houver um quiz, fica o que está lá. */
@@ -159,7 +136,7 @@ export const answeredBy = (db: Db, ids: string[]): Promise<(Answered & { userId:
     .innerJoin(bookQuiz, eq(bookQuiz.key, quizResult.key))
     .where(inArray(quizResult.userId, ids));
 
-/** Os quizzes que não seguram a platina: os que ninguém criou, porque a IA não conhece o livro, e os que a própria pessoa escreveu. */
+/** Os quizzes que não seguram a platina: os que ficaram sem perguntas e os que a própria pessoa escreveu. */
 async function freeKeys(db: Db, ids: string[]) {
   const rows = await db
     .select({ key: bookQuiz.key, by: bookQuiz.createdBy })

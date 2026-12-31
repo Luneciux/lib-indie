@@ -24,15 +24,6 @@ export const isLate = (dueOn: string | null) => dueOn !== null && dueOn < today(
 export const formatMonth = (date: Date) =>
   date.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone });
 
-/** Quando algo volta: "em instantes", "às 14:32" ou "em 29 de dez., às 09:00". */
-export function formatReturn(until: Date, now = new Date()) {
-  if (until.getTime() - now.getTime() < 90_000) return "em instantes";
-  const day = (date: Date) => date.toLocaleDateString("en-CA", { timeZone });
-  const hour = `às ${until.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone })}`;
-  if (day(until) === day(now)) return hour;
-  return `em ${until.toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone })}, ${hour}`;
-}
-
 /** Os últimos dias, até hoje, em ordem ("2026-12-28"). */
 export const lastDays = (count: number) =>
   Array.from({ length: count }, (_, i) => new Date(Date.now() - (count - 1 - i) * 86_400_000).toLocaleDateString("en-CA", { timeZone }));

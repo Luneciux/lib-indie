@@ -604,7 +604,7 @@ export const review = pgTable(
       .references(() => book.id, { onDelete: "cascade" }),
     /** Respostas de 1 a 5, por pergunta. */
     answers: jsonb("answers").$type<Record<string, number>>().notNull(),
-    /** Perguntas que a IA fez pelo que a pessoa falou. As respostas delas também ficam em answers. */
+    /** Perguntas que uma IA fez pelo que a pessoa contou. As respostas delas também ficam em answers. */
     questions: jsonb("questions").$type<ReviewQuestion[]>().notNull().default([]),
     /** Nota de 0 a 100, mostrada como 0 a 10. Vazia quando a pessoa só escreveu ou só gravou. */
     score: integer("score"),
@@ -655,13 +655,12 @@ export const reviewAudio = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.bookId] })],
 );
 
-/** Até quando cada parte da IA está parada, porque o limite grátis acabou. */
+/** Sem uso desde que a IA saiu do app, em 31/12/2026. As duas tabelas ficam para a migração não apagar nada. */
 export const aiPause = pgTable("ai_pause", {
   kind: text("kind", { enum: ["texto", "voz"] }).primaryKey(),
   until: when("until").notNull(),
 });
 
-/** O que o Groq disse na última resposta: quantos pedidos grátis restavam. */
 export const aiQuota = pgTable("ai_quota", {
   kind: text("kind", { enum: ["texto", "voz"] }).primaryKey(),
   remaining: integer("remaining").notNull(),
@@ -916,11 +915,11 @@ export const readingGoal = pgTable(
 
 // ---- Quiz do livro ----
 
-/** As perguntas de uma obra ou de um capítulo, feitas uma vez pela IA ou por quem já leu, e iguais para todo mundo. Sem perguntas: a IA não conhece o livro. */
+/** As perguntas de uma obra ou de um capítulo, feitas uma vez por quem já leu, e iguais para todo mundo. Sem perguntas: foram apagadas, ou a antiga IA do app não conhecia o livro. */
 export const bookQuiz = pgTable("book_quiz", {
   key: text("key").primaryKey(),
   questions: jsonb("questions").$type<QuizQuestion[]>().notNull(),
-  /** Quem escreveu, quando não foi a IA. Não responde às próprias perguntas. */
+  /** Quem criou. Vazio nas que a antiga IA do app fez. Não responde às próprias perguntas. */
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: now("created_at"),
 });

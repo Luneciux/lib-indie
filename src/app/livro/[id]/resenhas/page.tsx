@@ -79,7 +79,7 @@ export default async function Resenhas({ params }: { params: Promise<{ id: strin
           </span>
         </p>
       )}
-      {people.length === 0 && <p className="empty">{solo ? "Você ainda não falou deste livro." : "Ninguém da família falou deste livro ainda."} Dá para contar por áudio, e a IA escreve a resenha.</p>}
+      {people.length === 0 && <p className="empty">{solo ? "Você ainda não falou deste livro." : "Ninguém da família falou deste livro ainda."} Escreva a sua resenha, ou conte em um áudio na avaliação.</p>}
       {people.map(({ userId, name, image, essay, review }) => (
         <section key={userId} className="card reviews opinion">
           <header>

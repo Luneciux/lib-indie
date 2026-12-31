@@ -1,8 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import { formatReturn } from "@/lib/dates";
+import { useEffect, useState } from "react";
 import { parseQuiz, type Draft } from "@/lib/quiz-import";
 import { Assistants, CopyPrompt } from "./outside-ai";
 import { draftKey, QuizWriter } from "./quiz-writer";
@@ -12,9 +10,6 @@ type Props = {
   bookId: string;
   chapter: number;
   prompt: string;
-  /** A IA do app está ligada e ainda não disse que não conhece o livro. */
-  ai: boolean;
-  unknown: boolean;
 };
 
 const Way = ({ title, text }: { title: string; text: string }) => (
@@ -25,11 +20,8 @@ const Way = ({ title, text }: { title: string; text: string }) => (
 );
 
 /** Ainda não há quiz: quem chegou primeiro escolhe como criar. */
-export function QuizStart({ bookId, chapter, prompt, ai, unknown }: Props) {
-  const router = useRouter();
-  const [error, setError] = useState("");
+export function QuizStart({ bookId, chapter, prompt }: Props) {
   const [draft, setDraft] = useState(false);
-  const [pending, start] = useTransition();
   const what = chapter ? "este capítulo" : "este livro";
   useEffect(() => {
     try {
@@ -38,35 +30,12 @@ export function QuizStart({ bookId, chapter, prompt, ai, unknown }: Props) {
       // Sem acesso ao armazenamento, não há rascunho.
     }
   }, [bookId, chapter]);
-  const make = () =>
-    start(async () => {
-      setError("");
-      try {
-        const response = await fetch("/api/quiz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ livro: bookId, capitulo: chapter }) });
-        const data = (await response.json()) as { error?: string; until?: string };
-        if (data.until) return setError(`O limite grátis da IA do app acabou e volta ${formatReturn(new Date(data.until))}. Você pode criar de outro jeito agora.`);
-        if (data.error) return setError(data.error);
-        router.refresh();
-      } catch {
-        setError("Não deu para criar o quiz. Confira a internet e tente de novo.");
-      }
-    });
   return (
     <section className="quiz-start">
-      <h2>{unknown ? `A IA do app não conhece bem ${what}` : `Ninguém criou o quiz d${what} ainda`}</h2>
-      <p>{unknown ? "Em vez de inventar, ela deixou em branco. Você já leu, então pode criar as perguntas." : "Escolha como criar. As perguntas valem para todo mundo que ler."}</p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      <h2>Ninguém criou o quiz d{what} ainda</h2>
+      <p>Escolha como criar. As perguntas valem para todo mundo que ler.</p>
       <div className="quiz-ways">
-        {ai && !unknown && (
-          <button type="button" className="quiz-way" disabled={pending} onClick={make}>
-            <Way title={pending ? "Criando as perguntas…" : "A IA do app cria"} text={chapter ? "Você responde logo depois. Com 3 em 5 você passa, e dá para tentar de novo." : "Você responde logo depois, uma vez só."} />
-          </button>
-        )}
-        <Sheet title="Criar com outra IA" trigger={<Way title="Outra IA cria" text="Leve o prompt pronto para o Gemini, o ChatGPT ou o Claude e cole a resposta aqui." />} triggerClass="quiz-way">
+        <Sheet title="Criar com a sua IA" trigger={<Way title="A sua IA cria" text="Leve o prompt pronto para o Gemini, o ChatGPT ou o Claude e cole a resposta aqui." />} triggerClass="quiz-way">
           <Outside bookId={bookId} chapter={chapter} prompt={prompt} draft={draft} onDraft={setDraft} />
         </Sheet>
         <Sheet title="Escrever o quiz" trigger={<Way title={draft ? "Continuar as suas perguntas" : "Eu escrevo as perguntas"} text={draft ? "O rascunho está guardado neste aparelho." : "De 3 a 5, com uma resposta certa e três erradas."} />} triggerClass="quiz-way">
@@ -74,7 +43,7 @@ export function QuizStart({ bookId, chapter, prompt, ai, unknown }: Props) {
         </Sheet>
       </div>
       <p className="hint">
-        Com outra IA ou escrevendo, você vê as respostas, então não responde a este quiz nem ganha pontos por ele. {chapter ? "O capítulo" : "O livro"} também não segura a sua platina.
+        Dos dois jeitos você vê as respostas, então não responde a este quiz nem ganha pontos por ele. {chapter ? "O capítulo" : "O livro"} também não segura a sua platina.
       </p>
     </section>
   );

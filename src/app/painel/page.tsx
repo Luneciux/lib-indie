@@ -3,7 +3,6 @@ import type { CSSProperties } from "react";
 import { Avatar } from "@/components/avatar";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
-import { aiEnabled } from "@/lib/ai";
 import { formatDay, formatSeen } from "@/lib/dates";
 import { ResetLink } from "@/components/reset-link";
 import { Dots, Sheet } from "@/components/sheet";
@@ -15,11 +14,9 @@ export const metadata = { title: "Painel de uso" };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const megas = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
-const AI = { texto: "IA de fotos e notas", voz: "IA de áudio" };
 const SERVICES = [
   { name: "Vercel", what: "acessos e tráfego", href: "https://vercel.com/dashboard/usage" },
   { name: "Neon", what: "banco de dados", href: "https://console.neon.tech" },
-  { name: "Groq", what: "IA", href: "https://console.groq.com/settings/limits" },
 ];
 
 /** O uso do app, só para quem cuida dele. */
@@ -91,17 +88,7 @@ export default async function Painel() {
               </small>
               <progress value={usage.bytes} max={FREE_SPACE} aria-label="Espaço usado do banco" />
             </li>
-            {usage.quotas.map((q) => (
-              <li key={q.kind}>
-                <span>{AI[q.kind]}</span>
-                <small>
-                  {q.limit - q.remaining} de {q.limit} pedidos, {formatSeen(q.at)}
-                </small>
-                <progress value={q.limit - q.remaining} max={q.limit} aria-label={`Pedidos usados: ${AI[q.kind]}`} />
-              </li>
-            ))}
           </ul>
-          {aiEnabled() && usage.quotas.length === 0 && <p className="hint">O limite da IA aparece aqui depois do primeiro uso.</p>}
           <p className="hint">
             O resto fica no site de cada serviço:{" "}
             {SERVICES.map((s, i) => (

@@ -1,7 +1,7 @@
 export const MAX_TITLE = 150;
 export const MAX_BODY = 12_000;
 
-/** Como a IA escreve a resenha, a do app ou a de fora. */
+/** Como a IA escreve a resenha, a que a pessoa preferir. */
 export const essayRules = [
   "- Em primeira pessoa, em português do Brasil, com o jeito de falar e as opiniões da pessoa.",
   "- Use só o que ela contou. Não invente fatos, cenas, nomes nem opiniões, e não complete com o que você sabe do livro.",
@@ -12,7 +12,7 @@ export const essayRules = [
   "- Texto simples, sem negrito, listas, emojis nem hashtags.",
 ];
 
-/** Texto para a pessoa levar a uma IA de fora, quando a do app está parada ou desligada. */
+/** Texto para a pessoa levar a uma IA de fora. */
 export const essayPrompt = (book: { title: string; author: string }, notes: string) => `Li o livro "${book.title}"${book.author ? `, de ${book.author}` : ""} e quero uma resenha de blog com a minha opinião.
 
 ${

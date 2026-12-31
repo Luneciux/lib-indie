@@ -2,22 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { setCoverPhoto } from "@/app/actions";
-import { bookOfCover, copiesOf, COVERS_PER_SHEET, parseCovers } from "@/lib/cover-match";
+import { bookOfCover, copiesOf, coverPrompt, COVERS_PER_SHEET, parseCovers } from "@/lib/cover-match";
 import { coverSheet, shrinkPhoto } from "@/lib/photo";
-import { AiPaused, useAiPause } from "./outside-ai";
+import { Assistants, CopyPrompt } from "./outside-ai";
 
 type Item = { id: string; title: string; author: string };
-/** Uma foto enviada e o livro em que ela entrou. Sem livro, a pessoa escolhe, com um palpite se houver. */
+/** Uma foto escolhida e o livro em que ela entrou. Sem livro, a pessoa escolhe, com um palpite se houver. */
 type Shot = { url: string; photo: Blob; book: string | null; guess: Item | null };
 
 const MAX_PHOTOS = 30;
 
-/** Várias fotos de capas de uma vez: a IA reconhece cada uma e a capa entra no livro certo. */
-export function CoverBatch({ books, paused }: { books: Item[]; paused: string | null }) {
+/** Várias fotos de capas de uma vez: a pessoa diz de que livro é cada uma, ou leva as folhas numeradas a uma IA de fora. */
+export function CoverBatch({ books }: { books: Item[] }) {
   const [shots, setShots] = useState<Shot[]>([]);
-  const [progress, setProgress] = useState("");
+  const [sheets, setSheets] = useState<File[]>([]);
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [until, setUntil] = useAiPause(paused);
   const urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
@@ -32,46 +33,68 @@ export function CoverBatch({ books, paused }: { books: Item[]; paused: string | 
     }
   };
 
-  const send = async (files: File[]) => {
+  const choose = async (files: File[]) => {
     if (!files.length) return;
-    setError(files.length > MAX_PHOTOS ? `São ${MAX_PHOTOS} fotos por vez. Mandei as primeiras.` : "");
-    const chosen = files.slice(0, MAX_PHOTOS);
+    setError(files.length > MAX_PHOTOS ? `São ${MAX_PHOTOS} fotos por vez. Peguei as primeiras.` : "");
+    setBusy("Abrindo as fotos…");
+    try {
+      const opened: Shot[] = [];
+      for (const file of files.slice(0, MAX_PHOTOS)) {
+        const photo = await shrinkPhoto(file, 900);
+        const url = URL.createObjectURL(photo);
+        urls.current.push(url);
+        opened.push({ url, photo, book: null, guess: null });
+      }
+      const pages: File[] = [];
+      for (let start = 0; start < opened.length; start += COVERS_PER_SHEET) {
+        const sheet = await coverSheet(opened.slice(start, start + COVERS_PER_SHEET).map((s) => s.photo), start + 1);
+        pages.push(new File([sheet], `capas-${pages.length + 1}.jpg`, { type: "image/jpeg" }));
+      }
+      setShots(opened);
+      setSheets(pages);
+      setReply("");
+    } catch {
+      setError("Uma das fotos não abriu. Tente com outras.");
+    }
+    setBusy("");
+  };
+
+  /** Põe cada capa no livro que a IA da pessoa reconheceu. */
+  const takeReply = async () => {
+    const seen = parseCovers(reply, shots.length);
+    if (seen.every((s) => !s)) return setError("Não achei as capas nessa resposta. Copie a resposta inteira da IA e cole de novo.");
+    setError("");
+    setBusy("Guardando…");
     // A lista da página encolhe a cada capa guardada: aqui vale a do começo, sem repetir livro.
     let waiting = books;
     try {
-      for (let start = 0; start < chosen.length; start += COVERS_PER_SHEET) {
-        const group = chosen.slice(start, start + COVERS_PER_SHEET);
-        setProgress(`Lendo ${Math.min(start + group.length, chosen.length)} de ${chosen.length}…`);
-        const photos: Blob[] = [];
-        for (const file of group) photos.push(await shrinkPhoto(file, 900));
-        const response = await fetch(`/api/foto?capas=${photos.length}`, {
-          method: "POST",
-          headers: { "content-type": "image/jpeg" },
-          body: await coverSheet(photos),
-        });
-        const data = (await response.json()) as { answer?: string; error?: string; until?: string };
-        if (!response.ok) {
-          if (data.until) setUntil(data.until);
-          setError(start ? "Parei no meio. As capas da lista abaixo já foram lidas." : data.until ? "" : (data.error ?? "A IA não conseguiu ler as fotos."));
-          break;
+      for (const [i, shot] of shots.entries()) {
+        const match = shot.book ? null : bookOfCover(seen[i]!, waiting);
+        if (!match) continue;
+        if (match.sure) {
+          await save(shot.photo, match.book);
+          const copies = copiesOf(match.book, waiting);
+          waiting = waiting.filter((b) => !copies.includes(b));
         }
-        for (const [i, cover] of parseCovers(data.answer ?? "", photos.length).entries()) {
-          const match = bookOfCover(cover, waiting);
-          const book = match?.sure ? match.book : null;
-          if (book) {
-            await save(photos[i]!, book);
-            const copies = copiesOf(book, waiting);
-            waiting = waiting.filter((b) => !copies.includes(b));
-          }
-          const url = URL.createObjectURL(photos[i]!);
-          urls.current.push(url);
-          setShots((all) => [...all, { url, photo: photos[i]!, book: book?.title ?? null, guess: match?.book ?? null }]);
-        }
+        const now = match.sure ? { book: match.book.title } : { guess: match.book };
+        setShots((all) => all.map((s) => (s.url === shot.url ? { ...s, ...now } : s)));
       }
+      setReply("");
     } catch {
-      setError("Não deu para terminar. O que aparece na lista abaixo já foi lido; mande as outras de novo.");
+      setError("Não deu para terminar. As capas que já entraram estão marcadas; toque de novo para seguir.");
     }
-    setProgress("");
+    setBusy("");
+  };
+
+  /** As folhas vão pela janela de compartilhar ou, onde não há uma, viram arquivos. */
+  const download = () => {
+    for (const sheet of sheets) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(sheet);
+      link.download = sheet.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    }
   };
 
   const place = async (shot: Shot, id: string) => {
@@ -87,43 +110,71 @@ export function CoverBatch({ books, paused }: { books: Item[]; paused: string | 
   };
 
   const done = shots.filter((s) => s.book).length;
+  const left = shots.length - done;
   if (!books.length && !shots.length) return null;
   return (
     <section className="card">
       <h2>Várias capas de uma vez</h2>
-      {until ? (
-        <AiPaused until={until}>Enquanto isso, dá para colocar as capas uma por uma aqui embaixo.</AiPaused>
-      ) : (
-        books.length > 0 && (
-          <>
-            <p>Fotografe as capas, uma em cada foto, e mande todas juntas. A IA reconhece os livros e põe cada capa no lugar.</p>
-            <label className="button main file" aria-busy={!!progress}>
-              {progress || "Escolher as fotos"}
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                disabled={!!progress}
-                onChange={(e) => {
-                  const files = [...(e.target.files ?? [])];
-                  e.target.value = "";
-                  void send(files);
-                }}
-              />
-            </label>
-          </>
-        )
+      {books.length > 0 && (
+        <>
+          <p>Fotografe as capas, uma em cada foto, e escolha todas juntas. Depois diga de que livro é cada uma, ou peça para a sua IA reconhecer.</p>
+          <label className={`button file ${shots.length ? "quiet" : "main"}`} aria-busy={!!busy}>
+            {busy || (shots.length ? "Escolher outras fotos" : "Escolher as fotos")}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={!!busy}
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                e.target.value = "";
+                void choose(files);
+              }}
+            />
+          </label>
+        </>
       )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
+      {left > 0 && (
+        <details className="outside">
+          <summary>Reconhecer os livros com a minha IA</summary>
+          <ol className="steps">
+            <li className="card">
+              <h2>Copie o prompt</h2>
+              <CopyPrompt prompt={coverPrompt(shots.length)} />
+            </li>
+            <li className="card">
+              <h2>Mande para uma IA</h2>
+              <p>{sheets.length === 1 ? "Mande a folha com as capas numeradas e o prompt" : `Mande as ${sheets.length} folhas com as capas numeradas e o prompt`} na mesma mensagem.</p>
+              {navigator.canShare?.({ files: sheets }) && (
+                <button type="button" className="button quiet" onClick={() => void navigator.share({ files: sheets }).catch(() => {})}>
+                  Mandar para o app da IA
+                </button>
+              )}
+              <button type="button" className="link" onClick={download}>
+                {sheets.length === 1 ? "Baixar a folha" : "Baixar as folhas"}
+              </button>
+              <Assistants />
+            </li>
+            <li className="card">
+              <h2>Cole a resposta</h2>
+              <textarea rows={4} value={reply} spellCheck={false} onChange={(e) => setReply(e.target.value)} aria-label="Resposta da IA" placeholder='{"capas": [{"numero": 1, …' />
+              <button type="button" className="button main" disabled={!reply.trim() || !!busy} onClick={() => void takeReply()}>
+                Pôr as capas nos livros
+              </button>
+            </li>
+          </ol>
+        </details>
+      )}
       {shots.length > 0 && (
         <>
           <p role="status">
             {done === 1 ? "1 capa no lugar" : `${done} capas no lugar`}
-            {done < shots.length && `, ${shots.length - done} para você dizer de que livro é`}
+            {left > 0 && `, ${left} para você dizer de que livro é`}
           </p>
           <ul className="shots">
             {shots.map((shot) => (
@@ -134,12 +185,12 @@ export function CoverBatch({ books, paused }: { books: Item[]; paused: string | 
                 ) : (
                   <span>
                     {shot.guess && (
-                      <button type="button" className="button quiet" disabled={!!progress} onClick={() => void place(shot, shot.guess!.id)}>
+                      <button type="button" className="button quiet" disabled={!!busy} onClick={() => void place(shot, shot.guess!.id)}>
                         É “{shot.guess.title}”
                       </button>
                     )}
-                    <select aria-label="De que livro é esta capa?" value="" disabled={!!progress} onChange={(e) => void place(shot, e.target.value)}>
-                      <option value="">{shot.guess ? "Ou é outro?" : "Não reconheci. Qual é?"}</option>
+                    <select aria-label="De que livro é esta capa?" value="" disabled={!!busy} onChange={(e) => void place(shot, e.target.value)}>
+                      <option value="">{shot.guess ? "Ou é outro?" : "De que livro é?"}</option>
                       {books.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.title}

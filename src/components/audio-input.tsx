@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { audioExt, audioProblem } from "@/lib/audio";
+import { audioExt, audioProblem, audioType } from "@/lib/audio";
 
 const FORMATS = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -112,10 +112,22 @@ export function AudioButtons({ input, again, disabled }: { input: Input; again: 
   );
 }
 
-/** Para levar a gravação a uma IA de fora. */
-export const DownloadAudio = ({ input }: { input: Input }) =>
-  input.preview && input.audio ? (
-    <a className="link" href={input.preview} download={`opiniao.${audioExt(input.audio)}`}>
-      Baixar o áudio que gravei
-    </a>
-  ) : null;
+/** Leva a gravação a uma IA de fora: pela janela de compartilhar do celular, ou baixando o arquivo. */
+export function TakeAudio({ input }: { input: Input }) {
+  if (!input.preview || !input.audio) return null;
+  const name = `opiniao.${audioExt(input.audio)}`;
+  const file = new File([input.audio], name, { type: audioType(input.audio) ?? input.audio.type });
+  return (
+    <>
+      {navigator.canShare?.({ files: [file] }) && (
+        // Fechar a janela sem escolher um app não é erro.
+        <button type="button" className="button quiet" onClick={() => void navigator.share({ files: [file] }).catch(() => {})}>
+          Mandar o áudio para o app da IA
+        </button>
+      )}
+      <a className="link" href={input.preview} download={name}>
+        Baixar o áudio
+      </a>
+    </>
+  );
+}

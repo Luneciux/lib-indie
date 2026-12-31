@@ -6,13 +6,13 @@ async function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
   return blob;
 }
 
-/** Diminui a foto no aparelho. O tamanho padrão dá para ler as lombadas sem passar do limite de envio. */
-export async function shrinkPhoto(file: Blob, side = 2200): Promise<Blob> {
+/** Diminui a foto no aparelho. */
+export async function shrinkPhoto(file: Blob, side: number): Promise<Blob> {
   return toJpeg(await openPhoto(file, side));
 }
 
-/** Junta as capas em uma folha numerada: a IA lê todas gastando um pedido só. */
-export async function coverSheet(photos: Blob[]): Promise<Blob> {
+/** Junta as capas em uma folha numerada, para a pessoa mandar a uma IA. first é o número da primeira. */
+export async function coverSheet(photos: Blob[], first = 1): Promise<Blob> {
   const [width, height] = [560, 800];
   const columns = Math.min(3, photos.length);
   const canvas = document.createElement("canvas");
@@ -30,7 +30,7 @@ export async function coverSheet(photos: Blob[]): Promise<Blob> {
     const scale = Math.min((width - 20) / image.width, (height - 80) / image.height);
     paint.drawImage(image, x + 10, y + 70, image.width * scale, image.height * scale);
     image.close();
-    paint.fillText(String(i + 1), x + 14, y + 52);
+    paint.fillText(String(first + i), x + 14, y + 52);
   }
   return toJpeg(canvas);
 }

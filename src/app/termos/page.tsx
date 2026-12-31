@@ -16,7 +16,7 @@ export default function Termos() {
       <ul>
         <li>Cuide do acesso à sua conta.</li>
         <li>Cadastre só informações suas ou que você tem permissão para anotar, como o endereço de quem pegou um livro.</li>
-        <li>As resenhas e avaliações são de quem publica. Leia o que a IA escreveu antes de publicar, porque ela pode errar.</li>
+        <li>As resenhas e avaliações são de quem publica. Se você usar uma IA de fora, leia o que ela escreveu antes de publicar, porque ela pode errar.</li>
         <li>Não use o app para prejudicar outras pessoas nem para tentar acessar dados que não são seus.</li>
       </ul>
 

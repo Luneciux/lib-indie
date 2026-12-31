@@ -7,7 +7,6 @@ import { QuizStart } from "@/components/quiz-start";
 import { Screen } from "@/components/screen";
 import { Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
-import { aiEnabled } from "@/lib/ai";
 import { getGoal } from "@/lib/goals";
 import { getBook, UserError } from "@/lib/library";
 import { getQuiz, quizProgress, quizSpot, type QuizView } from "@/lib/quiz";
@@ -48,8 +47,8 @@ export default async function Quiz({ params, searchParams }: Props) {
       tagline={quiz?.state === "done" ? `${quiz.right} de ${quiz.total} no quiz` : chapter ? `Quiz do capítulo, ${book.title}` : "Quiz do livro"}
     >
       {typeof spot === "string" && <p className="empty">{spot}</p>}
-      {(quiz?.state === "new" || quiz?.state === "unknown") && (
-        <QuizStart key={chapter} bookId={id} chapter={chapter} prompt={quizAsk(book, asked)} ai={aiEnabled()} unknown={quiz.state === "unknown"} />
+      {quiz?.state === "new" && (
+        <QuizStart key={chapter} bookId={id} chapter={chapter} prompt={quizAsk(book, asked)} />
       )}
       {quiz?.state === "mine" && (
         <section className="card">

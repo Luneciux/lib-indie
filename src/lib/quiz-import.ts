@@ -7,7 +7,7 @@ export type Draft = { pergunta: string; certa: string; erradas: string[] };
 /** O pedido que a pessoa leva a uma IA de fora. */
 export const quizAsk = (book: { title: string; author: string }, chapter: (Chapter & { total: number }) | null) =>
   [
-    quizPrompt(book, "", chapter ? { list: [{ number: chapter.number, name: chapter.name }], total: chapter.total } : undefined),
+    quizPrompt(book, chapter ? { list: [{ number: chapter.number, name: chapter.name }], total: chapter.total } : undefined),
     "Se você consegue pesquisar na internet, confira as respostas antes.",
     "Responda só com um bloco de código JSON, sem nenhum texto antes ou depois.",
   ].join("\n");

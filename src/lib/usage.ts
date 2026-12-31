@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gte, isNull, max, notInArray, sql, type AnyColumn } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
-import { aiQuota, book, bookQueue, bookShare, checkin, demoAccount, essay, family, list, loan, reading, review, session, user, visit, wish } from "@/db/schema";
+import { book, bookQueue, bookShare, checkin, demoAccount, essay, family, list, loan, reading, review, session, user, visit, wish } from "@/db/schema";
 import { lastDays, today } from "./dates";
 
 /** Espaço do banco no plano grátis do Neon: 1 GB por projeto, conferido em dezembro de 2026. */
@@ -38,7 +38,7 @@ export async function getUsage(db: Db) {
     const [row] = await db.select({ n: count() }).from(table).where(and(gte(at, month), notInArray(who, demo(db))));
     return { label, n: row!.n };
   };
-  const [people, visits, books, lent, [families], features, quotas, size] = await Promise.all([
+  const [people, visits, books, lent, [families], features, size] = await Promise.all([
     db
       .select({ id: user.id, name: user.name, image: user.image, createdAt: user.createdAt, entered: max(session.updatedAt) })
       .from(user)
@@ -78,7 +78,6 @@ export async function getUsage(db: Db) {
       used("Listas criadas", list, list.ownerId, list.createdAt),
       used("Links de recomendação", bookShare, bookShare.userId, bookShare.createdAt),
     ]),
-    db.select().from(aiQuota),
     db.execute(sql`select pg_database_size(current_database())::float8 as bytes`) as unknown as Promise<{ rows: { bytes: number }[] }>,
   ]);
 
@@ -92,7 +91,6 @@ export async function getUsage(db: Db) {
     families: families!.n,
     daily: days.slice(-14).map((day) => ({ day, n: visits.filter((v) => v.day === day).length })),
     features: features.sort((a, b) => b.n - a.n),
-    quotas,
     bytes: size.rows[0]!.bytes,
     people: people
       .map((p) => {

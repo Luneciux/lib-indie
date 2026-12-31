@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { formatReturn } from "@/lib/dates";
+import { useState } from "react";
 
 const ASSISTANTS = [
   { name: "Gemini", url: "https://gemini.google.com/app" },
@@ -45,23 +44,3 @@ export function CopyPrompt({ prompt }: { prompt: string }) {
     </>
   );
 }
-
-/** Até quando a IA do app está parada. Volta sozinha para null quando o prazo passa. */
-export function useAiPause(initial: string | null) {
-  const [until, setUntil] = useState(initial);
-  useEffect(() => {
-    if (!until) return;
-    const timer = setTimeout(() => setUntil(null), Math.max(0, Date.parse(until) - Date.now()));
-    return () => clearTimeout(timer);
-  }, [until]);
-  return [until, setUntil] as const;
-}
-
-export const AiPaused = ({ until, children }: { until: string; children: string }) => (
-  <p className="paused" role="status">
-    <b>A IA do app está indisponível agora</b>
-    <span suppressHydrationWarning>
-      O limite grátis acabou e volta {formatReturn(new Date(until))}. {children}
-    </span>
-  </p>
-);

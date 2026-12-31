@@ -2,10 +2,10 @@
 
 /** O áudio da avaliação fica guardado no banco, então é pequeno. */
 export const MAX_AUDIO = 2_000_000;
-/** O da resenha só é ouvido. Acima disso o Vercel não recebe. */
-export const MAX_ESSAY_AUDIO = 4_000_000;
+/** O da resenha não sai do aparelho: serve para a pessoa levar a uma IA de fora. */
+export const MAX_ESSAY_AUDIO = 20_000_000;
 
-/** Tipo certo de cada nome que os celulares usam, e a extensão que o Groq espera. */
+/** Tipo certo de cada nome que os celulares usam, e a extensão do arquivo. */
 const KINDS = [
   { type: "audio/webm", ext: "webm", also: ["webm"] },
   { type: "audio/mp4", ext: "m4a", also: ["m4a", "x-m4a", "mp4", "mp4a-latm"] },
