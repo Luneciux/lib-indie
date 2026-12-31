@@ -45,6 +45,7 @@ type Draft = {
   chosen: string[];
   endsOn: string;
   mixed: boolean;
+  timeline: boolean;
   scope: "falta" | "toda" | "escolher";
   picked: string[];
   again: boolean;
@@ -69,6 +70,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
     chosen: [],
     endsOn: old?.bibleEndsOn ?? defaultEnd(start),
     mixed: old?.bibleMixed ?? false,
+    timeline: old?.bibleTimeline ?? false,
     scope: old?.bible.length ? "escolher" : "falta",
     picked: old?.bible ?? [],
     again: old?.bibleAgain ?? false,
@@ -76,6 +78,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
   });
   const set = (change: Partial<Draft>) => setDraft((now) => ({ ...now, ...change }));
   const { mode, name, startsOn, weekdays, pace, endsOn, mixed, picked, again } = draft;
+  const timeline = draft.timeline ?? false;
   const chosen = draft.chosen.filter((key) => books.some((b) => b.key === key));
   const scope = draft.scope === "falta" && !missing.length ? "toda" : draft.scope;
   const [error, setError] = useState("");
@@ -116,7 +119,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
   const usesBooks = hasBooks && (Boolean(editing) || count > 0);
   const dates = isDay(startsOn) && (!hasBible || (isDay(endsOn) && endsOn >= startsOn));
   const fits = dates ? booksFit(startsOn, defaultEnd(startsOn), pace) : 0;
-  const daily = dates && bible.length && weekdays.length ? bibleToday({ books: bible, mixed, again: bibleAgain, startsOn, endsOn, weekdays }, reads, today) : null;
+  const daily = dates && bible.length && weekdays.length ? bibleToday({ books: bible, mixed, timeline, again: bibleAgain, startsOn, endsOn, weekdays }, reads, today) : null;
   const kind: PlanMode = !usesBooks ? "biblia" : hasBible ? "juntos" : "livros";
 
   /** O que ainda impede de seguir. */
@@ -146,6 +149,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
         bible,
         bibleEndsOn: hasBible ? endsOn : null,
         bibleMixed: mixed,
+        bibleTimeline: timeline,
         bibleAgain,
       };
       const list = usesBooks ? chosen.flatMap((key) => books.filter((b) => b.key === key)).map(({ title, author, coverUrl, bookId }) => ({ title, author, coverUrl, bookId })) : [];
@@ -247,14 +251,17 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
           <fieldset>
             <legend>Ordem</legend>
             <div className="chips wrap">
-              <button type="button" aria-pressed={!mixed} onClick={() => set({ mixed: false })}>
+              <button type="button" aria-pressed={!mixed && !timeline} onClick={() => set({ mixed: false, timeline: false })}>
                 Na ordem da Bíblia
               </button>
-              <button type="button" aria-pressed={mixed} onClick={() => set({ mixed: true })}>
+              <button type="button" aria-pressed={timeline} onClick={() => set({ mixed: false, timeline: true })}>
+                Na ordem dos acontecimentos
+              </button>
+              <button type="button" aria-pressed={mixed} onClick={() => set({ mixed: true, timeline: false })}>
                 Antigo e Novo juntos
               </button>
             </div>
-            <p className="hint">{mixed ? "Alterna os dois Testamentos, e eles terminam juntos." : "Um livro depois do outro, do começo ao fim."}</p>
+            <p className="hint">{timeline ? "Do que aconteceu primeiro até o final, passando de um livro para outro. Um salmo de Davi, por exemplo, vem junto com a história dele. Algumas datas são discutidas, e aí a posição é aproximada." : mixed ? "Alterna os dois Testamentos, e eles terminam juntos." : "Um livro depois do outro, do começo ao fim."}</p>
           </fieldset>
         </section>
       )}

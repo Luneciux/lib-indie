@@ -1,0 +1,1 @@
+ALTER TABLE "roadmap" ADD COLUMN "bible_timeline" boolean DEFAULT false NOT NULL;

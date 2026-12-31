@@ -1138,6 +1138,7 @@ progress.thick { height: .55rem; margin: 0; }
 .stop-card .cover { border-radius: .4rem; }
 .stop-card > span:last-child { display: grid; line-height: 1.35; overflow-wrap: anywhere; }
 .stop.now .stop-card { border-color: var(--main); }
+.moment { display: grid; gap: .1rem; padding: .35rem 0; line-height: 1.35; overflow-wrap: anywhere; }
 .stop.done .stop-card .cover { opacity: .55; }
 @media (min-width: 56rem) {
   .plan-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -31,6 +31,7 @@ export type PlanSettings = {
   bible: string[];
   bibleEndsOn: string | null;
   bibleMixed: boolean;
+  bibleTimeline?: boolean;
   bibleAgain: boolean;
 };
 
@@ -57,7 +58,8 @@ function cleanSettings(input: PlanSettings) {
     pace: input.pace,
     bible,
     bibleEndsOn: bible.length ? input.bibleEndsOn : null,
-    bibleMixed: input.bibleMixed,
+    bibleMixed: input.bibleMixed && !input.bibleTimeline,
+    bibleTimeline: Boolean(input.bibleTimeline),
     bibleAgain: input.bibleAgain,
   };
 }
@@ -315,6 +317,7 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
       bibleBooks: plan.bible,
       bibleEndsOn: plan.bibleEndsOn,
       bibleMixed: plan.bibleMixed,
+      bibleTimeline: plan.bibleTimeline,
       bibleAgain: plan.bibleAgain,
       today,
       items,
@@ -322,7 +325,7 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
       unchecked: own.filter(unsearched).length,
       books: plan.pace !== null && items.length ? booksToday({ startsOn: plan.startsOn, pace: plan.pace, weekdays: plan.weekdays }, items, today) : null,
       bible: plan.bible.length
-        ? bibleToday({ books: plan.bible, mixed: plan.bibleMixed, again: plan.bibleAgain, startsOn: plan.startsOn, endsOn: plan.bibleEndsOn!, weekdays: plan.weekdays }, bible, today)
+        ? bibleToday({ books: plan.bible, mixed: plan.bibleMixed, timeline: plan.bibleTimeline, again: plan.bibleAgain, startsOn: plan.startsOn, endsOn: plan.bibleEndsOn!, weekdays: plan.weekdays }, bible, today)
         : null,
     };
   });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { finishPlanBook, setPlanPage } from "@/app/actions";
+import { momentOf } from "@/lib/bible-timeline";
 import { formatDay } from "@/lib/dates";
 import type { PlanView } from "@/lib/roadmaps";
 import { ActionForm } from "./action-form";
@@ -27,6 +28,7 @@ export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial
     );
   }
   const chaptersDone = bible?.today.filter((c) => c.done).length ?? 0;
+  const moments = plan.bibleTimeline ? [...new Set(bible?.today.map(momentOf))] : [];
   const all = bible && bible.done === bible.total;
   const rest = bible?.rest ?? books?.rest;
   return (
@@ -40,6 +42,7 @@ export function PlanToday({ plan, brief }: { plan: PlanView; /** Na tela inicial
               {all ? "tudo lido" : bible.today.length ? `${chaptersDone} de ${bible.today.length} hoje` : ""}
             </small>
           </h3>
+          {moments.length > 0 && <p>{moments.join(" · ")}</p>}
           {bible.today.length > 0 && <p className="hint">Sua família e seus amigos veem os capítulos marcados hoje.</p>}
           {bible.today.length > 0 && <ChapterChips chapters={bible.today} label="Capítulos de hoje" />}
           {!brief && bible.next.length > 0 && (bible.rest || chaptersDone === bible.today.length) && (

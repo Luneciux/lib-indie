@@ -260,6 +260,13 @@
       "when": 1798658986143,
       "tag": "0036_foto_sem_conta",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798680217916,
+      "tag": "0037_biblia_cronologica",
+      "breakpoints": true
     }
   ]
 }

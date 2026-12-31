@@ -760,6 +760,8 @@ export const roadmap = pgTable(
     bibleEndsOn: date("bible_ends_on", { mode: "string" }),
     /** Antigo e Novo Testamento andando juntos, em vez de um depois do outro. */
     bibleMixed: boolean("bible_mixed").notNull().default(false),
+    /** Na ordem dos acontecimentos, seja qual for o livro. */
+    bibleTimeline: boolean("bible_timeline").notNull().default(false),
     /** Ler de novo: o que foi lido antes do plano não conta. */
     bibleAgain: boolean("bible_again").notNull().default(false),
     createdAt: now("created_at"),

@@ -1,4 +1,5 @@
 // Os livros da Bíblia e as contas do plano de leitura. Não usa banco: vale no servidor e no aparelho.
+import { momentOf, TIMELINE } from "./bible-timeline";
 import { nthDay, readingDays } from "./plan-days";
 
 export type BibleBook = { id: string; name: string; chapters: number; part: "antigo" | "novo" | "deutero" };
@@ -61,7 +62,8 @@ export function chapterNames(chapters: Chapter[]): string {
 }
 
 /** Os capítulos destes livros, na ordem de leitura. */
-export function chaptersOf(books: string[], mixed = false): Chapter[] {
+export function chaptersOf(books: string[], mixed = false, timeline = false): Chapter[] {
+  if (timeline) return TIMELINE.filter((c) => books.includes(c.book)).map(({ book, chapter }) => ({ book, chapter }));
   const all = (picked: BibleBook[]) => picked.flatMap((b) => Array.from({ length: b.chapters }, (_, i) => ({ book: b.id, chapter: i + 1 })));
   const chosen = BIBLE.filter((b) => books.includes(b.id));
   if (!mixed) return all(chosen);
@@ -71,7 +73,7 @@ export function chaptersOf(books: string[], mixed = false): Chapter[] {
   return [...place(old), ...place(recent)].sort((a, b) => a.at - b.at).map((x) => x.c);
 }
 
-export type BiblePlan = { books: string[]; mixed: boolean; again: boolean; startsOn: string; endsOn: string; weekdays: number[] };
+export type BiblePlan = { books: string[]; mixed: boolean; /** Na ordem dos acontecimentos. */ timeline?: boolean; again: boolean; startsOn: string; endsOn: string; weekdays: number[] };
 
 /** O que ler hoje. A conta é refeita todo dia com o que falta, então atraso e adiantamento se ajustam sozinhos. */
 export function bibleToday(plan: BiblePlan, reads: ChapterRead[], today: string) {
@@ -80,7 +82,7 @@ export function bibleToday(plan: BiblePlan, reads: ChapterRead[], today: string)
   const now = new Set<string>();
   for (const r of reads) (r.day === null || r.day < plan.startsOn ? before : r.day < today ? past : now).add(chapterKey(r));
   // O que já estava lido quando o plano começou não entra nele, a não ser que a ideia seja reler.
-  const list = chaptersOf(plan.books, plan.mixed).filter((c) => plan.again || !before.has(chapterKey(c)));
+  const list = chaptersOf(plan.books, plan.mixed, plan.timeline).filter((c) => plan.again || !before.has(chapterKey(c)));
   const isPast = (c: Chapter) => past.has(chapterKey(c));
   const isNow = (c: Chapter) => now.has(chapterKey(c)) && !isPast(c);
   const left = list.filter((c) => !isPast(c));
@@ -102,11 +104,42 @@ export function bibleToday(plan: BiblePlan, reads: ChapterRead[], today: string)
     late,
     /** A leitura de hoje, na ordem, com o que já foi feito. */
     today: [...due, ...extra].map((c) => ({ ...c, done: isNow(c) })),
+    /** Na ordem dos acontecimentos: cada momento, e quanto dele já foi. */
+    moments: plan.timeline ? momentsOf(list, (c) => isPast(c) || isNow(c)) : null,
     /** Para quem quer adiantar. */
     next: left.filter((c) => !dueKeys.has(chapterKey(c)) && !isNow(c)).slice(0, Math.max(perDay, 3)),
     /** Com menos capítulos do que dias, um por dia termina antes do prazo. */
     endsOn: days > left.length && left.length ? nthDay(from, left.length, plan.weekdays) : plan.endsOn,
   };
+}
+
+/** Os momentos da história, com os capítulos de cada um na ordem de leitura. */
+function momentsOf(list: Chapter[], isDone: (c: Chapter) => boolean) {
+  const moments: { title: string; chapters: string; total: number; done: number }[] = [];
+  const parts: Chapter[][] = [];
+  for (const c of list) {
+    const title = momentOf(c);
+    if (moments.at(-1)?.title !== title) {
+      moments.push({ title, chapters: "", total: 0, done: 0 });
+      parts.push([]);
+    }
+    const m = moments.at(-1)!;
+    m.total++;
+    if (isDone(c)) m.done++;
+    parts.at(-1)!.push(c);
+  }
+  return moments.map((m, i) => ({ ...m, chapters: chaptersInOrder(parts[i]!) }));
+}
+
+/** "1 Samuel 16 a 19, Salmos 59, 1 Samuel 20": sem juntar o que se lê separado. */
+function chaptersInOrder(chapters: Chapter[]) {
+  const runs: Chapter[][] = [];
+  for (const c of chapters) {
+    const last = runs.at(-1)?.at(-1);
+    if (last?.book === c.book && last.chapter === c.chapter - 1) runs.at(-1)!.push(c);
+    else runs.push([c]);
+  }
+  return runs.map(chapterNames).join(", ");
 }
 
 /** Quanto foi lido de cada livro. */

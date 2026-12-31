@@ -71,6 +71,25 @@ test("o plano da Bíblia termina no dia certo para quem lê o que ele pede", () 
   expect([reads.length, last]).toEqual([1189, "2027-12-31"]);
 }, 30_000);
 
+test("na ordem dos acontecimentos entra cada capítulo da Bíblia, uma vez só", () => {
+  const all = BIBLE.map((b) => b.id);
+  const keys = chaptersOf(all, false, true).map((c) => `${c.book} ${c.chapter}`);
+  expect(new Set(keys).size).toBe(keys.length);
+  expect([...keys].sort()).toEqual(chaptersOf(all).map((c) => `${c.book} ${c.chapter}`).sort());
+  const at = (key: string) => keys.indexOf(key);
+  for (const [before, after] of [["gn 11", "jo 1"], ["jo 42", "gn 12"], ["1sm 19", "sl 59"], ["2sm 12", "sl 51"], ["sl 51", "1rs 1"], ["2rs 25", "lm 1"], ["ed 6", "et 1"], ["at 18", "1ts 1"], ["1ts 1", "at 28"]]) expect(at(before!)).toBeLessThan(at(after!));
+  expect(keys.at(-1)).toBe("ap 22");
+});
+
+test("o plano cronológico diz o momento, só com os livros escolhidos e sem o que já foi lido", () => {
+  const p = bibleToday({ ...plan, books: ["2sm", "sl"], timeline: true }, [{ book: "2sm", chapter: 1, day: null }, { book: "2sm", chapter: 2, day: "2027-01-01" }], "2027-01-01");
+  expect(p.today[0]).toMatchObject({ book: "sl", chapter: 90 });
+  expect(p.total).toBe(24 + 150 - 1);
+  const fall = p.moments!.find((m) => m.title.startsWith("O pecado"))!;
+  expect(fall.chapters).toMatch(/^2 Samuel 11 e 12, Salmos 51, Salmos 32/);
+  expect(p.moments!.reduce((n, m) => n + m.done, 0)).toBe(1);
+});
+
 test("Antigo e Novo juntos terminam juntos, e cada um na sua ordem", () => {
   const list = chaptersOf(["gn", "mt"], true);
   expect(list).toHaveLength(78);

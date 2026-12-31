@@ -103,6 +103,24 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
               <progress className="thick" value={bible.done} max={bible.total} aria-label="Capítulos lidos no plano" />
             </>
           )}
+          {bible.moments && bible.moments.length > 0 && (
+            <details>
+              <summary>Linha do tempo</summary>
+              <ol className="stops">
+                {bible.moments.map((m, i) => (
+                  <li key={m.title} className={m.done === m.total ? "stop done" : i === bible.moments!.findIndex((x) => x.done < x.total) ? "stop now" : "stop"}>
+                    <span className="moment">
+                      <b>{m.title}</b>
+                      <small>{m.chapters}</small>
+                      <small>
+                        {m.done} de {m.total}
+                      </small>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
           <details>
             <summary>Livros da Bíblia no plano</summary>
             <ul className="bible-books small">
