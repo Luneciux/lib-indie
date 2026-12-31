@@ -772,6 +772,8 @@ export const roadmap = pgTable(
     weekdays: integer("weekdays").array().notNull(),
     /** Quantos livros a cada quatro semanas. Vazio: o plano não tem livros. */
     pace: integer("pace"),
+    /** O prazo dos livros. O ritmo escolhe a data ao criar, e depois só a pessoa muda: pôr ou tirar livros muda as páginas por dia. */
+    booksEndsOn: date("books_ends_on", { mode: "string" }),
     /** O app escolhe a ordem, alternando grandes e pequenos, até a pessoa mexer nela. */
     autoOrder: boolean("auto_order").notNull().default(true),
     /** Livros da Bíblia no plano. Vazio: o plano não tem Bíblia. */

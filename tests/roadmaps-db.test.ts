@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
@@ -109,6 +110,37 @@ test("plano de livros: páginas, ordem, página de hoje e fim", async () => {
   expect((await view()).items).toHaveLength(5);
   await expect(plans.removePlanBook(db, "bia", (await item("Outro")).id)).rejects.toThrow("não está mais");
   await expect(plans.setPlanPage(db, "ana", (await item("Outro")).id, NaN)).rejects.toThrow("número");
+});
+
+test("a data do plano fica parada, e pôr, tirar ou ler muda só as páginas por dia", async () => {
+  const id = await plans.createRoadmap(db, "ana", { ...base(), pace: 4 }, ["A", "B", "C", "D"].map(outside));
+  const view = async () => (await plans.getRoadmap(db, "ana", id))!;
+  for (const i of (await view()).items) await plans.setPlanPages(db, "ana", i.id, 280);
+  const end = addDays(today(), 27);
+  const now = async () => [(await view()).booksEndsOn, (await view()).books!.perDay];
+  const item = async (title: string) => (await view()).items.find((i) => i.title === title)!.id;
+  expect(await now()).toEqual([end, 40]);
+  await plans.addPlanBooks(db, "ana", id, [outside("E")]);
+  await plans.setPlanPages(db, "ana", await item("E"), 280);
+  expect(await now()).toEqual([end, 50]);
+  await plans.removePlanBook(db, "ana", await item("E"));
+  await plans.removePlanBook(db, "ana", await item("D"));
+  expect(await now()).toEqual([end, 30]);
+  // Terminou um: caem as páginas dos outros. Tirar o terminado não pesa neles.
+  await db.update(schema.roadmapBook).set({ doneOn: addDays(today(), -1) }).where(eq(schema.roadmapBook.id, await item("A")));
+  expect(await now()).toEqual([end, 20]);
+  await plans.removePlanBook(db, "ana", await item("A"));
+  expect(await now()).toEqual([end, 20]);
+  // Mudar o nome não mexe no prazo. Mudar a data, sim.
+  await plans.updateRoadmap(db, "ana", id, { ...base(), name: "Outro", pace: 4 });
+  expect(await now()).toEqual([end, 20]);
+  await plans.updateRoadmap(db, "ana", id, { ...base(), pace: 4, booksEndsOn: addDays(today(), 55) });
+  expect(await now()).toEqual([addDays(today(), 55), 10]);
+  await expect(plans.updateRoadmap(db, "ana", id, { ...base(), pace: 4, booksEndsOn: addDays(today(), -1) })).rejects.toThrow("depois do começo");
+  // Um plano criado antes de o prazo ser guardado para na data que tinha.
+  await db.update(schema.roadmap).set({ booksEndsOn: null });
+  await plans.addPlanBooks(db, "ana", id, [outside("F")]);
+  expect((await view()).booksEndsOn).toBe(addDays(today(), 13));
 });
 
 test("o que foi lido antes do plano não conta, e o livro de outra casa entra só pelo título", async () => {

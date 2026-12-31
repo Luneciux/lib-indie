@@ -302,6 +302,13 @@
       "when": 1798741233935,
       "tag": "0042_badges_do_ano",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798755907037,
+      "tag": "0043_prazo_dos_livros",
+      "breakpoints": true
     }
   ]
 }

@@ -49,7 +49,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
           trigger={<Dots />}
           triggerLabel="Opções do plano"
           items={[
-            { label: "Mudar o plano", hint: "Nome, datas, ritmo e dias de leitura", href: `/planos/${id}/editar` },
+            { label: "Mudar o plano", hint: "Nome, datas e dias de leitura", href: `/planos/${id}/editar` },
             ...(books && !plan.autoOrder
               ? [
                   {
@@ -89,7 +89,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
         )}
         {hurry && (
           <p className="hint">
-            São {books.perDay} páginas por dia para terminar no prazo. No começo eram {books.planned}. <Link href={`/planos/${id}/editar`}>Mudar o ritmo</Link>
+            São {books.perDay} páginas por dia para terminar no prazo. Se ficou pesado, tire um livro ou <Link href={`/planos/${id}/editar`}>mude a data</Link>.
           </p>
         )}
       </section>
@@ -144,12 +144,17 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
             {books && (
               <p>
                 {thousands(books.read)} de {thousands(books.total)} páginas
-                {books.schedule.length > 0 && `, até ${formatDay(books.endsOn)}`}
+                {books.schedule.length > 0 && (
+                  <>
+                    . São <b>{books.perDay === 1 ? "1 página" : `${thousands(books.perDay)} páginas`} por dia</b> até {formatDay(books.endsOn)}
+                  </>
+                )}
               </p>
             )}
             {books && <progress className="thick" value={books.read} max={books.total} aria-label="Páginas lidas no plano" />}
           </header>
           {books ? <Path plan={plan} books={books} goals={goals} /> : <p className="empty">O plano está sem livros.</p>}
+          {books && books.schedule.length > 0 && <p className="hint">Pôr ou tirar um livro muda as páginas por dia. A data fica.</p>}
           <Sheet title="Pôr mais livros" trigger="Pôr mais livros" triggerClass="button quiet">
             <AddPlanBooks planId={id} books={free} />
           </Sheet>

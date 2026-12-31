@@ -9,7 +9,6 @@ export const PACES = [
   { value: 8, label: "2 por semana" },
   { value: 12, label: "3 por semana" },
 ] as const;
-export const paceLabel = (pace: number) => PACES.find((p) => p.value === pace)?.label ?? `${pace} por mês`;
 
 /** O último dia de um plano com esta quantidade de livros. */
 export const booksEnd = (startsOn: string, count: number, pace: number) => addDays(startsOn, Math.max(1, Math.round((count * 28) / pace)) - 1);
@@ -56,11 +55,11 @@ export type PlanBook = {
   /** Já começou, mesmo sem dizer a página. */
   open: boolean;
 };
-export type BooksPlan = { startsOn: string; pace: number; weekdays: number[] };
+export type BooksPlan = { startsOn: string; endsOn: string; weekdays: number[] };
 
-/** O que ler hoje e quando cada livro deve terminar. Refeito todo dia com o que falta. */
+/** O que ler hoje e quando cada livro deve terminar. Refeito todo dia com o que falta: o prazo fica, e as páginas por dia mudam. */
 export function booksToday<T extends PlanBook>(plan: BooksPlan, books: T[], today: string) {
-  const endsOn = booksEnd(plan.startsOn, books.length, plan.pace);
+  const { endsOn } = plan;
   const at = (b: T) => (b.doneOn ? b.pages : Math.min(b.page, b.pages));
   /** Onde a pessoa estava quando o dia começou. */
   const base = (b: T) => (b.doneOn && b.doneOn < today ? b.pages : Math.min(b.pageOn === today ? b.pageFrom : b.page, b.pages));
@@ -99,8 +98,10 @@ export function booksToday<T extends PlanBook>(plan: BooksPlan, books: T[], toda
     total,
     read: books.reduce((sum, b) => sum + at(b), 0),
     readToday: books.reduce((sum, b) => sum + Math.max(0, at(b) - base(b)), 0),
+    /** As páginas que faltavam quando o dia começou. */
+    due,
     perDay,
-    /** O que era preciso por dia quando o plano começou. */
+    /** O que seria preciso por dia sem atraso nenhum. */
     planned,
     rest,
     started: isOn,

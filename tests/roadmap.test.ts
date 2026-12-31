@@ -134,7 +134,7 @@ test("grandes e pequenos se alternam, e a série fica na ordem", () => {
 test("um livro por semana: 52 no ano, e o maior ganha mais dias", () => {
   expect(booksFit("2027-01-01", "2027-12-31", 4)).toBe(52);
   expect(booksEnd("2027-01-01", 2, 4)).toBe("2027-01-14");
-  const p = booksToday({ startsOn: "2027-01-01", pace: 4, weekdays: EVERY_DAY }, [book("a", 100), book("b", 600)], "2027-01-01");
+  const p = booksToday({ startsOn: "2027-01-01", endsOn: "2027-01-14", weekdays: EVERY_DAY }, [book("a", 100), book("b", 600)], "2027-01-01");
   expect([p.perDay, p.planned]).toEqual([50, 50]);
   expect(p.schedule.map((s) => [s.book.id, s.startsOn, s.endsOn])).toEqual([
     ["a", "2027-01-01", "2027-01-02"],
@@ -143,7 +143,7 @@ test("um livro por semana: 52 no ano, e o maior ganha mais dias", () => {
 });
 
 test("a meta do dia fica parada enquanto a pessoa anota a página, e passa para o próximo livro", () => {
-  const two = { startsOn: "2027-01-01", pace: 4, weekdays: EVERY_DAY };
+  const two = { startsOn: "2027-01-01", endsOn: "2027-01-14", weekdays: EVERY_DAY };
   const half = booksToday(two, [book("a", 100, { page: 30, pageOn: "2027-01-01" }), book("b", 600)], "2027-01-01");
   expect(half).toMatchObject({ perDay: 50, readToday: 30 });
   expect(half.portions).toMatchObject([{ from: 0, to: 50, done: false }]);
@@ -157,7 +157,7 @@ test("a meta do dia fica parada enquanto a pessoa anota a página, e passa para 
 });
 
 test("quem atrasa lê mais por dia, e depois do prazo o ritmo é o combinado", () => {
-  const plan = { startsOn: "2027-01-01", pace: 4, weekdays: EVERY_DAY };
+  const plan = { startsOn: "2027-01-01", endsOn: "2027-01-14", weekdays: EVERY_DAY };
   expect(booksToday(plan, [book("a", 100), book("b", 600)], "2027-01-08").perDay).toBe(100);
   const over = booksToday(plan, [book("a", 100), book("b", 600)], "2027-02-01");
   expect(over).toMatchObject({ late: true, perDay: 50, endsOn: "2027-02-14" });

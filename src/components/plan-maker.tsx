@@ -38,7 +38,7 @@ type Props = {
   /** A escolha de um livro só, que vira uma meta. */
   single?: ReactNode;
   /** Para mudar um plano que já existe. Os livros dele mudam na tela do plano. */
-  editing?: { id: string; settings: PlanSettings; count: number };
+  editing?: { id: string; settings: PlanSettings; count: number; /** Páginas que faltam nos livros. */ due: number };
 };
 
 /** O que a pessoa já escolheu. Fica guardado para quando ela sai da tela e volta. */
@@ -50,6 +50,8 @@ type Draft = {
   pace: number;
   chosen: string[];
   endsOn: string;
+  /** O prazo dos livros, ao mudar um plano. Em um novo, sai do ritmo. */
+  booksUntil?: string;
   mixed: boolean;
   timeline: boolean;
   /** O plano escolhido na lista. Vazio: a pessoa monta o dela. */
@@ -85,6 +87,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
     pace: old?.pace ?? 4,
     chosen: [],
     endsOn: old?.bibleEndsOn ?? defaultEnd(start),
+    booksUntil: old?.booksEndsOn ?? undefined,
     mixed: old?.bibleMixed ?? false,
     timeline: old?.bibleTimeline ?? false,
     ready: readyPlan(old?.bibleReady)?.id ?? classic(old),
@@ -141,7 +144,9 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
   const count = editing ? editing.count : chosen.length;
   // Livros e Bíblia sem nenhum livro escolhido é um plano só da Bíblia.
   const usesBooks = hasBooks && (Boolean(editing) || count > 0);
-  const dates = isDay(startsOn) && (!hasBible || (isDay(endsOn) && endsOn >= startsOn));
+  const booksUntil = editing ? (draft.booksUntil ?? old?.booksEndsOn ?? booksEnd(startsOn, count, pace)) : isDay(startsOn) ? booksEnd(startsOn, count, pace) : "";
+  const booksDays = editing && usesBooks && isDay(startsOn) && isDay(booksUntil) ? readingDays(startsOn > today ? startsOn : today, booksUntil, weekdays) : 0;
+  const dates = isDay(startsOn) && (!editing || !usesBooks || (isDay(booksUntil) && booksUntil >= startsOn)) && (!hasBible || (isDay(endsOn) && endsOn >= startsOn));
   const fits = dates ? booksFit(startsOn, defaultEnd(startsOn), pace) : 0;
   const daily = plain && dates && bible.length && weekdays.length ? bibleToday({ books: bible, mixed, timeline, again: bibleAgain, startsOn, endsOn, weekdays }, reads, today) : null;
   const kind: PlanMode = !usesBooks ? "biblia" : hasBible ? "juntos" : "livros";
@@ -159,7 +164,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
         : shows("livros") && !editing && mode === "livros" && !count
           ? "Escolha pelo menos um livro."
           : shows("quando") && !dates
-            ? hasBible && isDay(startsOn) && isDay(endsOn)
+            ? isDay(startsOn) && (!hasBible || isDay(endsOn)) && (!editing || !usesBooks || isDay(booksUntil))
               ? "O fim precisa vir depois do começo."
               : "Confira as datas."
             : shows("quando") && !weekdays.length
@@ -174,6 +179,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
         startsOn,
         weekdays,
         pace: usesBooks ? pace : null,
+        booksEndsOn: editing && usesBooks ? booksUntil : null,
         bible,
         bibleEndsOn: hasBible ? endsOn : null,
         bibleMixed: mixed,
@@ -345,9 +351,9 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
         </section>
       )}
 
-      {hasBooks && shows("livros") && (
+      {hasBooks && !editing && shows("livros") && (
         <section className="card form">
-          <h2>{editing ? "Livros" : "Quais livros e em que ritmo?"}</h2>
+          <h2>Quais livros e em que ritmo?</h2>
           <fieldset>
             <legend>Ritmo</legend>
             <div className="chips wrap">
@@ -359,27 +365,23 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
             </div>
           </fieldset>
           <p className="hint">Livro grande ganha mais dias e livro pequeno, menos. A quantidade de páginas por dia fica parecida o plano todo.</p>
-          {!editing && (
-            <>
-              {fits > 0 && (
-                <p>
-                  Neste ritmo cabem <b>{fits}</b> {fits === 1 ? "livro" : "livros"} até {formatDay(defaultEnd(startsOn))}.
-                </p>
-              )}
-              <div className="pair start">
-                <button type="button" className="button quiet small" disabled={chosen.length >= fits || !books.some((b) => !b.read && !chosen.includes(b.key))} onClick={() => set({ chosen: fill(books, chosen, fits) })}>
-                  {chosen.length ? "Completar por mim" : `Escolher ${Math.min(fits, books.filter((b) => !b.read).length)} por mim`}
-                </button>
-                {chosen.length > 0 && (
-                  <button type="button" className="button quiet small" onClick={() => set({ chosen: [] })}>
-                    Limpar
-                  </button>
-                )}
-              </div>
-              <p className="hint">A escolha olha {readCount > 0 ? `${readCount === 1 ? "o livro que você já leu" : `os ${readCount} livros que você já leu`}, as suas notas` : "as notas da família"} e o seu perfil de leitor. O que está em Quero ler vem primeiro.</p>
-              <BookChooser books={books} chosen={chosen} onChange={(keys) => set({ chosen: keys })} />
-            </>
+          {fits > 0 && (
+            <p>
+              Neste ritmo cabem <b>{fits}</b> {fits === 1 ? "livro" : "livros"} até {formatDay(defaultEnd(startsOn))}.
+            </p>
           )}
+          <div className="pair start">
+            <button type="button" className="button quiet small" disabled={chosen.length >= fits || !books.some((b) => !b.read && !chosen.includes(b.key))} onClick={() => set({ chosen: fill(books, chosen, fits) })}>
+              {chosen.length ? "Completar por mim" : `Escolher ${Math.min(fits, books.filter((b) => !b.read).length)} por mim`}
+            </button>
+            {chosen.length > 0 && (
+              <button type="button" className="button quiet small" onClick={() => set({ chosen: [] })}>
+                Limpar
+              </button>
+            )}
+          </div>
+          <p className="hint">A escolha olha {readCount > 0 ? `${readCount === 1 ? "o livro que você já leu" : `os ${readCount} livros que você já leu`}, as suas notas` : "as notas da família"} e o seu perfil de leitor. O que está em Quero ler vem primeiro.</p>
+          <BookChooser books={books} chosen={chosen} onChange={(keys) => set({ chosen: keys })} />
         </section>
       )}
 
@@ -399,6 +401,12 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
               <label>
                 Bíblia até
                 <input type="date" value={endsOn} min={startsOn} onChange={(e) => set({ endsOn: e.target.value })} />
+              </label>
+            )}
+            {editing && usesBooks && (
+              <label>
+                Livros até
+                <input type="date" value={booksUntil} min={startsOn} onChange={(e) => set({ booksUntil: e.target.value })} />
               </label>
             )}
           </div>
@@ -449,10 +457,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
                 )}
                 {usesBooks && count > 0 && dates && (
                   <span>
-                    <b>
-                      {count} {count === 1 ? "livro" : "livros"}
-                    </b>{" "}
-                    até {formatShortDay(booksEnd(startsOn, count, pace))}
+                    <b>{booksDays > 0 && editing!.due > 0 ? `${Math.ceil(editing!.due / booksDays)} ${Math.ceil(editing!.due / booksDays) === 1 ? "página" : "páginas"} por dia` : `${count} ${count === 1 ? "livro" : "livros"}`}</b> até {formatShortDay(booksUntil)}
                   </span>
                 )}
                 {step === "livros" && !editing && !count && <span>Nenhum livro escolhido ainda.</span>}

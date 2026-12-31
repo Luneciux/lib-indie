@@ -14,7 +14,7 @@ import { clean, getShelf, UserError } from "./library";
 import { daysBetween, isDay } from "./plan-days";
 import { bornFinished, finishBook, forgetFinish } from "./finish";
 import { startReading } from "./reading";
-import { balance, booksToday, PACES, usualPages } from "./roadmap";
+import { balance, booksEnd, booksToday, PACES, usualPages } from "./roadmap";
 import { readyPlan } from "./ready-plans";
 import { sameWork } from "./title";
 
@@ -31,6 +31,8 @@ export type PlanSettings = {
   startsOn: string;
   weekdays: number[];
   pace: number | null;
+  /** O prazo dos livros. Vazio: fica o que já era. */
+  booksEndsOn?: string | null;
   bible: string[];
   bibleEndsOn: string | null;
   bibleMixed: boolean;
@@ -42,6 +44,12 @@ export type PlanSettings = {
 
 const dayOf = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
+function checkLength(from: string, to: string) {
+  const length = daysBetween(from, to);
+  if (length < 0) throw new UserError("O fim precisa vir depois do começo.");
+  if (length > LONGEST) throw new UserError("Escolha um prazo de até cinco anos.");
+}
+
 function cleanSettings(input: PlanSettings) {
   const ready = input.bible.length ? readyPlan(input.bibleReady) : undefined;
   if (input.bibleReady && input.bible.length && !ready) throw new UserError("Esse plano não existe.");
@@ -52,11 +60,13 @@ function cleanSettings(input: PlanSettings) {
   if (input.pace !== null && !PACES.some((p) => p.value === input.pace)) throw new UserError("Escolha um ritmo.");
   if (bible.some((id) => !bibleBook(id))) throw new UserError("Esse livro da Bíblia não existe.");
   if (input.pace === null && !bible.length) throw new UserError("Escolha livros, a Bíblia ou os dois.");
+  if (input.pace !== null && input.booksEndsOn) {
+    if (!isDay(input.booksEndsOn)) throw new UserError("Escolha até quando ler os livros.");
+    checkLength(input.startsOn, input.booksEndsOn);
+  }
   if (bible.length) {
     if (!input.bibleEndsOn || !isDay(input.bibleEndsOn)) throw new UserError("Escolha até quando ler a Bíblia.");
-    const length = daysBetween(input.startsOn, input.bibleEndsOn);
-    if (length < 0) throw new UserError("O fim precisa vir depois do começo.");
-    if (length > LONGEST) throw new UserError("Escolha um prazo de até cinco anos.");
+    checkLength(input.startsOn, input.bibleEndsOn);
   }
   return {
     name: clean(input.name, 80) || "Meu plano",
@@ -102,6 +112,13 @@ async function requireItem(db: Db, userId: string, itemId: string) {
   return found;
 }
 
+/** O prazo dos livros, que não muda quando eles entram ou saem. Um plano sem prazo guardado ganha o do ritmo dele. */
+async function booksDeadline(db: Db, plan: Row, adding = 0) {
+  if (plan.booksEndsOn) return plan.booksEndsOn;
+  const count = (await db.select({ id: roadmapBook.id }).from(roadmapBook).where(eq(roadmapBook.roadmapId, plan.id))).length;
+  return booksEnd(plan.startsOn, count || adding, plan.pace ?? 4);
+}
+
 /** Com keepOrder, os livros ficam na ordem em que vieram, como em uma trilha. */
 export async function createRoadmap(db: Db, userId: string, input: PlanSettings, choices: PlanChoice[], keepOrder = false) {
   const values = cleanSettings(input);
@@ -110,7 +127,7 @@ export async function createRoadmap(db: Db, userId: string, input: PlanSettings,
   const books = values.pace === null ? [] : await cleanChoices(db, userId, choices);
   if ((await db.select({ id: roadmap.id }).from(roadmap).where(eq(roadmap.userId, userId))).length >= MAX_PLANS) throw new UserError(`São no máximo ${MAX_PLANS} planos. Apague um que já acabou.`);
   return db.transaction(async (tx) => {
-    const [plan] = await tx.insert(roadmap).values({ ...values, userId, autoOrder: !keepOrder }).returning({ id: roadmap.id });
+    const [plan] = await tx.insert(roadmap).values({ ...values, booksEndsOn: values.pace === null ? null : booksEnd(values.startsOn, books.length, values.pace), userId, autoOrder: !keepOrder }).returning({ id: roadmap.id });
     if (books.length) await tx.insert(roadmapBook).values(books.map((b, position) => ({ ...b, roadmapId: plan!.id, position })));
     return plan!.id;
   });
@@ -120,7 +137,9 @@ export async function updateRoadmap(db: Db, userId: string, id: string, input: P
   const before = await requirePlan(db, userId, id);
   const values = cleanSettings(input);
   if (before.pace !== null && values.pace === null) throw new UserError("Escolha um ritmo.");
-  await db.update(roadmap).set(values).where(mine(userId, id));
+  const booksEndsOn = values.pace === null ? null : input.booksEndsOn || (await booksDeadline(db, before));
+  if (booksEndsOn && booksEndsOn < values.startsOn) throw new UserError("O fim precisa vir depois do começo.");
+  await db.update(roadmap).set({ ...values, booksEndsOn }).where(mine(userId, id));
 }
 
 /** Só adianta: um plano que já começou não muda. */
@@ -137,13 +156,15 @@ export async function addPlanBooks(db: Db, userId: string, id: string, choices: 
   const fresh = (await cleanChoices(db, userId, choices)).filter((c) => !there.some((b) => sameWork(b, c)));
   if (there.length + fresh.length > MAX_BOOKS) throw new UserError(`São no máximo ${MAX_BOOKS} livros por plano.`);
   if (!fresh.length) return;
+  const booksEndsOn = await booksDeadline(db, plan, fresh.length);
   const last = Math.max(-1, ...there.map((b) => b.position));
   await db.insert(roadmapBook).values(fresh.map((b, i) => ({ ...b, roadmapId: id, position: last + 1 + i })));
-  if (plan.pace === null) await db.update(roadmap).set({ pace: 4 }).where(eq(roadmap.id, id));
+  await db.update(roadmap).set({ pace: plan.pace ?? 4, booksEndsOn }).where(eq(roadmap.id, id));
 }
 
 export async function removePlanBook(db: Db, userId: string, itemId: string) {
-  const { item } = await requireItem(db, userId, itemId);
+  const { item, plan } = await requireItem(db, userId, itemId);
+  await db.update(roadmap).set({ booksEndsOn: await booksDeadline(db, plan) }).where(eq(roadmap.id, plan.id));
   await db.delete(roadmapBook).where(eq(roadmapBook.id, item.id));
 }
 
@@ -325,6 +346,7 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
         open: mine.some((r) => !r.finishedAt),
       };
     });
+    const booksEndsOn = plan.pace === null ? null : (plan.booksEndsOn ?? booksEnd(plan.startsOn, items.length, plan.pace));
     const biblePlan = { books: plan.bible, mixed: plan.bibleMixed, timeline: plan.bibleTimeline, again: plan.bibleAgain, startsOn: plan.startsOn, endsOn: plan.bibleEndsOn ?? plan.startsOn, weekdays: plan.weekdays };
     const ready = plan.bible.length ? readyPlan(plan.bibleReady) : undefined;
     const passages = ready ? readyToday(ready.id, biblePlan, bible, stops, today) : null;
@@ -334,6 +356,7 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
       startsOn: plan.startsOn,
       weekdays: plan.weekdays,
       pace: plan.pace,
+      booksEndsOn,
       autoOrder: plan.autoOrder,
       bibleBooks: plan.bible,
       bibleEndsOn: plan.bibleEndsOn,
@@ -345,7 +368,7 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
       items,
       /** Livros que ainda vão ser procurados nos catálogos. */
       unchecked: own.filter(unsearched).length,
-      books: plan.pace !== null && items.length ? booksToday({ startsOn: plan.startsOn, pace: plan.pace, weekdays: plan.weekdays }, items, today) : null,
+      books: booksEndsOn && items.length ? booksToday({ startsOn: plan.startsOn, endsOn: booksEndsOn, weekdays: plan.weekdays }, items, today) : null,
       bible: plan.bible.length
         ? {
             ...bibleToday(biblePlan, bible, today),
