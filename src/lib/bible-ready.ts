@@ -272,7 +272,7 @@ export function passageName(slices: Slice[]) {
       const [first, last] = [run[0]!, run.at(-1)!];
       if (first.from === 1 && last.end) return chapterNames(run);
       const start = `${bibleBook(first.book)!.name} ${first.chapter}.${first.from}`;
-      if (!last.end) return run.length === 1 && first.from === last.to ? start : `${start} a ${run.length === 1 ? "" : `${last.chapter}.`}${last.to}`;
+      if (!last.end) return run.length === 1 && first.from === last.to ? start : `${start} ${run.length === 1 ? (last.to === first.from + 1 ? "e " : "a ") : `a ${last.chapter}.`}${last.to}`;
       if (run.length === 1) return first.from === last.to ? start : `${start} até o fim`;
       return `${start} até o fim do ${last.chapter}`;
     })

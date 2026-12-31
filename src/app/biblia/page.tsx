@@ -4,6 +4,7 @@ import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { BIBLE, bibleProgress } from "@/lib/bible";
 import { getBibleReads } from "@/lib/bible-reads";
+import { inBibleChallenge } from "@/lib/checkins";
 import { getRoadmaps } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
 import { showsBible } from "@/lib/taste";
@@ -25,7 +26,7 @@ export default async function Biblia() {
         </section>
       </Screen>
     );
-  const [reads, plans] = await Promise.all([getBibleReads(getDb(), user.id), getRoadmaps(getDb(), user.id)]);
+  const [reads, plans, playing] = await Promise.all([getBibleReads(getDb(), user.id), getRoadmaps(getDb(), user.id), inBibleChallenge(getDb(), user.id)]);
   const progress = bibleProgress(reads);
   const read = MAIN.reduce((sum, b) => sum + progress.get(b.id)!, 0);
   const books = MAIN.filter((b) => progress.get(b.id) === b.chapters).length;
@@ -45,8 +46,8 @@ export default async function Biblia() {
           {read ? "Criar plano com o que falta" : "Criar plano de leitura"}
         </Link>
       )}
-      {/* Com um plano andando, o toque quase sempre é a leitura do dia. */}
-      <BibleMap reads={byBook} when={withBible.some((p) => p.bible!.started) ? "hoje" : "antes"} />
+      {/* Com um plano ou uma disputa andando, o toque quase sempre é a leitura do dia. */}
+      <BibleMap reads={byBook} when={playing || withBible.some((p) => p.bible!.started) ? "hoje" : "antes"} />
     </Screen>
   );
 }

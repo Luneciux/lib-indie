@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, bookQuiz, challenge, challengeMember, checkin, essay, quizResult, reading, readingGoal, review, user } from "@/db/schema";
 import { badgesOf, bestBadges, levelOf, newBadges, POINTS, pointsOf, streaks, wonByKey, type ReadingStats, type Won } from "./badges";
+import { isBible } from "./bible";
 import { addDays, dayOf, hourOf, today } from "./dates";
 import { clean, getBook, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
 import { getGoal, goalToday } from "./goals";
@@ -10,7 +11,7 @@ import { answeredBy, chapterOf, platinums, quizKey } from "./quiz";
 import { perfect, rightOf } from "./quiz-score";
 import { rank } from "./ranking";
 import { openOnCheckin } from "./reading";
-import { cleanRules, ESSAY_MIN, RULES, rulesOf, scoreBy, type RuleId } from "./rules";
+import { cleanRules, countsBibleApart, ESSAY_MIN, RULES, rulesOf, scoreBy, type RuleId } from "./rules";
 import { groupWorks, titleKey } from "./title";
 
 // Check-ins e disputas de leitura. Só existe ranking dentro de uma disputa.
@@ -79,6 +80,9 @@ export function dayCheckinId(userId: string, day: string, source: string) {
   const hex = createHash("sha256").update(`${userId}|${day}|${source}`).digest("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
+
+/** Marcado na Bíblia do app ou em um plano, ou anotado com a Bíblia da estante. */
+export const ofBible = (l: { id: string; userId: string; day: string }, title: string | null | undefined) => Boolean(title && isBible(title)) || l.id === dayCheckinId(l.userId, l.day, "biblia");
 
 /**
  * O check-in que outra parte do app faz sozinha: um por pessoa, dia e origem, com o total daquele dia.
@@ -211,7 +215,7 @@ export const getReadDays = (db: Db, userId: string, from: string): Promise<ReadD
 
 // ---- Placar ----
 
-export type Score = { id: string; name: string; image: string | null } & Record<Metric | "metas" | "capitulos" | "acertos" | "avaliacoes" | "resenhas", number>;
+export type Score = { id: string; name: string; image: string | null } & Record<Metric | "metas" | "capitulos" | "biblia" | "acertos" | "avaliacoes" | "resenhas", number>;
 
 const within = (column: typeof review.createdAt | typeof essay.createdAt, from: string, to: string) => sql`(${column} at time zone 'America/Sao_Paulo')::date between ${from} and ${to}`;
 
@@ -219,7 +223,7 @@ const within = (column: typeof review.createdAt | typeof essay.createdAt, from: 
 export async function scoresOf(db: Db, ids: string[], from: string, to: string): Promise<Score[]> {
   if (!ids.length) return [];
   const finishedOn = sql`(${reading.finishedAt} at time zone 'America/Sao_Paulo')::date`;
-  const [people, logs, finished, quizzes, reviews, essays] = await Promise.all([
+  const [people, logs, chapters, finished, quizzes, reviews, essays] = await Promise.all([
     db.select({ id: user.id, name: user.name, image: user.image }).from(user).where(inArray(user.id, ids)).orderBy(asc(user.name)),
     db
       .select({
@@ -227,12 +231,16 @@ export async function scoresOf(db: Db, ids: string[], from: string, to: string):
         dias: sql<number>`count(distinct ${checkin.day})`.mapWith(Number),
         minutos: sql<number>`sum(${checkin.minutes})`.mapWith(Number),
         paginas: sql<number>`sum(${checkin.pages})`.mapWith(Number),
-        chapters: sql<number>`sum(${checkin.chapters})`.mapWith(Number),
         goals: sql<number>`count(distinct ${checkin.day}) filter (where ${checkin.goalMet})`.mapWith(Number),
       })
       .from(checkin)
       .where(and(inArray(checkin.userId, ids), gte(checkin.day, from), lte(checkin.day, to)))
       .groupBy(checkin.userId),
+    db
+      .select({ id: checkin.id, userId: checkin.userId, day: checkin.day, chapters: checkin.chapters, title: book.title })
+      .from(checkin)
+      .leftJoin(book, eq(book.id, checkin.bookId))
+      .where(and(inArray(checkin.userId, ids), gte(checkin.day, from), lte(checkin.day, to), gt(checkin.chapters, 0))),
     db
       .select({ userId: reading.userId, title: book.title })
       .from(reading)
@@ -250,16 +258,19 @@ export async function scoresOf(db: Db, ids: string[], from: string, to: string):
     const log = logs.find((l) => l.id === p.id);
     const read = new Set(finished.filter((f) => f.userId === p.id).map((f) => titleKey(f.title)));
     const livros = read.size;
+    const chaptersOf = (bible: boolean) => chapters.filter((l) => l.userId === p.id && ofBible(l, l.title) === bible).reduce((n, l) => n + l.chapters, 0);
+    const [capitulos, biblia] = [chaptersOf(false), chaptersOf(true)];
     const works = (rows: { userId: string; title: string }[]) => new Set(rows.filter((r) => r.userId === p.id).map((r) => titleKey(r.title))).size;
     return {
       ...p,
-      pontos: pointsOf({ days: log?.dias ?? 0, goals: log?.goals ?? 0, chapters: log?.chapters ?? 0, books: livros }),
+      pontos: pointsOf({ days: log?.dias ?? 0, goals: log?.goals ?? 0, chapters: capitulos + biblia, books: livros }),
       dias: log?.dias ?? 0,
       minutos: log?.minutos ?? 0,
       paginas: log?.paginas ?? 0,
       livros,
       metas: log?.goals ?? 0,
-      capitulos: log?.chapters ?? 0,
+      capitulos,
+      biblia,
       // Uma por livro, criada no período. Apagar tira os pontos.
       avaliacoes: works(reviews),
       resenhas: works(essays),
@@ -344,7 +355,7 @@ const isDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(
 function challengeValues(input: ChallengeInput) {
   const name = clean(input.name, 60);
   if (!name) throw new UserError("Dê um nome para a disputa.");
-  const rules = cleanRules(input.rules);
+  const rules = cleanRules({ biblia: 0, ...input.rules });
   if (!rules) throw new UserError("Escolha o que vale ponto, de 1 a 1000 cada.");
   const { startsOn, endsOn } = input;
   if (!isDay(startsOn) || !isDay(endsOn)) throw new UserError("Escolha o começo e o fim da disputa.");
@@ -454,6 +465,12 @@ export async function finishedIn(db: Db, userId: string, from: string, to: strin
   return groupWorks(rows.filter((b) => shelf.has(b.id))).map((same) => same[0]!);
 }
 
+/** Estou em uma disputa andando que conta capítulos da Bíblia. */
+export async function inBibleChallenge(db: Db, userId: string) {
+  const open = await db.select({ metric: challenge.metric, rules: challenge.rules }).from(challenge).where(and(joinedBy(userId), lte(challenge.startsOn, today()), gte(challenge.endsOn, today())));
+  return open.map(rulesOf).some((r) => (countsBibleApart(r) ? r.biblia : r.capitulo));
+}
+
 /** As disputas em que estou: as que acabam antes primeiro, e no fim as encerradas. */
 export async function getChallenges(db: Db, userId: string) {
   const found = await db.select().from(challenge).where(joinedBy(userId)).orderBy(desc(challenge.endsOn)).limit(20);
@@ -517,7 +534,7 @@ export async function getChallengeLog(db: Db, userId: string, found: Challenge) 
     const count = (rule: RuleId, many: number) => add(l.userId, l.day, l.book, bible, rule, many);
     count("pagina", l.pages);
     count("minuto", l.minutes);
-    count("capitulo", l.chapters);
+    count(countsBibleApart(rules) && ofBible(l, l.book?.title) ? "biblia" : "capitulo", l.chapters);
     if (once(`dia ${l.userId} ${l.day}`)) count("dia", 1);
     if (l.goalMet && once(`meta ${l.userId} ${l.day}`)) count("meta", 1);
   }

@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import { levelOf, streaks } from "@/lib/badges";
+import { markChapters } from "@/lib/bible-reads";
 import * as c from "@/lib/checkins";
 import { clearHistory, getClearable } from "@/lib/clear-history";
 import { addDays, today } from "@/lib/dates";
@@ -184,6 +185,33 @@ test("as regras da disputa dizem o que conta e quanto vale", async () => {
   expect([unitOf({ pagina: 1 }).many, unitOf({ pagina: 2 }).many]).toEqual(["páginas", "pontos"]);
 });
 
+test("a disputa escolhe se o capítulo da Bíblia vale ponto", async () => {
+  await markChapters(db, "ana", "gn", [1, 2, 3], "hoje");
+  await markChapters(db, "ana", "ex", [1, 2], "antes");
+  await check("ana", { bookId: await add("ana", "Bíblia de Estudo"), chapters: 1 });
+  await check("ana", { bookId: await add("ana", "Mar"), chapters: 2 });
+  const see = async (id: string) => {
+    const found = (await c.getChallenge(db, "ana", id))!;
+    const log = await c.getChallengeLog(db, "ana", found);
+    const points = found.scores[0]!.pontos;
+    expect(log.reduce((n, r) => n + r.points, 0)).toBe(points);
+    return { points, parts: log.map((r) => r.parts).sort() };
+  };
+  const make = (rules: Record<string, number>) => c.createChallenge(db, "ana", { ...plan, rules, people: [] });
+  const both = await make({ capitulo: 5, biblia: 10 });
+  expect(await see(both)).toEqual({ points: 50, parts: ["1 capítulo da Bíblia", "2 capítulos", "3 capítulos da Bíblia"] });
+  expect((await see(await make({ capitulo: 5 }))).points).toBe(10);
+  expect((await see(await make({ biblia: 1 }))).points).toBe(4);
+  await expect(make({ biblia: 0 })).rejects.toThrow("Escolha o que vale");
+  // Disputa de antes desta regra: a Bíblia continua contando como os outros capítulos.
+  await db.update(schema.challenge).set({ rules: { capitulo: 5 } }).where(eq(schema.challenge.id, both));
+  expect((await see(both)).points).toBe(30);
+  expect([await c.inBibleChallenge(db, "ana"), await c.inBibleChallenge(db, "bia")]).toEqual([true, false]);
+  // Desmarcar tira os pontos.
+  await markChapters(db, "ana", "gn", [1], "desfazer");
+  expect((await see(both)).points).toBe(25);
+});
+
 test("quiz: só quem leu responde, uma vez, e vale na disputa", async () => {
   const work = { title: "Dom Casmurro", author: "Machado de Assis" };
   const key = quizKey(work);
@@ -346,7 +374,7 @@ test("os check-ins do mesmo livro no mesmo dia viram uma linha, sem perder nenhu
 });
 
 test("o histórico da disputa explica o placar inteiro, sem contar livro escondido", async () => {
-  const rules = { pagina: 1, livro: 50, dia: 10, minuto: 1, meta: 20, capitulo: 5, quiz: 10, avaliacao: 10, resenha: 30 };
+  const rules = { pagina: 1, livro: 50, dia: 10, minuto: 1, meta: 20, capitulo: 5, biblia: 5, quiz: 10, avaliacao: 10, resenha: 30 };
   const id = await c.createChallenge(db, "ana", { ...plan, rules, people: ["bia", "caio"] });
   for (const who of ["bia", "caio"]) await c.answerChallenge(db, who, id, true);
   const [mine, secret] = [await add("ana", "Vento Sul"), await add("caio", "Segredo")];
