@@ -2,18 +2,17 @@ import { and, count, eq, gte, isNotNull, isNull, lte, ne, or, sql } from "drizzl
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
 import { book, challengeMember, checkin, essay, loan, reading, review, wish, yearMark } from "@/db/schema";
-import { badgesOf, HEAVY, streaks } from "./badges";
+import { badgesOf, HEAVY, LIGHT, streaks } from "./badges";
 import { pagesKey, storedPages } from "./book-pages";
 import { getStats } from "./checkins";
 import { dayOf, formatShortDay, hourOf, today } from "./dates";
 import { clean, UserError } from "./library";
 import { ESSAY_MIN } from "./rules";
 import { titleKey } from "./title";
-import { canMark, feastDay, FIRST_YEAR, YEAR_GOALS, yearBadges, yearOn, type YearCounts } from "./year-badges";
+import { canMark, feastDay, FIRST_YEAR, joinYears, nextKey, YEAR_GOALS, yearBadges, yearOn, type YearCounts } from "./year-badges";
 
 // As badges do ano de uma pessoa. Quem chama confere se quem pede pode ver a pessoa.
 
-const LIGHT = 150;
 export const MAX_NOTE = 200;
 
 /** O que o app percebe sozinho no ano. */
@@ -70,45 +69,66 @@ async function countsOf(db: Db, userId: string, year: number): Promise<YearCount
 export async function getYearBadges(db: Db, userId: string, { year = yearOn(today()), mine = false, family = true }: { year?: number; mine?: boolean; family?: boolean } = {}) {
   const [counts, marks] = await Promise.all([
     countsOf(db, userId, year),
-    db.select({ id: yearMark.badge, day: yearMark.day, note: yearMark.note }).from(yearMark).where(and(eq(yearMark.userId, userId), eq(yearMark.year, year))),
+    db.select({ key: yearMark.badge, year: yearMark.year, day: yearMark.day, note: yearMark.note }).from(yearMark).where(and(eq(yearMark.userId, userId), eq(yearMark.year, year))),
   ]);
-  const badges = yearBadges(year, counts, marks.map((m) => (mine ? m : { ...m, note: "" }))).filter((b) => family || !b.loans);
-  return { year, badges, done: badges.filter((b) => b.done).length, started: today() >= `${year}-01-01` };
+  const all = yearBadges(year, counts, marks.map((m) => (mine ? m : { ...m, note: "" })));
+  const badges = all.filter((b) => family || !b.loans);
+  return { year, all, badges, done: badges.filter((b) => b.done).length, started: today() >= `${year}-01-01` };
 }
 export type YearOfBadges = Awaited<ReturnType<typeof getYearBadges>>;
 
+/** As do ano somadas em todos os anos que já começaram. */
+async function getEveryYear(db: Db, userId: string, options: { mine: boolean; family: boolean }) {
+  const last = Number(today().slice(0, 4));
+  const years = await Promise.all(Array.from({ length: Math.max(0, last - FIRST_YEAR + 1) }, (_, i) => getYearBadges(db, userId, { ...options, year: FIRST_YEAR + i })));
+  return joinYears(years.map((y) => y.all)).filter((b) => options.family || !b.loans);
+}
+
 /**
- * Tudo o que é badge em um ano: as que crescem, contadas só com o que se leu nele, e as que se faz uma vez, a partir de FIRST_YEAR.
- * Sem ano, as que crescem desde sempre.
+ * Tudo o que é badge em um ano: as que crescem, contadas só com o que se leu nele, e as do ano, a partir de FIRST_YEAR.
+ * Sem ano, as duas desde sempre.
  */
 export async function getBadges(db: Db, userId: string, { year, mine = false, family = true }: { year?: number; mine?: boolean; family?: boolean } = {}) {
   const [stats, goals] = await Promise.all([
     getStats(db, userId, year ? { from: `${year}-01-01`, to: `${year}-12-31` } : undefined),
-    year && year >= FIRST_YEAR ? getYearBadges(db, userId, { year, mine, family }) : null,
+    !year ? getEveryYear(db, userId, { mine, family }) : year >= FIRST_YEAR ? getYearBadges(db, userId, { year, mine, family }).then((y) => y.badges) : [],
   ]);
   const growing = badgesOf(stats).filter((b) => family || !b.loans);
   return {
     year,
     goals,
-    /** As com algum nível, da maior para a menor. */
-    grown: growing.filter((b) => b.level).sort((a, b) => b.level - a.level),
-    /** As que faltam, com as começadas na frente. */
-    toWin: growing.filter((b) => !b.level).sort((a, b) => Number(b.now > 0) - Number(a.now > 0)),
-    won: growing.reduce((n, b) => n + b.level, 0) + (goals?.done ?? 0),
+    /** Da maior para a menor, e as começadas na frente das que faltam. */
+    growing: growing.sort((a, b) => b.level - a.level || Number(b.now > 0) - Number(a.now > 0)),
+    won: [...growing, ...goals].reduce((n, b) => n + b.level, 0),
   };
 }
 
-/** Marca como feita, com uma lembrança. Marcar de novo só troca a lembrança. */
-export async function markYearBadge(db: Db, userId: string, badge: string, note: string) {
-  const goal = YEAR_GOALS.find((g) => g.id === badge);
-  if (!goal || !canMark(goal)) throw new UserError("Essa badge o app marca sozinho.");
-  const day = today();
-  if (Number(day.slice(0, 4)) < FIRST_YEAR) throw new UserError(`As badges do ano começam em 1º de janeiro de ${FIRST_YEAR}.`);
-  if (goal.on && day < feastDay(goal.on, yearOn(day))) throw new UserError(`Essa é para ${formatShortDay(feastDay(goal.on, yearOn(day)))}. Volte no dia.`);
-  const text = clean(note, MAX_NOTE);
-  await db.insert(yearMark).values({ userId, year: yearOn(day), badge, day, note: text }).onConflictDoUpdate({ target: [yearMark.userId, yearMark.year, yearMark.badge], set: { note: text } });
+/** O ano em que a pessoa está marcando. Um ano que já passou continua aberto, para ninguém perder a badge. */
+function openYear(year: number) {
+  const current = Number(today().slice(0, 4));
+  if (current < FIRST_YEAR) throw new UserError(`As badges do ano começam em 1º de janeiro de ${FIRST_YEAR}.`);
+  if (!Number.isInteger(year) || year < FIRST_YEAR || year > current) throw new UserError("Esse ano não está aberto.");
+  return year;
 }
 
-export async function unmarkYearBadge(db: Db, userId: string, badge: string) {
-  await db.delete(yearMark).where(and(eq(yearMark.userId, userId), eq(yearMark.year, yearOn(today())), eq(yearMark.badge, badge)));
+/** Marca mais uma vez, com uma lembrança. */
+export async function markYearBadge(db: Db, userId: string, badge: string, note: string, asked = yearOn(today())) {
+  const goal = YEAR_GOALS.find((g) => g.id === badge);
+  if (!goal || !canMark(goal)) throw new UserError("Essa badge o app marca sozinho.");
+  const [day, year] = [today(), openYear(asked)];
+  if (goal.on && day < feastDay(goal.on, year)) throw new UserError(`Essa é para ${formatShortDay(feastDay(goal.on, year))}. Volte no dia ou depois.`);
+  const made = await db.select({ key: yearMark.badge }).from(yearMark).where(and(eq(yearMark.userId, userId), eq(yearMark.year, year)));
+  const key = nextKey(badge, made.map((m) => m.key));
+  if (goal.once && key !== badge) throw new UserError("Essa você já fez neste ano.");
+  await db.insert(yearMark).values({ userId, year, badge: key, day, note: clean(note, MAX_NOTE) }).onConflictDoNothing();
+}
+
+const theMark = (userId: string, key: string, year: number) => and(eq(yearMark.userId, userId), eq(yearMark.year, year), eq(yearMark.badge, key));
+
+export async function saveYearNote(db: Db, userId: string, key: string, note: string, year: number) {
+  await db.update(yearMark).set({ note: clean(note, MAX_NOTE) }).where(theMark(userId, key, openYear(year)));
+}
+
+export async function unmarkYearBadge(db: Db, userId: string, key: string, year = yearOn(today())) {
+  await db.delete(yearMark).where(theMark(userId, key, openYear(year)));
 }

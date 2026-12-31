@@ -37,7 +37,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
   const p = await getProfile(db, viewerId, id);
   if (!p) notFound();
   const [game, essays, year] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p), getBadges(db, id, { year: Number(today().slice(0, 4)), family: !p.isFriend })]);
-  const wonNow = [...(year.goals?.badges.filter((b) => b.done).map((b) => ({ ...b, level: 1 })) ?? []), ...year.grown];
+  const wonNow = [...year.goals, ...year.growing].filter((b) => b.level).sort((a, b) => b.level - a.level);
   const first = p.name.split(" ")[0]!;
   const numbers = [
     game.challenges > 0 && { label: game.challenges === 1 ? "disputa" : "disputas", value: game.challenges },

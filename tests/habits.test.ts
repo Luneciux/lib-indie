@@ -14,6 +14,14 @@ import { getActivity } from "@/lib/profile-activity";
 
 const log = (day: string, more: Partial<Log> = {}): Log => ({ day, minutes: 0, pages: 0, chapters: 0, noted: false, title: null, createdAt: new Date(`${day}T15:30:00Z`), ...more });
 
+test("as que olham a hora, o dia da semana e o mês", () => {
+  const log = (day: string, utc: string, more = {}) => ({ day, minutes: 0, pages: 0, chapters: 0, noted: false, title: null, createdAt: new Date(`${day}T${utc}:00Z`), ...more });
+  // 4 a 10 de janeiro de 2027, de segunda a domingo.
+  const week = Array.from({ length: 7 }, (_, i) => log(`2027-01-${String(4 + i).padStart(2, "0")}`, "18:00", { minutes: 5, pages: 30 }));
+  const all = [...week, log("2027-01-08", "23:00", { minutes: 60, pages: 40, chapters: 3 }), log("2027-01-12", "05:00")];
+  expect(habitsOf(all)).toMatchObject({ fullWeeks: 1, mondays: 1, bestMonth: 8, afternoons: 7, nightsIn: 1, sleepless: 1, longSits: 1, sips: 7, mostPages: 70, mostChapters: 3 });
+});
+
 test("os jeitos de ler saem dos check-ins", () => {
   // 26 e 27 de dezembro de 2026 são sábado e domingo.
   const logs = [
@@ -26,8 +34,8 @@ test("os jeitos de ler saem dos check-ins", () => {
     log("2027-01-01"),
   ];
   // Do dia 10 ao 17 foram seis dias parados; do 17 ao 25, sete.
-  expect(habitsOf(logs)).toEqual({ longest: 90, juggled: 2, weekends: 1, returns: 1, lunches: 6, notes: 1, months: 2, feasts: 2 });
-  expect(habitsOf([])).toEqual({ longest: 0, juggled: 0, weekends: 0, returns: 0, lunches: 0, notes: 0, months: 0, feasts: 0 });
+  expect(habitsOf(logs)).toMatchObject({ longest: 90, juggled: 2, weekends: 1, returns: 1, lunches: 6, notes: 1, months: 2, feasts: 2 });
+  expect(habitsOf([])).toMatchObject({ longest: 0, juggled: 0, weekends: 0, returns: 0, lunches: 0, notes: 0, months: 0, feasts: 0 });
 });
 
 test("relâmpago pede leitura de verdade, em até três dias", () => {

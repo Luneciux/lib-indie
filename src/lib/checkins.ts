@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { and, asc, between, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, bookQuiz, bookSetItem, challenge, challengeMember, checkin, essay, loan, quizResult, reading, readingGoal, review, user } from "@/db/schema";
-import { badgesOf, bestBadges, HEAVY, levelOf, newBadges, POINTS, pointsOf, streaks, wonByKey, type ReadingStats, type Won } from "./badges";
+import { book, bookQuiz, bookSetItem, challenge, challengeMember, checkin, essay, loan, quizResult, reading, readingGoal, review, user, wish } from "@/db/schema";
+import { badgesOf, bestBadges, HEAVY, levelOf, LIGHT, newBadges, POINTS, pointsOf, streaks, wonByKey, type ReadingStats, type Won } from "./badges";
 import { isBible } from "./bible";
 import { pagesKey, storedPages } from "./book-pages";
 import { addDays, dayOf, hourOf, today } from "./dates";
 import { clean, getBook, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
 import { getGoal, goalToday } from "./goals";
-import { fastReads, habitsOf, sameAuthorMost } from "./habits";
+import { bestMonthOf, fastReads, habitsOf, sameAuthorMost } from "./habits";
 import { answeredBy, chapterOf, platinums, quizKey } from "./quiz";
 import { perfect, rightOf } from "./quiz-score";
 import { rank } from "./ranking";
@@ -122,6 +122,10 @@ export const getStats = async (db: Db, userId: string, range?: Range) => (await 
 /** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. */
 const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
 
+/** Um livro que levou tantos dias foi lido devagar. */
+const SLOW_DAYS = 60;
+const LONG_ESSAY = 1000;
+
 /** Uma linha só não é resenha: vale a partir de ESSAY_MIN letras. */
 const fullEssay = sql`char_length(${essay.body}) >= ${ESSAY_MIN}`;
 
@@ -145,7 +149,7 @@ export type Range = { from: string; to: string };
 export async function statsOf(db: Db, ids: string[], range?: Range): Promise<Map<string, ReadingStats>> {
   const inside = (day: string) => !range || (day >= range.from && day <= range.to);
   const during = (column: SQLWrapper) => (range ? within(column, range.from, range.to) : undefined);
-  const [logs, finished, reviews, answered, essays, joined, lent, returned] = await Promise.all([
+  const [logs, finished, reviews, answered, essays, joined, lent, returned, shelves, wishes] = await Promise.all([
     db
       .select({ id: checkin.id, note: checkin.note, title: book.title, userId: checkin.userId, day: checkin.day, minutes: checkin.minutes, pages: checkin.pages, chapters: checkin.chapters, blocks: checkin.blocks, goalMet: checkin.goalMet, createdAt: checkin.createdAt })
       .from(checkin)
@@ -158,7 +162,7 @@ export async function statsOf(db: Db, ids: string[], range?: Range): Promise<Map
       .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt))),
     db.select({ userId: review.userId, ...work, score: review.score, createdAt: review.createdAt }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(and(inArray(review.userId, ids))),
     answeredBy(db, ids),
-    db.select({ userId: essay.userId, title: book.title }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay, during(essay.createdAt))),
+    db.select({ userId: essay.userId, title: book.title, size: sql<number>`char_length(${essay.body})`.mapWith(Number) }).from(essay).innerJoin(book, eq(book.id, essay.bookId)).where(and(inArray(essay.userId, ids), fullEssay, during(essay.createdAt))),
     db
       .select({ userId: challengeMember.userId, challenge })
       .from(challengeMember)
@@ -171,6 +175,8 @@ export async function statsOf(db: Db, ids: string[], range?: Range): Promise<Map
       .innerJoin(book, eq(book.id, loan.bookId))
       .where(and(inArray(loan.borrowerId, ids), ne(loan.borrowerId, book.ownerId), sql`(${loan.returnedAt} at time zone 'America/Sao_Paulo')::date <= ${loan.dueOn}`, during(loan.returnedAt)))
       .groupBy(loan.borrowerId),
+    db.select({ userId: book.ownerId, n: count() }).from(book).where(and(inArray(book.ownerId, ids), isNull(book.removedAt), during(book.createdAt))).groupBy(book.ownerId),
+    db.select({ userId: wish.userId, n: count() }).from(wish).where(and(inArray(wish.userId, ids), during(wish.createdAt))).groupBy(wish.userId),
   ]);
   // Quem avaliou leu, mesmo sem ter marcado.
   const known = [...finished.map((f) => ({ ...f, day: dayOf(f.finishedAt) })), ...reviews.map((r) => ({ ...r, day: dayOf(r.createdAt) }))];
@@ -199,6 +205,7 @@ export async function statsOf(db: Db, ids: string[], range?: Range): Promise<Map
       const goals = new Set(rows.filter((r) => r.goalMet).map((r) => r.day)).size;
       const books = mine(read);
       const [scored, quizzes, ended] = [mine(reviews).filter((r) => inside(dayOf(r.createdAt))), mine(answered).filter((a) => inside(a.day)), mine(finished).filter((f) => f.real && inside(dayOf(f.finishedAt)))];
+      const sized = (fits: (count: number) => boolean) => works(books.filter((b) => fits(pages.get(pagesKey(b))?.count ?? 0)));
       const works = (all: { title: string }[]) => new Set(all.map((b) => titleKey(b.title))).size;
       const sagasBy = (until?: string) => {
         const titles = knownBy(id, until);
@@ -230,13 +237,22 @@ export async function statsOf(db: Db, ids: string[], range?: Range): Promise<Map
           platinum: Math.max(0, platinum.filter((p) => p === id).length - platinumBefore.filter((p) => p === id).length),
           ...habitsOf(habits),
           fast: fastReads(ended, habits),
-          heavy: works(books.filter((b) => (pages.get(pagesKey(b))?.count ?? 0) >= HEAVY)),
+          heavy: sized((n) => n >= HEAVY),
+          slim: sized((n) => n > 0 && n <= LIGHT),
           sameAuthor: sameAuthorMost(books),
           sagas: sagasBy(range?.to) - (eve ? sagasBy(eve) : 0),
           tens: works(scored.filter((r) => r.score === 100)),
           harsh: works(scored.filter((r) => r.score !== null && r.score <= 40)),
           lent: lent.find((l) => l.userId === id)?.n ?? 0,
           returned: returned.find((l) => l.userId === id)?.n ?? 0,
+          authors: new Set(books.map((b) => titleKey(b.author)).filter(Boolean)).size,
+          slow: works(ended.filter((f) => dayOf(f.finishedAt) >= addDays(dayOf(f.startedAt), SLOW_DAYS))),
+          rereads: ended.filter((f) => mine(finished).some((e) => titleKey(e.title) === titleKey(f.title) && e.finishedAt < f.finishedAt)).length,
+          bestHarvest: bestMonthOf([...new Map(ended.map((f) => [titleKey(f.title), dayOf(f.finishedAt)])).values()]),
+          longEssays: works(mine(essays).filter((e) => e.size >= LONG_ESSAY)),
+          lukewarm: works(scored.filter((r) => r.score !== null && r.score >= 50 && r.score <= 70)),
+          shelf: shelves.find((s) => s.userId === id)?.n ?? 0,
+          wishes: wishes.find((w) => w.userId === id)?.n ?? 0,
           points: pointsOf({ days: days.length, goals, chapters: sum("chapters"), books: works(ended) }),
         },
       ];
@@ -345,7 +361,7 @@ export async function getCircle(db: Db, userId: string) {
 /** Junta a cada pessoa as badges. As de empréstimo ficam de fora: a disputa pode ter gente de fora da família. */
 export async function withBadges<T extends { id: string }>(db: Db, people: T[]): Promise<(T & Player)[]> {
   const stats = people.length ? await statsOf(db, people.map((p) => p.id)) : new Map<string, ReadingStats>();
-  return people.map((p) => ({ ...p, badges: bestBadges(badgesOf(stats.get(p.id)!).filter((b) => !b.loans)) }));
+  return people.map((p) => ({ ...p, badges: bestBadges(badgesOf(stats.get(p.id)!).filter((b) => !b.loans && !b.shelf)) }));
 }
 export type Player = { badges: Won[] };
 

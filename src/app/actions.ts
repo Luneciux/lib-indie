@@ -865,11 +865,15 @@ export async function deleteEssay(_: Result, form: FormData): Promise<Result> {
 // ---- Badges do ano ----
 
 export async function markYearBadge(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => yearMarks.markYearBadge(getDb(), userId, field(form, "badge"), field(form, "note")));
+  return run((userId) => yearMarks.markYearBadge(getDb(), userId, field(form, "badge"), field(form, "note"), Number(field(form, "year"))));
+}
+
+export async function saveYearNote(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => yearMarks.saveYearNote(getDb(), userId, field(form, "badge"), field(form, "note"), Number(field(form, "year"))));
 }
 
 export async function unmarkYearBadge(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => yearMarks.unmarkYearBadge(getDb(), userId, field(form, "badge")));
+  return run((userId) => yearMarks.unmarkYearBadge(getDb(), userId, field(form, "badge"), Number(field(form, "year"))));
 }
 
 // ---- Check-ins e disputas de leitura ----

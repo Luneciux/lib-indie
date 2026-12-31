@@ -100,7 +100,8 @@ test("limpar um livro tira tudo o que fiz com ele, e só isso", async () => {
 
   await clearBook();
   expect(await count(schema.readYear)).toBe(3);
-  expect(await wonBy()).toEqual([]);
+  // As de capítulos no mesmo dia vieram só deste check-in, então ficam.
+  expect(await wonBy()).toEqual(["capitulos-dia:1", "capitulos-dia:2", "capitulos-dia:3"]);
   expect(await getStats(db, "ana")).toMatchObject({ chapters: 23, books: 0, reviews: 0, blocks: 0, goals: 0, points: 125 });
   expect(await shelf(narnia)).toMatchObject({ read: false, reading: false, reviewed: false });
   expect([await count(schema.essay), await count(schema.quizResult), await count(schema.readingGoal), await count(schema.bookQuiz)]).toEqual([0, 0, 0, 1]);

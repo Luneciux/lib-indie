@@ -1,7 +1,7 @@
 import { addDays } from "./dates";
 
 // As 100 badges do ano: coisas para ir fazendo de janeiro a dezembro. Em cada ano elas recomeçam.
-// Umas o app percebe sozinho, pelos números do ano. Das outras só a pessoa sabe, e ela marca.
+// Umas o app percebe sozinho, pelos números do ano. Das outras só a pessoa sabe, e ela marca cada vez que faz.
 
 /** O primeiro ano com badges do ano. */
 export const FIRST_YEAR = 2027;
@@ -16,13 +16,22 @@ export type YearCounts = Record<
   number
 >;
 
+const UNITS = {
+  vez: "vezes", livro: "livros", dia: "dias", domingo: "domingos", resenha: "resenhas", mês: "meses", disputa: "disputas", empréstimo: "empréstimos", ano: "anos",
+};
+
 type YearGoal = {
   id: string;
   name: string;
   about: string;
   icon: string;
-  /** Sem isto, só a pessoa pode marcar. */
-  auto?: { goal: number; count: keyof YearCounts };
+  /** O que o app conta sozinho. Sem isto, só a pessoa pode marcar. */
+  auto?: keyof YearCounts;
+  /** Quantas vezes para cada nível, quando não são as do grupo. */
+  tiers?: number[];
+  /** Só dá para ganhar uma vez por ano, ao chegar neste número. */
+  once?: number;
+  unit?: keyof typeof UNITS;
   /** O app pode não saber, por falta de páginas, gênero ou autor no cadastro. Aí também dá para marcar. */
   byHand?: boolean;
   /** O dia dela, em mês e dia, ou o nome de uma data que muda de ano para ano. Antes dele não dá para marcar. */
@@ -54,9 +63,9 @@ export function feastDay(on: string, year: number) {
   return `${year}-${on}`;
 }
 
-export const YEAR_GROUPS: { id: string; title: string; tone: string; items: YearGoal[] }[] = [
+export const YEAR_GROUPS: { id: string; title: string; tone: string; /** Quantas vezes para cada nível. */ tiers: number[]; items: YearGoal[] }[] = [
   {
-    id: "feriados", title: "Feriados e datas", tone: "main",
+    id: "feriados", title: "Feriados e datas", tone: "main", tiers: [1],
     items: [
       { id: "ano-novo", name: "Primeira página do ano", about: "Leia no primeiro dia do ano", on: "01-01", icon: "M4 18h16M7 18a5 5 0 0 1 10 0M12 4v5M9.5 6.5L12 4l2.5 2.5M4 21h16" },
       { id: "carnaval", name: "Bloco do eu sozinho", about: "Troque uma folia de Carnaval por um livro no sofá", on: "carnaval", icon: "M3 9c3-2 6-1 9 1 3-2 6-3 9-1 0 5-2 8-5 8-2 0-3-1.5-4-3-1 1.5-2 3-4 3-3 0-5-3-5-8M7 12h2.5M14.5 12H17" },
@@ -86,7 +95,7 @@ export const YEAR_GROUPS: { id: string; title: string; tone: string; items: Year
     ],
   },
   {
-    id: "malucas", title: "Malucas", tone: "lilac",
+    id: "malucas", title: "Malucas", tone: "lilac", tiers: [1, 3, 7],
     items: [
       { id: "ponta-cabeca", name: "Morcego", about: "Leia uma página de cabeça para baixo", icon: "M12 7c-2-3-6-3-9 0 2 0 3 1.5 3 4 2-1 3.5 0 6 4 2.5-4 4-5 6-4 0-2.5 1-4 3-4-3-3-7-3-9 0M10.5 7V4.5M13.5 7V4.5" },
       { id: "vilao", name: "Mua-ha-ha", about: "Leia uma cena inteira com voz de vilão", icon: "M5 8l4 2M19 8l-4 2M8 12.5h.01M16 12.5h.01M7 16c3 3 7 3 10 0M9 17.5V19M15 17.5V19" },
@@ -100,8 +109,8 @@ export const YEAR_GROUPS: { id: string; title: string; tone: string; items: Year
       { id: "lombadas", name: "Poema de lombadas", about: "Empilhe livros até os títulos virarem um poema e tire uma foto", icon: "M4 17h13v3.5H4zM7 13.5h13V17H7zM5 10h12v3.5H5zM12 7c-2-2.5 0-4 0-2 0-2 2-.5 0 2" },
       { id: "marcador", name: "Marcador de respeito", about: "Use por uma semana o marcador mais absurdo que achar", icon: "M7 3h10v18H7zM12 8c-1.5 0-1.5 2 0 2s1.5 2 0 2-1.5 2 0 2 1.5 2 0 2M3 8h4M17 14h4" },
       { id: "olhos-fechados", name: "Roleta da estante", about: "Escolha a próxima leitura de olhos fechados e não reclame", icon: "M3 11c4 5 14 5 18 0M6 13.5L4.5 16M10 15l-.5 3M14 15l.5 3M18 13.5l1.5 2.5" },
-      { id: "madrugada", name: "Só mais um capítulo", about: "Faça um check-in entre 2h e 5h da manhã", auto: { goal: 1, count: "dawn" }, byHand: true, icon: "M19 14.5A8 8 0 1 1 10 4.5a6.5 6.5 0 0 0 9 10M15 4h4l-4 4.5h4" },
-      { id: "sexta-13", name: "Gato preto", about: "Leia em uma sexta-feira 13", auto: { goal: 1, count: "friday13" }, byHand: true, icon: "M6 20V9l-1-5 4 3h6l4-3-1 5v11zM9.5 11.5v1M14.5 11.5v1M12 15v1M3 14l4 .5M21 14l-4 .5" },
+      { id: "madrugada", name: "Só mais um capítulo", about: "Faça um check-in entre 2h e 5h da manhã", auto: "dawn", tiers: [1, 3, 10], byHand: true, icon: "M19 14.5A8 8 0 1 1 10 4.5a6.5 6.5 0 0 0 9 10M15 4h4l-4 4.5h4" },
+      { id: "sexta-13", name: "Gato preto", about: "Leia em uma sexta-feira 13", auto: "friday13", once: 1, byHand: true, icon: "M6 20V9l-1-5 4 3h6l4-3-1 5v11zM9.5 11.5v1M14.5 11.5v1M12 15v1M3 14l4 .5M21 14l-4 .5" },
       { id: "cabana", name: "Proibida a entrada de adultos", about: "Monte uma cabana de lençol e leia lá dentro", icon: "M12 4L3 20h18zM12 11l-4 9M12 11l4 9M12 4V2" },
       { id: "andando", name: "Mil passos", about: "Leia um capítulo inteiro andando pela casa", icon: "M8 13c-2 0-3-2-3-4.5S6 4 8 4s2.5 2 2.5 4.5S10 13 8 13M6.5 15h3v2a1.5 1.5 0 0 1-3 0zM16 16c-2 0-2.5-2-2.5-4S14 7 16 7s3 2 3 4.5-1 4.5-3 4.5M14.5 18h3v1.5a1.5 1.5 0 0 1-3 0z" },
       { id: "trilha", name: "Trilha sonora", about: "Monte uma playlist para um livro", icon: "M9 18V5l10-2v13M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M9 9l10-2" },
@@ -116,7 +125,7 @@ export const YEAR_GROUPS: { id: string; title: string; tone: string; items: Year
     ],
   },
   {
-    id: "lugares", title: "Em outro lugar", tone: "sky",
+    id: "lugares", title: "Em outro lugar", tone: "sky", tiers: [1, 5, 15],
     items: [
       { id: "cafeteria", name: "Café com livro", about: "Leia em uma cafeteria", icon: "M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5V6M12.5 3.5V6" },
       { id: "praca", name: "Sombra boa", about: "Leia em uma praça ou em um parque", icon: "M12 21v-9M12 16l2.5-2.5M12 3a5 5 0 0 1 4.6 7A4 4 0 0 1 15 17H9a4 4 0 0 1-1.6-7A5 5 0 0 1 12 3" },
@@ -131,7 +140,7 @@ export const YEAR_GROUPS: { id: string; title: string; tone: string; items: Year
     ],
   },
   {
-    id: "estante", title: "Para a estante", tone: "coral",
+    id: "estante", title: "Para a estante", tone: "coral", tiers: [1, 3, 10],
     items: [
       { id: "novo", name: "Cheiro de livro novo", about: "Compre um livro novo", icon: "M6 8h12l1 12H5zM9 10V7a3 3 0 0 1 6 0v3" },
       { id: "sebo", name: "Caça ao tesouro", about: "Ache um livro em um sebo", icon: "M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12M15.5 15.5L20 20M8.5 9.5h5M8.5 12.5h3" },
@@ -139,70 +148,97 @@ export const YEAR_GROUPS: { id: string; title: string; tone: string; items: Year
       { id: "presente", name: "Embrulha para presente", about: "Dê um livro de presente", icon: "M12 10L5 6v8zM12 10l7-4v8zM10.5 12L8 20M13.5 12l2.5 8" },
       { id: "doar", name: "Passa adiante", about: "Doe um livro que já cumpriu o papel dele", icon: "M4 11v9h16v-9M12 15V4M8 8l4-4 4 4" },
       { id: "faxina", name: "Dia de faxina", about: "Tire tudo da estante, limpe e arrume de novo", icon: "M14.5 3L12 11M7 11h9l1.5 9H5zM9 15.5V20M13 15.5V20" },
-      { id: "dez-novos", name: "Prateleira apertada", about: "Coloque 10 livros na estante do app", auto: { goal: 10, count: "added" }, icon: "M4 4v13M8 4v13M12 4v13M3 20h18M18 7v6M15 10h6" },
-      { id: "dez-desejos", name: "Olho grande", about: "Guarde 10 livros em Quero ler", auto: { goal: 10, count: "wished" }, icon: "M6 3h12v18l-6-4-6 4zM12 7.5v5M9.5 10h5" },
+      { id: "dez-novos", name: "Prateleira apertada", about: "Coloque 10 livros na estante do app", auto: "added", tiers: [10, 25, 50], unit: "livro", icon: "M4 4v13M8 4v13M12 4v13M3 20h18M18 7v6M15 10h6" },
+      { id: "dez-desejos", name: "Olho grande", about: "Guarde 10 livros em Quero ler", auto: "wished", tiers: [10, 25, 50], unit: "livro", icon: "M6 3h12v18l-6-4-6 4zM12 7.5v5M9.5 10h5" },
     ],
   },
   {
-    id: "livros", title: "Livros diferentes", tone: "pink",
+    id: "livros", title: "Livros diferentes", tone: "pink", tiers: [1, 3, 6],
     items: [
-      { id: "janeiro", name: "Largou na frente", about: "Termine um livro em janeiro", auto: { goal: 1, count: "january" }, icon: "M5 5.5h14V20H5zM5 10h14M9 3.5v4M15 3.5v4M11 13.5l1.5-1v5" },
-      { id: "doze", name: "Uma dúzia", about: "Termine 12 livros", auto: { goal: 12, count: "finished" }, icon: "M5 16h14v4H5zM6.5 12h12v4h-12zM5 8h13v4H5zM8 4h9v4H8z" },
-      { id: "tijolao", name: "Tijolão", about: "Termine um livro com 500 páginas ou mais", auto: { goal: 1, count: "thick" }, byHand: true, icon: "M4 7h16v11H4zM4 12.5h16M10 7v5.5M15 12.5V18" },
-      { id: "curto", name: "Peso-pluma", about: "Termine um livro com até 150 páginas", auto: { goal: 1, count: "thin" }, byHand: true, icon: "M5 19c0-9 5-14 14-14 0 8-4 12-11 12M5 19l8-8" },
+      { id: "janeiro", name: "Largou na frente", about: "Termine um livro em janeiro", auto: "january", tiers: [1, 2, 4], unit: "livro", byHand: true, icon: "M5 5.5h14V20H5zM5 10h14M9 3.5v4M15 3.5v4M11 13.5l1.5-1v5" },
+      { id: "doze", name: "Uma dúzia", about: "Termine 12 livros", auto: "finished", tiers: [12, 24, 52], unit: "livro", icon: "M5 16h14v4H5zM6.5 12h12v4h-12zM5 8h13v4H5zM8 4h9v4H8z" },
+      { id: "tijolao", name: "Tijolão", about: "Termine um livro com 500 páginas ou mais", auto: "thick", tiers: [1, 3, 6], unit: "livro", byHand: true, icon: "M4 7h16v11H4zM4 12.5h16M10 7v5.5M15 12.5V18" },
+      { id: "curto", name: "Peso-pluma", about: "Termine um livro com até 150 páginas", auto: "thin", tiers: [1, 5, 12], unit: "livro", byHand: true, icon: "M5 19c0-9 5-14 14-14 0 8-4 12-11 12M5 19l8-8" },
       { id: "secular", name: "Mais velho que a vovó", about: "Leia um livro escrito há mais de 100 anos", icon: "M7 4h10a2 2 0 0 1 2 2v1.5h-4M15 7v11a2.5 2.5 0 0 1-2.5 2.5H6A2 2 0 0 1 4 18.5V17h8M7 4a2 2 0 0 0-2 2v11" },
       { id: "forno", name: "Saiu do forno", about: "Leia um livro lançado neste ano", icon: "M5 11h14a7 7 0 0 1-14 0M3.5 11h17M9 8c-1-1.5 1-2.5 0-4M14.5 8c-1-1.5 1-2.5 0-4" },
       { id: "brasil", name: "Prata da casa", about: "Leia um autor brasileiro", icon: "M3.5 5.5h17v13h-17zM12 7.5l6.5 4.5-6.5 4.5L5.5 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4" },
       { id: "passaporte", name: "Carimbo no passaporte", about: "Leia um autor de um país que você nunca leu", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18" },
-      { id: "autor-novo", name: "Prazer em conhecer", about: "Termine um livro de um autor novo para você", auto: { goal: 1, count: "newAuthor" }, byHand: true, icon: "M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3.5 20a6.5 6.5 0 0 1 13 0M18 8v6M15 11h6" },
-      { id: "genero-novo", name: "Fora da bolha", about: "Termine um livro de um gênero que você nunca lê", auto: { goal: 1, count: "newGenre" }, byHand: true, icon: "M12 3v18M12 5h6l2 2-2 2h-6M12 11H6l-2 2 2 2h6" },
+      { id: "autor-novo", name: "Prazer em conhecer", about: "Termine um livro de um autor novo para você", auto: "newAuthor", tiers: [1, 5, 12], unit: "livro", byHand: true, icon: "M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3.5 20a6.5 6.5 0 0 1 13 0M18 8v6M15 11h6" },
+      { id: "genero-novo", name: "Fora da bolha", about: "Termine um livro de um gênero que você nunca lê", auto: "newGenre", tiers: [1, 3, 5], unit: "livro", byHand: true, icon: "M12 3v18M12 5h6l2 2-2 2h-6M12 11H6l-2 2 2 2h6" },
       { id: "poesia", name: "Rimou", about: "Leia um livro de poesia", icon: "M5 8h5v5c0 2-1.5 3.5-4 4M14 8h5v5c0 2-1.5 3.5-4 4" },
       { id: "quadrinhos", name: "Quadro a quadro", about: "Leia uma HQ ou um mangá", icon: "M4 5h16v11h-8l-4 4v-4H4zM12 7.5v4M12 13.5h.01" },
       { id: "capa", name: "Julgou pela capa", about: "Escolha um livro só pela capa e leia", icon: "M3 12c4-7 14-7 18 0-4 7-14 7-18 0M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6" },
-      { id: "uma-palavra", name: "Uma palavra só", about: "Termine um livro com uma palavra só no título", auto: { goal: 1, count: "oneWord" }, byHand: true, icon: "M5 19l7-15 7 15M8 13h8" },
+      { id: "uma-palavra", name: "Uma palavra só", about: "Termine um livro com uma palavra só no título", auto: "oneWord", tiers: [1, 3, 6], unit: "livro", byHand: true, icon: "M5 19l7-15 7 15M8 13h8" },
       { id: "segunda-chance", name: "Segunda chance", about: "Volte a um livro que você largou e vá até o fim", icon: "M19 12a7 7 0 1 1-2.5-5.4M17 3v4h-4" },
-      { id: "releitura", name: "Déjà vu", about: "Releia um livro de que você gosta", auto: { goal: 1, count: "again" }, byHand: true, icon: "M12 12c-2-3-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1 5.5-4s3.5-4 5.5-4a4 4 0 0 1 0 8c-2 0-3.5-1-5.5-4" },
+      { id: "releitura", name: "Déjà vu", about: "Releia um livro de que você gosta", auto: "again", tiers: [1, 3, 6], unit: "livro", byHand: true, icon: "M12 12c-2-3-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1 5.5-4s3.5-4 5.5-4a4 4 0 0 1 0 8c-2 0-3.5-1-5.5-4" },
       { id: "filme", name: "O livro é melhor", about: "Leia o livro e veja o filme ou a série", icon: "M4 10h16v10H4zM4 10V5h16v5M9 5l-2 5M14 5l-2 5" },
       { id: "biografia", name: "Vida dos outros", about: "Leia uma biografia ou um livro de memórias", icon: "M5 3.5h14v17H5zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M8 17.5c.5-3.5 7.5-3.5 8 0" },
       { id: "adiado", name: "Agora vai", about: "Leia aquele livro que você adia há anos", icon: "M3 19l7-12 4 6 2-3 5 9zM10 7V3l4 1.5L10 6" },
     ],
   },
   {
-    id: "gente", title: "Com gente", tone: "leaf",
+    id: "gente", title: "Com gente", tone: "leaf", tiers: [1, 3, 10],
     items: [
       { id: "voz-alta", name: "Em voz alta", about: "Leia um trecho em voz alta para alguém", icon: "M4 10v4h3l8 4V6l-8 4zM18 9.5c1.3 1.5 1.3 3.5 0 5M8 14.5V19h2.5" },
-      { id: "empresta", name: "Cuida bem dele", about: "Empreste um livro seu", auto: { goal: 1, count: "lent" }, loans: true, icon: "M4 8h15l-4-4M20 16H5l4 4" },
-      { id: "de-outro", name: "Estante alheia", about: "Termine um livro que é de outra pessoa", auto: { goal: 1, count: "borrowed" }, byHand: true, icon: "M4 11l8-7 8 7v9H4zM9 20v-6h6v6" },
+      { id: "empresta", name: "Cuida bem dele", about: "Empreste um livro seu", auto: "lent", tiers: [1, 5, 10], unit: "empréstimo", loans: true, icon: "M4 8h15l-4-4M20 16H5l4 4" },
+      { id: "de-outro", name: "Estante alheia", about: "Termine um livro que é de outra pessoa", auto: "borrowed", tiers: [1, 3, 8], unit: "livro", byHand: true, icon: "M4 11l8-7 8 7v9H4zM9 20v-6h6v6" },
       { id: "indicacao", name: "Aceito sugestões", about: "Leia um livro que alguém indicou", icon: "M9 17a6 6 0 1 1 6 0v1.5H9zM10 21h4" },
-      { id: "disputa", name: "Desafio aceito", about: "Entre em uma disputa de leitura", auto: { goal: 1, count: "joined" }, icon: "M6 21V4M6 5h12l-3 4 3 4H6" },
+      { id: "disputa", name: "Desafio aceito", about: "Entre em uma disputa de leitura", auto: "joined", tiers: [1, 3, 6], unit: "disputa", icon: "M6 21V4M6 5h12l-3 4 3 4H6" },
       { id: "junto", name: "Leitura a dois", about: "Leia o mesmo livro junto com alguém", icon: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.5M17 14a5.5 5.5 0 0 1 3.5 5" },
       { id: "evento", name: "Crachá no peito", about: "Vá a uma feira, um lançamento ou um clube do livro", icon: "M4 7h16v3.5a1.5 1.5 0 0 0 0 3V17H4v-3.5a1.5 1.5 0 0 0 0-3zM14 7v2M14 11v2M14 15v2" },
       { id: "carta", name: "Oi, autor", about: "Mande uma mensagem para um autor ou ganhe um autógrafo", icon: "M4 6h16v12H4zM4 7l8 6 8-6" },
     ],
   },
   {
-    id: "ritmo", title: "No ritmo", tone: "yellow",
+    id: "ritmo", title: "No ritmo", tone: "yellow", tiers: [1, 3, 10],
     items: [
-      { id: "trinta", name: "Corrente inteira", about: "Leia 30 dias seguidos dentro do ano", auto: { goal: 30, count: "streak" }, icon: "M9.5 14.5l5-5M11 7l2-2a4 4 0 0 1 6 6l-2 2M13 17l-2 2a4 4 0 0 1-6-6l2-2" },
-      { id: "cem-dias", name: "Clube dos cem", about: "Leia em 100 dias do ano", auto: { goal: 100, count: "days" }, icon: "M12 3l2 3.5L18 6l-.5 4 3.5 2-3.5 2 .5 4-4-.5-2 3.5-2-3.5-4 .5.5-4L3 12l3.5-2L6 6l4 .5z" },
-      { id: "doze-meses", name: "Folhinha completa", about: "Leia em todos os meses do ano", auto: { goal: 12, count: "months" }, icon: "M5 5.5h14V20H5zM5 10h14M9 3.5v4M15 3.5v4M9 13.5h.01M12 13.5h.01M15 13.5h.01M9 16.5h.01M12 16.5h.01M15 16.5h.01" },
-      { id: "domingos", name: "Domingo de livro", about: "Leia em 10 domingos", auto: { goal: 10, count: "sundays" }, icon: "M4 17h16M7 17a5 5 0 0 1 10 0M12 8V5M5.5 10.5L7 12M18.5 10.5L17 12M7 20.5h10" },
-      { id: "resenhas", name: "Uma por estação", about: "Escreva 4 resenhas, com 200 letras ou mais", auto: { goal: 4, count: "essays" }, icon: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3M12 20h7" },
+      { id: "trinta", name: "Corrente inteira", about: "Leia 30 dias seguidos dentro do ano", auto: "streak", tiers: [30, 60, 100], unit: "dia", icon: "M9.5 14.5l5-5M11 7l2-2a4 4 0 0 1 6 6l-2 2M13 17l-2 2a4 4 0 0 1-6-6l2-2" },
+      { id: "cem-dias", name: "Clube dos cem", about: "Leia em 100 dias do ano", auto: "days", tiers: [100, 200, 300], unit: "dia", icon: "M12 3l2 3.5L18 6l-.5 4 3.5 2-3.5 2 .5 4-4-.5-2 3.5-2-3.5-4 .5.5-4L3 12l3.5-2L6 6l4 .5z" },
+      { id: "doze-meses", name: "Folhinha completa", about: "Leia em todos os meses do ano", auto: "months", once: 12, unit: "mês", icon: "M5 5.5h14V20H5zM5 10h14M9 3.5v4M15 3.5v4M9 13.5h.01M12 13.5h.01M15 13.5h.01M9 16.5h.01M12 16.5h.01M15 16.5h.01" },
+      { id: "domingos", name: "Domingo de livro", about: "Leia em 10 domingos", auto: "sundays", tiers: [10, 25, 52], unit: "domingo", icon: "M4 17h16M7 17a5 5 0 0 1 10 0M12 8V5M5.5 10.5L7 12M18.5 10.5L17 12M7 20.5h10" },
+      { id: "resenhas", name: "Uma por estação", about: "Escreva 4 resenhas, com 200 letras ou mais", auto: "essays", tiers: [4, 8, 12], unit: "resenha", icon: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3M12 20h7" },
     ],
   },
 ];
-export const YEAR_GOALS = YEAR_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, tone: g.tone, group: g.id })));
+export const YEAR_GOALS = YEAR_GROUPS.flatMap((g) =>
+  g.items.map((i) => ({ ...i, tone: g.tone, group: g.id, once: i.once ?? (i.on || i.id === "aniversario" ? 1 : undefined), tiers: i.once ? [i.once] : (i.tiers ?? g.tiers) })),
+);
+type Goal = (typeof YEAR_GOALS)[number];
 
-type Mark = { id: string; day: string; note: string };
+/** Uma vez em que a pessoa marcou. key separa a segunda vez da primeira. */
+export type Mark = { key: string; year: number; day: string; note: string };
+/** Em year_mark, a primeira vez de uma badge leva o id dela, e as outras, o id e o número: "cafeteria", "cafeteria:2". */
+export const goalOf = (key: string) => key.split(":")[0]!;
+export const nextKey = (id: string, keys: string[]) => {
+  const last = Math.max(0, ...keys.filter((k) => goalOf(k) === id).map((k) => Number(k.split(":")[1] ?? 1)));
+  return last ? `${id}:${last + 1}` : id;
+};
+
+/** Em que nível está uma badge, do mesmo jeito das que crescem com a leitura. */
+function leveled(g: Goal, now: number, { tiers = g.tiers, unit = g.unit ?? "vez" }: { tiers?: number[]; unit?: keyof typeof UNITS } = {}) {
+  const level = tiers.filter((goal) => now >= goal).length;
+  return { ...g, tiers, now, level, next: tiers[level] ?? null, done: level > 0, one: unit as string, many: UNITS[unit] };
+}
 
 /** Cada badge do ano com o que já foi feito. */
 export const yearBadges = (year: number, counts: YearCounts, marks: Mark[]) =>
   YEAR_GOALS.map((g) => {
-    const mark = marks.find((m) => m.id === g.id) ?? null;
-    const now = g.auto ? Math.min(counts[g.auto.count], g.auto.goal) : 0;
-    return { ...g, day: g.on ? feastDay(g.on, year) : null, mark, now, done: mark !== null || (g.auto !== undefined && now >= g.auto.goal) };
+    const times = marks.filter((m) => goalOf(m.key) === g.id).sort((a, b) => a.day.localeCompare(b.day));
+    // Marcar com a mão completa o que o app não percebeu.
+    const now = (g.auto ? counts[g.auto] : 0) + times.length * (g.once ?? 1);
+    return { ...leveled(g, g.once ? Math.min(now, g.once) : now), day: g.on ? feastDay(g.on, year) : null, times };
   });
 export type YearBadge = ReturnType<typeof yearBadges>[number];
+
+/** Os anos somados. O que só se ganha uma vez por ano conta em anos, e a sequência vale a maior. */
+export const joinYears = (years: YearBadge[][]): YearBadge[] =>
+  YEAR_GOALS.map((g, i) => {
+    const all = years.map((y) => y[i]!);
+    const times = all.flatMap((b) => b.times);
+    const rest = { day: null, times };
+    if (g.once) return { ...leveled(g, all.filter((b) => b.done).length, { tiers: [1, 3, 5, 10], unit: "ano" }), ...rest };
+    return { ...leveled(g, g.auto === "streak" ? Math.max(0, ...all.map((b) => b.now)) : all.reduce((n, b) => n + b.now, 0)), ...rest };
+  });
 
 /** Os feriados ficam na ordem do calendário, e o que não tem dia vai para o fim. */
 export const byDay = (a: YearBadge, b: YearBadge) => (a.day ?? "9").localeCompare(b.day ?? "9");
