@@ -1,5 +1,5 @@
 import type { CheckinResult } from "@/app/actions";
-import { LevelFire } from "./level-tile";
+import { LevelMedal } from "./level-tile";
 import { Medal } from "./medal";
 
 /** O que aparece depois do check-in: a sequência, o XP, o nível novo e as badges que vieram com ele. */
@@ -12,7 +12,7 @@ export function Celebration({ result }: { result: CheckinResult }) {
       {(goalMet || points > 0) && <p>{[goalMet && "Meta do dia batida", points > 0 && `+${points} XP`].filter(Boolean).join(", ")}</p>}
       {levelUp && (
         <p className="level-up">
-          <LevelFire level={levelUp} />
+          <LevelMedal level={levelUp} />
           <b>Subiu para o nível {levelUp}</b>
         </p>
       )}
