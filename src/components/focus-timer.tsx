@@ -98,6 +98,9 @@ export function FocusTimer({ me, books, first }: { me: string; books: Book[]; fi
         >
           Começar a ler
         </button>
+        <Link href={bookId ? `/leitura/ritmo?livro=${bookId}` : "/leitura/ritmo"} className="link">
+          Medir o meu tempo por página
+        </Link>
         <Link href="/pomodoro" className="link">
           Só quero o cronômetro
         </Link>

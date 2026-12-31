@@ -953,3 +953,23 @@ export const bookPages = pgTable("book_pages", {
   exact: boolean("exact").notNull().default(false),
   checkedAt: now("checked_at"),
 });
+
+/** Páginas cronometradas de uma vez, de onde sai quanto a pessoa leva no livro inteiro. */
+export const pageTiming = pgTable(
+  "page_timing",
+  {
+    /** Vem do aparelho, para uma tentativa repetida não contar duas vezes. */
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Vazio quando ela mediu sem escolher um livro. */
+    bookId: uuid("book_id").references(() => book.id, { onDelete: "set null" }),
+    seconds: integer("seconds").notNull(),
+    pages: integer("pages").notNull(),
+    /** Quantas páginas o livro tem, segundo a pessoa. */
+    bookPages: integer("book_pages"),
+    createdAt: now("created_at"),
+  },
+  (t) => [index("page_timing_user_idx").on(t.userId, t.bookId), check("page_timing_amounts", sql`${t.seconds} > 0 and ${t.pages} > 0`)],
+);

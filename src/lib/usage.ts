@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gte, isNull, max, notInArray, sql, type AnyColumn } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "@/db";
-import { book, bookQueue, bookShare, checkin, demoAccount, essay, family, list, loan, reading, review, session, user, visit, wish } from "@/db/schema";
+import { book, bookQueue, bookShare, checkin, demoAccount, essay, family, list, loan, pageTiming, reading, review, session, user, visit, wish } from "@/db/schema";
 import { lastDays, today } from "./dates";
 
 /** Espaço do banco no plano grátis do Neon: 1 GB por projeto, conferido em dezembro de 2026. */
@@ -71,6 +71,7 @@ export async function getUsage(db: Db) {
         .then(([row]) => ({ label: "Empréstimos", n: row!.n })),
       used("Leituras começadas", reading, reading.userId, reading.startedAt),
       used("Check-ins de leitura", checkin, checkin.userId, checkin.createdAt),
+      used("Páginas cronometradas", pageTiming, pageTiming.userId, pageTiming.createdAt),
       used("Avaliações", review, review.userId, review.updatedAt),
       used("Resenhas", essay, essay.userId, essay.createdAt),
       used("Salvos em Quero ler", wish, wish.userId, wish.createdAt),

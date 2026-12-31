@@ -18,6 +18,8 @@ const BATCH = 12;
 /** Perguntas curtas, de tocar. Dá para pular, e no fim aparece o tipo de leitor. */
 export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { initial: Taste; first: boolean; /** Só as capas e os gêneros, para quem já respondeu o resto. */ onlyBooks?: boolean; /** Os gêneros vieram da estante. */ guessed: boolean }) {
   const [step, setStep] = useState(0);
+  // Ao salvar, a página volta dizendo que já não é a primeira vez.
+  const [newcomer] = useState(first);
   const [genres, setGenres] = useState(initial.genres);
   const [themes, setThemes] = useState(initial.themes);
   const [authors, setAuthors] = useState(initial.authors.join(", "));
@@ -153,6 +155,15 @@ export function ReaderQuiz({ initial, first, guessed, onlyBooks = false }: { ini
             <b>{type.name}</b>
             <p>{type.text}</p>
           </div>
+          {newcomer && (
+            <section className="card book-pace">
+              <h2>Em quanto tempo você lê um livro?</h2>
+              <p>Pegue um livro, cronometre uma página e descubra. Leva uns dois minutos.</p>
+              <Link href="/leitura/ritmo" className="button quiet">
+                Cronometrar uma página
+              </Link>
+            </section>
+          )}
           <p className="hint">As sugestões do início já seguem o seu gosto. Para mudar, abra o seu perfil.</p>
         </div>
         <Link href="/" className="button main">

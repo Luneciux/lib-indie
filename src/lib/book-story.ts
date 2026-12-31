@@ -1,9 +1,10 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, bookQuiz, checkin, essay, loan, quizResult, reading, readingGoal, readYear, review, roadmap, roadmapBook } from "@/db/schema";
+import { book, bookQuiz, checkin, essay, loan, pageTiming, quizResult, reading, readingGoal, readYear, review, roadmap, roadmapBook } from "@/db/schema";
 import { wonByKey, type Won } from "./badges";
 import { dayOf } from "./dates";
 import { UNITS } from "./goals";
+import { pageTime } from "./page-clock";
 import { chapterOf, ofWork } from "./quiz";
 import { finishCheckinId } from "./finish";
 import { rightOf } from "./quiz-score";
@@ -32,7 +33,7 @@ const some = (n: number, one: string, many: string) => (n > 0 ? [`${n.toLocaleSt
 
 export async function getBookStory(db: Db, userId: string, target: { id: string; title: string; author: string }) {
   const ids = (await getCopies(db, userId, target)).map((b) => b.id);
-  const [mine, readings, logs, goals, reviews, essays, quizzes, plans, loans, years] = await Promise.all([
+  const [mine, readings, logs, goals, reviews, essays, quizzes, plans, loans, years, timings] = await Promise.all([
     db.select({ id: book.id, at: book.createdAt }).from(book).where(and(inArray(book.id, ids), eq(book.ownerId, userId))).orderBy(asc(book.createdAt)).limit(1),
     db.select().from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, ids))),
     db.select().from(checkin).where(and(eq(checkin.userId, userId), inArray(checkin.bookId, ids))),
@@ -48,6 +49,7 @@ export async function getBookStory(db: Db, userId: string, target: { id: string;
       .then((rows) => rows.filter((b) => (b.bookId && ids.includes(b.bookId)) || sameWork(b, target))),
     db.select({ id: loan.id, lentAt: loan.lentAt, returnedAt: loan.returnedAt }).from(loan).where(and(eq(loan.borrowerId, userId), inArray(loan.bookId, ids))),
     db.selectDistinct({ year: readYear.year, wasRead: readYear.wasRead }).from(readYear).where(and(eq(readYear.userId, userId), inArray(readYear.bookId, ids))).orderBy(asc(readYear.year)),
+    db.select().from(pageTiming).where(and(eq(pageTiming.userId, userId), inArray(pageTiming.bookId, ids))),
   ]);
 
   const at = (date: Date) => ({ day: dayOf(date), at: date.getTime() });
@@ -80,6 +82,7 @@ export async function getBookStory(db: Db, userId: string, target: { id: string;
       note: c.note,
       won: c.won.flatMap(wonByKey),
     })),
+    ...timings.map((t): StoryItem => ({ key: `ritmo ${t.id}`, ...at(t.createdAt), icon: "timer", title: "Você cronometrou o seu ritmo", detail: `${pageTime(t.seconds / t.pages)} por página, em ${t.pages === 1 ? "1 página" : `${t.pages} páginas`}` })),
     ...goals.map((g): StoryItem => {
       const unit = UNITS.find((u) => u.id === g.unit)!;
       return { key: `meta ${g.bookId}`, ...at(g.createdAt), icon: "goal", title: "Você criou uma meta", detail: `${g.perDay} ${g.perDay === 1 ? unit.one : unit.many} por dia`, href: `/leitura/meta/${g.bookId}` };

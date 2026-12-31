@@ -48,6 +48,20 @@ const StreakFace = ({ days, today }: Of<"sequencia">) => (
   </span>
 );
 
+const PaceFace = () => (
+  <span className="face face-pace" aria-hidden>
+    <span className="pace-sheet">
+      <i />
+      <i />
+      <i />
+      <i />
+      <b>1:42</b>
+    </span>
+    <b>Em quanto tempo você lê um livro?</b>
+    <small>Cronometre uma página</small>
+  </span>
+);
+
 const MemoryFace = ({ book, top, text }: Of<"lembranca">) => (
   <span className="face face-memory" aria-hidden>
     <b>{top}</b>
@@ -74,6 +88,8 @@ export function Face({ card }: { card: Exclude<HomeCard, { kind: "sorteio" }> })
       return <TodayFace {...card} />;
     case "sequencia":
       return <StreakFace {...card} />;
+    case "ritmo":
+      return <PaceFace />;
     case "lembranca":
       return <MemoryFace {...card} />;
     case "favorito":

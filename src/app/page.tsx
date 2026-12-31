@@ -38,6 +38,7 @@ import { Recommended } from "@/components/recommended";
 import { friendsOfMine, recommendations } from "@/lib/friends";
 import { getHomeBooks } from "@/lib/retro-books";
 import { favoriteCard, raffleCard, streakCard, todayCard, weave, type HomeCard } from "@/lib/home-cards";
+import { getMyPace } from "@/lib/page-pace";
 import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { getSetup } from "@/lib/setup";
@@ -63,7 +64,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!setup.ready) redirect("/casa");
   // Uma vez para cada conta, também as que já existiam.
   if (!taste) redirect("/leitor");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, { retro, /* pile, */ memory }] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, { retro, /* pile, */ memory }, pace] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -80,6 +81,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getGoals(getDb(), user.id),
     getRoadmaps(getDb(), user.id),
     getHomeBooks(getDb(), user.id),
+    getMyPace(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -115,8 +117,14 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   const recent = [...items].sort((a, b) => b.addedAt - a.addedAt);
   const showcase = groupCopies(recent.filter((b) => b.coverUrl)).slice(0, 9);
   const favorite = await favoriteCard(getDb(), user.id, items);
+  // O último livro marcado vem na frente. Sem check-in, vale o que a pessoa começou por último.
+  const current = readingOf(readShelf)
+    .map(({ readingId, title, author, coverUrl }) => ({ id: readingId!, title, author, coverUrl }))
+    .sort((a, b) => Number(b.id === week.lastBook) - Number(a.id === week.lastBook));
   const cards = [
     todayCard(plans),
+    // Só para quem nunca cronometrou.
+    !pace && { kind: "ritmo" as const, bookId: current[0]?.id ?? null },
     retro && { kind: "retro" as const, ...retro },
     raffleCard(readShelf, items),
     streakCard(week),
@@ -127,10 +135,6 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   // Os que ainda estão na fila da busca automática não entram.
   const bare = items.filter((b) => b.isMine && !b.coverUrl && !missing.some((m) => m.id === b.id));
 
-  // O último livro marcado vem na frente. Sem check-in, vale o que a pessoa começou por último.
-  const current = readingOf(readShelf)
-    .map(({ readingId, title, author, coverUrl }) => ({ id: readingId!, title, author, coverUrl }))
-    .sort((a, b) => Number(b.id === week.lastBook) - Number(a.id === week.lastBook));
   // Só devolver um livro é urgente. O resto espera em Avisos.
   const waiting = notices.count + loans.count + changes.length + challenges.length - Math.min(1, loans.returns.length);
 

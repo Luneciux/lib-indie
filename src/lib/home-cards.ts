@@ -17,6 +17,7 @@ export type HomeCard =
   | { kind: "sorteio"; books: CardBook[] }
   | { kind: "lembranca"; book: CardBook; top: string; text: string }
   | { kind: "favorito"; book: CardBook; score: string; month: string; family: boolean }
+  | { kind: "ritmo"; bookId: string | null }
   | { kind: "sequencia"; days: number; today: boolean };
 
 /** O que ainda falta ler hoje, do primeiro plano que tem algo. Some quando a pessoa marca tudo. */

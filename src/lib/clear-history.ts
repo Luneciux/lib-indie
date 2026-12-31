@@ -1,12 +1,13 @@
 import { and, eq, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { bibleRead, bibleStop, book, bookQuiz, checkin, essay, quizResult, reading, readingGoal, readYear, review, reviewAudio, roadmap, roadmapBook } from "@/db/schema";
+import { bibleRead, bibleStop, book, bookQuiz, checkin, essay, pageTiming, quizResult, reading, readingGoal, readYear, review, reviewAudio, roadmap, roadmapBook } from "@/db/schema";
 import { badgesOf, bestBadges, wonByKey, type Won } from "./badges";
 import { chapterNames } from "./bible";
 import { dayCheckinId, getStats } from "./checkins";
 import { dayOf, today } from "./dates";
 import { UNITS } from "./goals";
 import { getBook, UserError } from "./library";
+import { pageTime } from "./page-clock";
 import { chapterOf, quizKey } from "./quiz";
 import { rightOf } from "./quiz-score";
 import { getCopies } from "./reading";
@@ -48,9 +49,9 @@ export async function getClearable(db: Db, userId: string, { onlyToday = false, 
   const target = bookId ? await getBook(db, userId, bookId) : null;
   if (bookId && !target) throw new UserError("Livro não encontrado.");
   const ids = target ? (await getCopies(db, userId, target)).map((b) => b.id) : null;
-  const of = (column: typeof checkin.bookId | typeof reading.bookId | typeof readingGoal.bookId | typeof readYear.bookId | typeof review.bookId | typeof essay.bookId) => (ids ? inArray(column, ids) : undefined);
+  const of = (column: typeof checkin.bookId | typeof reading.bookId | typeof readingGoal.bookId | typeof readYear.bookId | typeof review.bookId | typeof essay.bookId | typeof pageTiming.bookId) => (ids ? inArray(column, ids) : undefined);
   const name = { title: book.title, author: book.author };
-  const [logs, goals, quizzes, bible, readings, years, reviews, essays, plans] = await Promise.all([
+  const [logs, goals, quizzes, bible, readings, years, reviews, essays, plans, timings] = await Promise.all([
     db.select({ row: checkin, book: name }).from(checkin).leftJoin(book, eq(book.id, checkin.bookId)).where(and(eq(checkin.userId, userId), of(checkin.bookId))),
     db.select({ row: readingGoal, book: name }).from(readingGoal).innerJoin(book, eq(book.id, readingGoal.bookId)).where(and(eq(readingGoal.userId, userId), of(readingGoal.bookId))),
     db.select({ key: quizResult.key, day: quizResult.day, answers: quizResult.answers, questions: bookQuiz.questions }).from(quizResult).innerJoin(bookQuiz, eq(bookQuiz.key, quizResult.key)).where(eq(quizResult.userId, userId)),
@@ -65,6 +66,7 @@ export async function getClearable(db: Db, userId: string, { onlyToday = false, 
       .from(roadmapBook)
       .innerJoin(roadmap, eq(roadmap.id, roadmapBook.roadmapId))
       .where(and(eq(roadmap.userId, userId), or(gt(roadmapBook.page, 0), isNotNull(roadmapBook.doneOn), isNotNull(roadmapBook.pageOn)))),
+    db.select({ row: pageTiming, book: name }).from(pageTiming).leftJoin(book, eq(book.id, pageTiming.bookId)).where(and(eq(pageTiming.userId, userId), of(pageTiming.bookId))),
   ]);
   const now = today();
   // O dia da Bíblia tem um check-in próprio, que sai com os capítulos.
@@ -85,6 +87,15 @@ export async function getClearable(db: Db, userId: string, { onlyToday = false, 
         detail: [...plural(c.minutes, "minuto", "minutos"), ...plural(c.pages, "página", "páginas"), ...plural(c.chapters, "capítulo", "capítulos")].join(", "),
         won: c.won.flatMap(wonByKey).map((w) => w.name),
       })),
+    ...timings.map(({ row: t, book: b }) => ({
+      id: `ritmo ${t.id}`,
+      part: "ritmo" as const,
+      day: dayOf(t.createdAt),
+      today: dayOf(t.createdAt) === now,
+      title: "Tempo por página",
+      book: b?.title,
+      detail: `${pageTime(t.seconds / t.pages)} por página, em ${t.pages === 1 ? "1 página" : `${t.pages} páginas`}`,
+    })),
     ...goals.map(({ row: g, book: b }) => {
       const unit = UNITS.find((u) => u.id === g.unit)!;
       return { id: `meta ${g.bookId}`, part: "ritmo" as const, day: dayOf(g.createdAt), today: dayOf(g.createdAt) === now, title: "Meta", book: b.title, detail: `${g.perDay} ${g.perDay === 1 ? unit.one : unit.many} por dia` };
@@ -155,6 +166,8 @@ async function wipe(tx: Db, userId: string, { ids, onlyToday }: ClearInput) {
   if (logs.length) await tx.delete(checkin).where(and(eq(checkin.userId, userId), inArray(checkin.id, logs)));
   if (days.length) await tx.delete(bibleStop).where(and(eq(bibleStop.userId, userId), inArray(bibleStop.day, days)));
   if (days.length) await tx.delete(bibleRead).where(and(eq(bibleRead.userId, userId), inArray(bibleRead.day, days)));
+  const timings = keys("ritmo");
+  if (timings.length) await tx.delete(pageTiming).where(and(eq(pageTiming.userId, userId), inArray(pageTiming.id, timings)));
   const goals = keys("meta");
   if (goals.length) await tx.delete(readingGoal).where(and(eq(readingGoal.userId, userId), inArray(readingGoal.bookId, goals)));
   const quizzes = keys("quiz");

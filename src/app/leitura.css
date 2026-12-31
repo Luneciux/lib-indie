@@ -314,3 +314,20 @@ body:has(.focus) { background: #0f0f11; }
 .challenge-log li > i { display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: .35rem; background: var(--wash); color: var(--soft); }
 .challenge-log li > i svg { width: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .challenge-log strong { font-variant-numeric: tabular-nums; }
+
+/* Tempo por página: o cartão inteiro é o botão, para tocar sem tirar os olhos do livro. */
+.page-turn { display: grid; align-content: center; justify-items: center; gap: .8rem; min-height: min(24rem, 48dvh); padding: 1.5rem 1rem; border: 0; border-radius: 2rem; background: var(--main); color: var(--on-main); cursor: pointer; }
+.page-turn small { color: inherit; }
+.page-turn b { font-size: 1.35rem; }
+.held .page-turn { background: var(--wash); color: var(--ink); }
+.pages .link { justify-self: center; color: var(--soft); }
+.pages .form { text-align: left; }
+.pace-result, .pace-result > div { display: grid; gap: .3rem; }
+.pace-result > div { margin-top: .8rem; padding: 1.1rem; border-radius: 1.3rem; background: var(--wash); }
+.pace-result > div b { font-size: 2rem; line-height: 1.15; color: var(--main); }
+.book-pace > div:not(.pace-actions) { display: grid; gap: .2rem; }
+.pace-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .page-turn { transition: scale .15s; }
+  .page-turn:active { scale: .97; }
+}

@@ -26,6 +26,7 @@ import * as checkins from "@/lib/checkins";
 import * as goals from "@/lib/goals";
 import * as quizzes from "@/lib/quiz";
 import * as retro from "@/lib/retro-books";
+import * as pace from "@/lib/page-pace";
 import * as reads from "@/lib/reading";
 import { finishBook } from "@/lib/finish";
 import { createResetToken } from "@/lib/reset-link";
@@ -860,6 +861,28 @@ export async function saveCheckin(input: checkins.CheckinInput): Promise<Checkin
     });
   });
   return { ...result, ...saved };
+}
+
+export type PaceResult = Result & { saved?: boolean; streak?: number; badges?: Won[] };
+
+export async function savePace(input: pace.PaceInput): Promise<PaceResult> {
+  let saved: PaceResult = {};
+  const result = await run(async (userId) => {
+    const { checkin } = await pace.savePace(getDb(), userId, {
+      id: String(input.id),
+      bookId: String(input.bookId),
+      seconds: Number(input.seconds),
+      pages: Number(input.pages),
+      bookPages: Number(input.bookPages),
+      checkin: input.checkin === true,
+    });
+    saved = { saved: true, streak: checkin?.streak, badges: checkin?.badges };
+  });
+  return { ...result, ...saved };
+}
+
+export async function setBookPages(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => pace.setBookPages(getDb(), userId, field(form, "bookId"), Number(field(form, "pages"))));
 }
 
 export async function deleteCheckin(_: Result, form: FormData): Promise<Result> {

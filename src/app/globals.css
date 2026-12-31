@@ -1563,6 +1563,11 @@ progress.thick { height: .55rem; margin: 0; }
 .face-streak .flame { fill: #ff6a3d; }
 .face-streak .ember { fill: #ffc629; }
 .face-streak b { position: relative; font-size: calc(34 * var(--u)); font-weight: 800; letter-spacing: -.05em; line-height: 1; color: #fff; }
+.face-pace { justify-content: space-between; padding: calc(9 * var(--u)) calc(7 * var(--u)); background: #1f7a55; color: #fff; }
+.face-pace > b { font-size: calc(12.5 * var(--u)); font-weight: 750; letter-spacing: -.03em; line-height: 1.1; }
+.pace-sheet { position: relative; display: grid; align-content: start; gap: calc(5 * var(--u)); width: calc(52 * var(--u)); height: calc(68 * var(--u)); padding: calc(9 * var(--u)) calc(7 * var(--u)); border-radius: calc(3 * var(--u)); background: #fbf7ec; rotate: -4deg; }
+.pace-sheet i { height: calc(2.5 * var(--u)); border-radius: 1rem; background: #17171a2e; }
+.pace-sheet b { position: absolute; right: calc(-10 * var(--u)); bottom: calc(7 * var(--u)); padding: calc(3 * var(--u)) calc(7 * var(--u)); border-radius: calc(9 * var(--u)); background: #ffc629; color: #17171a; font-size: calc(17 * var(--u)); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 .face-memory { justify-content: space-between; padding: calc(9 * var(--u)) calc(6 * var(--u)); background: #f3e9d2; color: #3b2a1a; }
 .face-memory > b { font-size: calc(13 * var(--u)); font-weight: 750; letter-spacing: -.03em; }
 .face-memory .cover { width: calc(58 * var(--u)); rotate: -5deg; border: calc(2.5 * var(--u)) solid #fff; }

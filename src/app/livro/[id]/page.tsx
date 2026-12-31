@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
 import { LoanTime } from "@/components/lent";
 import { BookGoal } from "@/components/book-goal";
+import { BookPace } from "@/components/book-pace";
 import { BookAbout } from "@/components/book-about";
 import { Backdrop } from "@/components/backdrop";
 import { BookTabs } from "@/components/book-tabs";
@@ -30,6 +31,7 @@ import { getBookSet } from "@/lib/book-sets";
 import { getHomeBooks } from "@/lib/copies";
 import { essaysOf } from "@/lib/essays";
 import { getGoals } from "@/lib/goals";
+import { getBookPace } from "@/lib/page-pace";
 import { getQueue } from "@/lib/lending";
 import { borrowerImages, familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
@@ -59,7 +61,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const user = await requireUser(`/livro/${id}`);
   const book = await getBook(getDb(), user.id, id);
   if (!book) notFound();
-  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals, imageOf] = await Promise.all([
+  const [borrowers, lists, { families, houses, members }, copies, readers, queue, share, wanted, set, home, { solo }, goals, imageOf, pace] = await Promise.all([
     getBorrowers(getDb(), user.id, book.owners),
     getLists(getDb(), user.id),
     getHousehold(getDb(), user.id),
@@ -73,6 +75,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
     getSetup(getDb(), user.id),
     getGoals(getDb(), user.id),
     borrowerImages(getDb(), user.id),
+    getBookPace(getDb(), user.id, book),
   ]);
   const ids = copies.map((c) => c.id);
   const family = members.map((m) => m.id);
@@ -120,6 +123,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   const items: SheetItem[] = [
     // Enquanto leio, o botão da página é o de marcar a leitura. No livro dos outros, é o de pedir.
     ...((myReading || toAsk) && !loan && !blocked ? [{ label: "Emprestar", ...(toAsk && { hint: "Marcar com quem o livro ficou" }), panel: lendForm }] : []),
+    { label: "Tempo por página", hint: "Descubra em quanto tempo você lê o livro", href: `/leitura/ritmo?livro=${myReading?.bookId ?? book.id}` },
     { label: "Modo concentração", hint: "Timer para ler este livro", href: `/leitura/foco?livro=${myReading?.bookId ?? book.id}` },
     ...(iRead ? [{ label: "Quiz do livro", hint: "Cinco perguntas para ver o que ficou", href: `/leitura/quiz/${book.id}` }] : []),
     { label: "Meta de leitura", hint: "Capítulos, minutos ou páginas por dia", href: `/leitura/meta/${myReading?.bookId ?? book.id}` },
@@ -319,6 +323,10 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       },
     );
 
+  const paceCard = <BookPace bookId={myReading?.bookId ?? book.id} pace={pace} goal={goal && goal.unit !== "capitulos" ? { unit: goal.unit, perDay: goal.perDay } : null} />;
+  // Acabou de dizer que vai ler: o convite para cronometrar vem logo abaixo dos botões.
+  const inviteFirst = Boolean(myReading) && !pace.here;
+
   const ownsHouse = book.houseOwner?.id === user.id;
   if (ownsHouse && !solo && book.privacy !== "escondido")
     items.push({
@@ -437,6 +445,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         </div>
       </section>
 
+      {inviteFirst && paceCard}
+
       {toAsk && queued ? (
         <p className="empty">Você pediu este livro. {book.ownerName} vê o aviso e marca o empréstimo quando entregar.</p>
       ) : (
@@ -546,6 +556,8 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       )}
 
       {(goal || myReading || (!iRead && (!loan || loan.borrowerId === user.id))) && <BookGoal bookId={myReading?.bookId ?? book.id} goal={goal} reading={Boolean(myReading)} />}
+
+      {!inviteFirst && (pace.here || (!iRead && (!loan || loan.borrowerId === user.id))) && paceCard}
 
       <BookAbout bookId={book.id} title={book.title} author={book.author} key={`${book.id}|${book.title}|${book.author}`} />
 

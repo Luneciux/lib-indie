@@ -14,7 +14,7 @@ const WHERE = {
   sequencia: "/leitura",
 } as const;
 /** A luz do topo quando o cartão não tem capa. */
-const LIGHT = { retro: "#ffc629", hoje: "#ff6a3d", sequencia: "#ff6a3d", sorteio: "#7a50c4" } as const;
+const LIGHT = { retro: "#ffc629", hoje: "#ff6a3d", sequencia: "#ff6a3d", ritmo: "#2f9e6e", sorteio: "#7a50c4" } as const;
 const SPIN = 1700;
 
 /** Para onde o cartão leva, como ele se chama e que cor joga no topo da tela. */
@@ -29,6 +29,8 @@ function about(item: ShowcaseItem): { href: string; label: string; light: { colo
       return { href: `/planos/${item.planId}`, label: `Leitura de hoje, ${item.plan}: ${item.lines.join(", ")}${item.more ? ` e mais ${item.more}` : ""}`, light: { color: LIGHT.hoje } };
     case "sequencia":
       return { href: WHERE.sequencia, label: `${item.days} dias seguidos de leitura`, light: { color: LIGHT.sequencia } };
+    case "ritmo":
+      return { href: item.bookId ? `/leitura/ritmo?livro=${item.bookId}` : "/leitura/ritmo", label: "Cronometre uma página e descubra em quanto tempo você lê um livro", light: { color: LIGHT.ritmo } };
     case "lembranca":
       return { href: `/livro/${item.book.id}`, label: `${item.top}: ${item.book.title}. ${item.text}`, light: lit(item.book) };
     case "favorito":

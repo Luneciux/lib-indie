@@ -77,6 +77,7 @@ export const FEATURES: FeatureGroup[] = [
       { title: "Badges e níveis", text: "Você ganha por sequência, livros, horas, quizzes, resenhas e mais.", href: "/leitura#badges" },
       { title: "Seu ano em quadradinhos", text: "Um por dia, mais forte quanto mais você lê.", href: "/leitura" },
       { title: "Modo concentração", text: "Um pomodoro para ler, que continua contando com o app fechado.", href: "/leitura/foco" },
+      { title: "Tempo por página", text: "Cronometre algumas páginas e veja quantas horas e quantos dias o livro inteiro leva no seu ritmo. Só você vê.", href: "/leitura/ritmo" },
       { title: "Pomodoro", text: "Só o cronômetro, sem escolher livro nem anotar nada.", href: "/pomodoro" },
       { title: "Perfil de leitor", text: "Toque nas capas que você ama e conte os gêneros, os autores e o jeito que você lê. As sugestões seguem o seu gosto, e o resultado fica no seu perfil.", href: "/leitor" },
       { title: "Sugestões", text: "O que ler agora, da sua estante, e o que comprar." },

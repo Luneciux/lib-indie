@@ -21,7 +21,7 @@ const keep = (key: string, clock: Clock | null) => {
 };
 
 /** Segura a tela acesa enquanto o tempo corre. Ela solta sozinha quando a aba some, então pede de novo na volta. */
-function useAwake(on: boolean) {
+export function useAwake(on: boolean) {
   useEffect(() => {
     if (!on || !("wakeLock" in navigator)) return;
     let lock: WakeLockSentinel | null = null;
