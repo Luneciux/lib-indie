@@ -1,4 +1,5 @@
 // De que livros da Bíblia cada obra trata, quando o título não conta. Pesquisado por uma IA de fora, a pedido do Josué, e revisado aqui.
+import { BIBLE } from "./bible";
 import { sameAuthor, titleKey } from "./title";
 
 /** chapters: só estes capítulos. Sem eles, o livro da Bíblia inteiro. direct: a obra é sobre isso, e não só passa por lá. */
@@ -117,7 +118,7 @@ const LINKS: [title: string, author: string, direct: string, theme?: string][] =
 ];
 
 /** "ef 5-6, tg 1+4" vira um trecho por livro, na ordem em que aparecem. */
-function read(spec: string, direct: boolean): Link[] {
+export function readLinks(spec: string, direct: boolean): Link[] {
   const links: Link[] = [];
   for (const part of spec.split(",").map((p) => p.trim()).filter(Boolean)) {
     const [book, where] = part.split(" ") as [string, string?];
@@ -132,7 +133,22 @@ function read(spec: string, direct: boolean): Link[] {
   return links;
 }
 
-const byTitle = new Map(LINKS.map(([title, author, direct, theme = ""]) => [titleKey(title), { author, links: [...read(direct, true), ...read(theme, false)] }]));
+/** O que está errado em "ef 5-6, tg 1+4": sigla que não existe, capítulo que o livro não tem. Vazio quando está tudo certo. */
+export function wrongIn(spec: string): string[] {
+  const parts = spec.split(",").map((p) => p.trim()).filter(Boolean);
+  return parts.filter((part) => {
+    const [, id, where] = part.match(/^([a-z0-9]+)(?: (\d{1,3}(?:-\d{1,3})?(?:\+\d{1,3}(?:-\d{1,3})?)*))?$/) ?? [];
+    // O leitor só tem os 66.
+    const known = BIBLE.find((b) => b.id === id && b.part !== "deutero");
+    if (!known) return true;
+    return Boolean(where?.split("+").some((run) => {
+      const [from, to = from] = run.split("-").map(Number) as [number, number?];
+      return from < 1 || to < from || to > known.chapters;
+    }));
+  });
+}
+
+const byTitle = new Map(LINKS.map(([title, author, direct, theme = ""]) => [titleKey(title), { author, links: [...readLinks(direct, true), ...readLinks(theme, false)] }]));
 export const KNOWN = [...byTitle.values()];
 
 /** O subtítulo e o nome da coleção mudam de uma edição para outra: vale o título inteiro ou uma das partes. O autor tem de bater, porque há títulos comuns, como "Discipulado". */

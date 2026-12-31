@@ -973,3 +973,20 @@ export const pageTiming = pgTable(
   },
   (t) => [index("page_timing_user_idx").on(t.userId, t.bookId), check("page_timing_amounts", sql`${t.seconds} > 0 and ${t.pages} > 0`)],
 );
+
+/** Livros novos cuja relação com a Bíblia o Claude pesquisa fora do app. Cada obra é pesquisada uma vez, tenha relação ou não. */
+export const bibleResearch = pgTable("bible_research", {
+  /** Título e autor (researchKey). */
+  key: text("key").primaryKey(),
+  title: text("title").notNull(),
+  author: text("author").notNull().default(""),
+  /** Do que a obra trata e em que passagens se apoia, no formato de bible-links.ts. */
+  direct: text("direct").notNull().default(""),
+  theme: text("theme").notNull().default(""),
+  /** O último pedido, a senha dele embaralhada e quantos já foram feitos. */
+  askedAt: now("asked_at"),
+  ticket: text("ticket").notNull(),
+  tries: integer("tries").notNull().default(1),
+  /** Quando a resposta chegou. */
+  foundAt: when("found_at"),
+});
