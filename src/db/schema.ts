@@ -366,6 +366,8 @@ export const readerProfile = pgTable("reader_profile", {
   habit: text("habit").notNull().default(""),
   /** Livros da seleção que ela ama, pelo id (loved-books.ts). Null: ainda não passou por essa etapa. */
   loved: text("loved").array(),
+  /** O que ela escolheu nos duelos de capas, como "vencedor>perdedor" (reader-traits.ts). Null: ainda não jogou. */
+  picks: text("picks").array(),
   /** Marcou cristianismo: abre a leitura bíblica. Null: não respondeu. */
   christian: boolean("christian"),
   updatedAt: now("updated_at"),

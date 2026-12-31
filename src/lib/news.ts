@@ -2,6 +2,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2026-12-31", title: "Qual você abriria primeiro?", text: "Oito duelos de capas, um toque em cada. O seu perfil de leitor ganhou nomes novos, a sua mistura de gostos e medidores que mudam a cada livro que você lê.", href: "/leitor?so=duelos" },
+  { day: "2026-12-31", title: "Escolher por mim conhece você", text: "No plano de livros, a escolha automática olha o que você já leu, as suas notas e o seu perfil de leitor. Cada livro diz por que combina.", href: "/planos/novo?modo=livros" },
   { day: "2026-12-31", title: "Passe o livro para o dono", text: "Um livro de outra pessoa está na sua estante? No menu dele, toque em Passar para outro dono. Ele vai para a estante dela e, se ainda está com você, fica como emprestado.", href: "/buscar" },
   { day: "2026-12-31", title: "Livro novo já chega ligado à Bíblia", text: "Colocou um livro na estante? Em cerca de um dia, a página dele diz com que parte da Bíblia ele se relaciona, se tiver relação. A pesquisa é feita na internet, só com o título e o autor.", href: "/", bible: true },
   { day: "2026-12-31", title: "Do livro para a Bíblia", text: "A página de cada livro da estante agora diz com que parte da Bíblia ele se relaciona. Um toque abre o capítulo no leitor.", href: "/", bible: true },

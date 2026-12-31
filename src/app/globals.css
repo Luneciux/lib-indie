@@ -1488,6 +1488,43 @@ progress.thick { height: .55rem; margin: 0; }
 .loved button[aria-pressed="true"] svg { scale: 1; }
 @media (prefers-reduced-motion: reduce) { .loved :is(button, svg) { transition: none; } }
 
+/* Duelos de capas: dois livros, um toque */
+.duel { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; }
+.duel button { display: grid; align-content: start; justify-items: center; gap: .45rem; padding: .8rem .6rem 1rem; border: 1px solid var(--line); border-radius: 1.3rem; background: var(--card); color: var(--ink); text-align: center; cursor: pointer; animation: duel-left .45s cubic-bezier(.2, 1.2, .4, 1) backwards; transition: scale .3s cubic-bezier(.3, 1.6, .6, 1), opacity .3s, border-color .2s; }
+.duel button:nth-of-type(2) { animation-name: duel-right; }
+.duel button:active { scale: .97; }
+.duel .cover { width: 100%; }
+.duel button > b { font-size: 1.02rem; line-height: 1.2; text-wrap: balance; }
+.duel button > span:last-child { color: var(--soft); font-size: .9rem; line-height: 1.35; text-wrap: balance; }
+.duel button[data-won] { scale: 1.05; border-color: var(--main); box-shadow: 0 0 0 2px var(--main); }
+.duel button[data-lost] { scale: .92; opacity: .35; }
+.duel em { position: absolute; left: 50%; top: 32%; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--main); color: var(--on-main); font-style: normal; font-weight: 700; translate: -50% -50%; pointer-events: none; }
+.duel-dots { display: flex; gap: .35rem; }
+.duel-dots i { flex: 1; height: .35rem; border-radius: 1rem; background: var(--line); transition: background .3s; }
+.duel-dots i[data-on] { background: var(--main); }
+@keyframes duel-left { from { opacity: 0; translate: -1.5rem 0; rotate: -3deg; } }
+@keyframes duel-right { from { opacity: 0; translate: 1.5rem 0; rotate: 3deg; } }
+
+/* O retrato do leitor: mistura, medidores e estilos */
+.portrait { display: grid; gap: 1.3rem; text-align: left; }
+.portrait > div:not(.quiz-type) > small { display: block; margin-bottom: .55rem; color: var(--soft); }
+.portrait .chips span { padding: .3rem .8rem; border-radius: 2rem; background: var(--wash); font-size: .9rem; }
+.mix { display: flex; gap: .2rem; height: .9rem; }
+.mix i { flex: 1 1 0; min-width: .4rem; border-radius: .3rem; background: var(--tone); transform-origin: left; animation: mix-in .7s cubic-bezier(.2, .8, .2, 1) backwards; }
+.mix i:first-child { border-start-start-radius: 1rem; border-end-start-radius: 1rem; }
+.mix i:last-child { border-start-end-radius: 1rem; border-end-end-radius: 1rem; }
+.mix-names { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .6rem 0 0; padding: 0; list-style: none; font-size: .9rem; }
+.mix-names li::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .4rem; border-radius: 50%; background: var(--tone); }
+.meters { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
+.meters li { position: relative; display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .85rem; color: var(--soft); font-size: .9rem; }
+.meters span[data-on] { color: var(--ink); font-weight: 650; }
+.meters li::after { content: ""; position: absolute; inset: auto 0 .2rem; height: .25rem; border-radius: 1rem; background: var(--line); }
+.meters i { position: absolute; z-index: 1; bottom: -.1rem; left: var(--at); width: .85rem; height: .85rem; border-radius: 50%; background: var(--main); translate: -50% 0; animation: meter-in .8s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes mix-in { from { scale: 0 1; } }
+@keyframes meter-in { from { left: 50%; } }
+@media (prefers-reduced-motion: reduce) { .duel button, .mix i, .meters i { animation: none; transition: none; } }
+.chooser .fits { color: var(--ink); }
+
 /* Escolher os livros lidos no ano: apagado está fora, aceso está dentro. */
 .year-ask { width: min(100%, 26rem); text-align: center; justify-items: center; }
 .year-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }

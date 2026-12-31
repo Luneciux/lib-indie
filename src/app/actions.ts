@@ -34,7 +34,7 @@ import { isAdmin } from "@/lib/usage";
 import { safePath } from "@/lib/safe-path";
 import { requireUser } from "@/lib/session";
 import * as setup from "@/lib/setup";
-import { saveLoved, saveTaste, setChristian, type TasteInput } from "@/lib/taste";
+import { saveLoved, savePicks, saveTaste, setChristian, type TasteInput } from "@/lib/taste";
 import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
@@ -396,6 +396,10 @@ export async function saveReader(input: TasteInput): Promise<Result> {
 
 export async function saveLovedBooks(loved: string[]): Promise<Result> {
   return run((userId) => saveLoved(getDb(), userId, loved));
+}
+
+export async function saveDuels(picks: string[]): Promise<Result> {
+  return run((userId) => savePicks(getDb(), userId, picks));
 }
 
 export async function switchBible(_: Result, form: FormData): Promise<Result> {

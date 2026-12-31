@@ -6,7 +6,7 @@ import { excerpt } from "@/lib/essays";
 import { getProfile, getProfileEssays } from "@/lib/profile";
 import { getActivity } from "@/lib/profile-activity";
 import { formatScore } from "@/lib/review-score";
-import { getTaste, showsBible } from "@/lib/taste";
+import { showsBible } from "@/lib/taste";
 import { Avatar } from "./avatar";
 import { BadgeGrid } from "./badge-grid";
 import { Cover } from "./cover";
@@ -86,7 +86,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
         ))}
       </section>
 
-      {p.isMe && <ReaderCard taste={await getTaste(db, id)} />}
+      {p.isMe && <ReaderCard userId={id} />}
 
       <section className="card level">
         <p className="big-score">{game.level.level}</p>

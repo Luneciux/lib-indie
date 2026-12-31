@@ -288,6 +288,13 @@
       "when": 1798731170914,
       "tag": "0040_livros_novos_e_a_biblia",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798736846047,
+      "tag": "0041_duelos_do_leitor",
+      "breakpoints": true
     }
   ]
 }

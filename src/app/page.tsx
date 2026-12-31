@@ -13,7 +13,7 @@ import { LoanNotices } from "@/components/loan-notices";
 import { LoadingScreen } from "@/components/loading-screen";
 import { Notices } from "@/components/notices";
 import { Landing } from "@/components/landing";
-import { LovedInvite } from "@/components/loved-invite";
+import { DuelInvite, LovedInvite } from "@/components/loved-invite";
 import { NewsButton } from "@/components/news-button";
 import { Tools } from "@/components/tools";
 import { PlansToday } from "@/components/plan-today";
@@ -93,7 +93,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
         <ChallengeInvites invites={challenges} />
         <BookChanges changes={changes} brief />
         <PlansToday plans={plans} />
-        {taste.loved === null && <LovedInvite />}
+        {taste.loved === null ? <LovedInvite /> : taste.picks === null && <DuelInvite />}
         <NewsButton bible={bible} />
         <InstallCard />
         <Link href="/foto" className="button main">
@@ -160,7 +160,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
         </Link>
       )}
       <PlansToday plans={plans} />
-      {taste.loved === null && <LovedInvite />}
+      {taste.loved === null ? <LovedInvite /> : taste.picks === null && <DuelInvite />}
       {/* A pilha do ano está guardada, a pedido, até ser repensada. Para voltar, descomente aqui e no import, e em { retro, memory }.
       {pile && <YearPile pile={pile} />} */}
       <Tools bible={bible} />
