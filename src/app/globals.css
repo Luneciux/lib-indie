@@ -1249,12 +1249,16 @@ progress.thick { height: .55rem; margin: 0; }
 .portion .cover { border-radius: .45rem; }
 .portion > div { display: grid; justify-items: start; gap: .15rem; line-height: 1.35; overflow-wrap: anywhere; }
 .portion .button { margin-top: .5rem; min-width: 0 !important; }
-.plan-card > a { display: flex; align-items: center; gap: .3rem; text-decoration: none; }
-.plan-card > a svg { width: 1rem; color: var(--soft); }
-.plan-rows { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
-.plan-rows a { display: grid; gap: .3rem; text-decoration: none; overflow-wrap: anywhere; }
-.plan-rows a > span { display: grid; line-height: 1.4; }
-.plan-rows small { color: var(--soft); }
+.plan-folds { gap: .3rem; }
+.plan-folds > details { display: block; }
+.plan-folds > details + details { border-top: 1px solid var(--line); }
+.plan-folds summary:not(.button) { justify-content: space-between; gap: 1rem; padding: .7rem 0; list-style: none; text-decoration: none; }
+.plan-folds summary > span { display: grid; line-height: 1.4; overflow-wrap: anywhere; }
+.plan-folds summary small { color: var(--soft); }
+.plan-folds summary svg { flex: none; width: 1.1rem; color: var(--soft); transition: rotate .2s; }
+.plan-folds > details[open] > summary svg { rotate: 180deg; }
+.plan-folds > details > div { display: grid; gap: 1rem; padding: .3rem 0 1rem; }
+.plan-folds > details > div > .button { width: auto; justify-self: start; }
 .plans { display: grid; gap: .9rem; }
 .plans .card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .plans .card > span:first-child { display: grid; line-height: 1.4; overflow-wrap: anywhere; }
@@ -1685,3 +1689,17 @@ progress.thick { height: .55rem; margin: 0; }
 .shuffle { display: flex; flex-wrap: wrap; gap: .6rem; }
 .shuffle .button { width: auto; display: inline-flex; align-items: center; gap: .5rem; }
 .shuffle svg { width: 1.2rem; }
+
+/* Mudar um livro de lugar no plano */
+.shuffle:empty { display: none; }
+.mover { display: grid; gap: .6rem; padding: .9rem 1.1rem; border: 1px solid var(--line); border-radius: 1.6rem; background: var(--card); box-shadow: var(--lift); line-height: 1.35; overflow-wrap: anywhere; }
+.mover > div { display: flex; flex-wrap: wrap; gap: .6rem; }
+.mover .button { flex: 1; width: auto; }
+.move-on, .move-off { position: absolute; inset: 0; z-index: 1; border-radius: 1.3rem; }
+.move-on { display: flex; justify-content: flex-end; align-items: center; padding: 0 .9rem; border: 2px dashed var(--soft); background: none; color: inherit; cursor: pointer; }
+.move-on i { min-width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 1rem; background: var(--ink); color: var(--on-ink); font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; }
+.move-on.picked { border: 3px solid var(--main); background: color-mix(in srgb, var(--main) 14%, transparent); }
+.move-on.picked i { background: var(--main); color: var(--on-main); }
+.move-off { background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.stop:has(> .move-on) .stop-card { padding-right: 3.6rem; }
+@media (min-width: 56rem) { .mover { bottom: 1.5rem; justify-self: center; width: min(100%, 32rem); } }

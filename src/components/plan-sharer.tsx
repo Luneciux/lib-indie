@@ -66,7 +66,7 @@ export function ShuffleButton({ planId, order }: { planId: string; order: string
       if (!result.error) setBefore(null);
     });
   return (
-    <div className="shuffle">
+    <>
       <button type="button" className="button quiet small" disabled={pending} onClick={mix}>
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M3 7h3.5c2 0 3.3 1 4.4 2.7l2.2 3.6c1.100 1.700 2.400 2.700 4.400 2.700H21M3 17h3.500c1.600 0 2.800-.7 3.800-1.900M13.700 8.900c1-1.200 2.200-1.900 3.800-1.900H21M18 4l3 3-3 3M18 13l3 3-3 3" />
@@ -83,6 +83,6 @@ export function ShuffleButton({ planId, order }: { planId: string; order: string
           {error}
         </p>
       )}
-    </div>
+    </>
   );
 }

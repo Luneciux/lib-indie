@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { addPlanBooks, findPlanPages, orderPlanBooks } from "@/app/actions";
+import { addPlanBooks, findPlanPages } from "@/app/actions";
 import { BookChooser, type Candidate } from "./book-chooser";
 import { useCloseSheet } from "./sheet";
 
@@ -29,39 +29,6 @@ export function PageHunter({ planId, left }: { planId: string; left: number }) {
       Procurando quantas páginas cada livro tem, {left === 1 ? "falta 1" : `faltam ${left}`}. As datas se ajustam no fim.
     </p>
   ) : null;
-}
-
-/** Muda um livro de lugar na fila. */
-export function MoveButtons({ planId, order, id }: { planId: string; order: string[]; id: string }) {
-  const [pending, start] = useTransition();
-  const [error, setError] = useState("");
-  const at = order.indexOf(id);
-  const move = (to: number) =>
-    start(async () => {
-      const next = order.filter((x) => x !== id);
-      next.splice(to, 0, id);
-      setError((await orderPlanBooks(planId, next)).error ?? "");
-    });
-  return (
-    <>
-      <div className="pair">
-        <button type="button" className="button quiet small" disabled={pending || at <= 0} onClick={() => move(0)}>
-          Ler primeiro
-        </button>
-        <button type="button" className="button quiet small" disabled={pending || at <= 0} onClick={() => move(at - 1)}>
-          Subir
-        </button>
-        <button type="button" className="button quiet small" disabled={pending || at >= order.length - 1} onClick={() => move(at + 1)}>
-          Descer
-        </button>
-      </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </>
-  );
 }
 
 /** Põe mais livros em um plano que já existe. */
