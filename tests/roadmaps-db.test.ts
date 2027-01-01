@@ -333,3 +333,16 @@ test("o dia do plano é cumprido ao ler tudo o que ele pediu, e desmarcar desfaz
   expect(await save()).toEqual([]);
   expect(await getPlanDays(db, "ana", [await view()], plans.isOver)).toMatchObject([{ met: 0, total: 0, streak: 0 }]);
 });
+
+test("livro começado antes do plano: a página pedida para hoje conta como lida, outra é só o ponto de partida", async () => {
+  const [a] = await lib.addBooks(db, "ana", [{ title: "Aberto" }]);
+  await db.insert(schema.reading).values({ userId: "ana", bookId: a!.id, startedAt: new Date(Date.now() - 5 * 86_400_000) });
+  const make = () => plans.createRoadmap(db, "ana", { ...base(), pace: 4 }, [{ ...outside(""), bookId: a!.id }]);
+  const view = async (id: string) => (await plans.getRoadmap(db, "ana", id))!;
+  const one = await view(await make());
+  await plans.setPlanPage(db, "ana", one.items[0]!.id, one.books!.portions[0]!.to);
+  expect(dayMet(await view(one.id))).toBe(true);
+  const two = await view(await make());
+  await plans.setPlanPage(db, "ana", two.items[0]!.id, 150);
+  expect([(await view(two.id)).books!.readToday, dayMet(await view(two.id))]).toEqual([0, false]);
+});

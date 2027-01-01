@@ -238,7 +238,7 @@ const copiesOf = async (db: Db, userId: string, item: { bookId: string | null; t
 
 /** Onde a pessoa parou. A primeira página anotada põe o livro em Estou lendo. */
 export async function setPlanPage(db: Db, userId: string, itemId: string, page: number) {
-  const { item } = await requireItem(db, userId, itemId);
+  const { item, plan } = await requireItem(db, userId, itemId);
   pageNumber(page, 0);
   const day = now();
   const copies = await copiesOf(db, userId, item);
@@ -246,7 +246,8 @@ export async function setPlanPage(db: Db, userId: string, itemId: string, page: 
     ? await db.select({ startedAt: reading.startedAt }).from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, copies), isNull(reading.finishedAt)))
     : [];
   // Quem já estava lendo há dias não leu tudo isso hoje: a primeira página é só o ponto de partida.
-  const halfway = item.pageOn === null && open.some((r) => dayOf(r.startedAt) < day);
+  // A não ser que ela pare bem na página que o plano pediu para hoje.
+  const halfway = item.pageOn === null && open.some((r) => dayOf(r.startedAt) < day) && !(await viewsOf(db, userId, [plan]))[0]!.books?.portions.some((p) => p.book.id === item.id && p.to === page);
   const from = item.pageOn === day ? item.pageFrom : halfway ? page : item.page;
   const pageFrom = Math.min(from, page);
   await db.update(roadmapBook).set({ page, pageOn: day, pageFrom }).where(eq(roadmapBook.id, item.id));

@@ -433,3 +433,4 @@ button.today-streak { width: 100%; padding: .2rem 0; border: 0; background: none
 .plan-days ol .descanso { opacity: .55; scale: .55; }
 .plan-days ol .fora { opacity: .35; scale: .55; }
 @media (min-width: 56rem) { .today > .plan-days { grid-column: 1 / -1; } }
+@media (min-width: 56rem) { .plan-days > ul { max-width: 30rem; } }
