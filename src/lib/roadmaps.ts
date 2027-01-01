@@ -481,5 +481,5 @@ export async function copyPlan(db: Db, userId: string, code: string, startsOn: s
   // As páginas vão junto, mas a edição de quem copia pode ser outra.
   for (const [position, b] of books.entries())
     if (b.pages) await db.update(roadmapBook).set({ pages: b.pages, pagesFrom: "cerca", pagesCheckedAt: new Date() }).where(and(eq(roadmapBook.roadmapId, id), eq(roadmapBook.position, position)));
-  return id;
+  return { id, bible: bible.length > 0 };
 }

@@ -16,6 +16,9 @@ import { setWish } from "@/lib/wishes";
 import { finishReading, getReadShelf, setRead } from "@/lib/reading";
 import * as plans from "@/lib/roadmaps";
 import { dayMet, getPlanDays, savePlanDays } from "@/lib/plan-progress";
+import { getSetup } from "@/lib/setup";
+import { getTaste } from "@/lib/taste";
+import { copyFromLink, getOpenPlan, startOpenPlan } from "@/lib/plan-link";
 import { TRAILS } from "@/lib/knowledge-trails";
 
 let db: Db;
@@ -292,7 +295,7 @@ test("o link do plano deixa copiar do zero, sem contar quanto a pessoa leu", asy
   expect(JSON.stringify(shared)).not.toContain("120");
 
   const begin = addDays(today(), 3);
-  const copy = (await plans.getRoadmap(db, "bia", await plans.copyPlan(db, "bia", code, begin)))!;
+  const copy = (await plans.getRoadmap(db, "bia", (await plans.copyPlan(db, "bia", code, begin)).id))!;
   expect(copy).toMatchObject({ name: "Meu ano", startsOn: begin, booksEndsOn: addDays(begin, 13), bibleBooks: ["rt"], bibleEndsOn: addDays(begin, 30), shareCode: null, autoOrder: false });
   expect(copy.items.map((b) => [b.title, b.pages, b.pagesFrom, b.page, b.bookId])).toEqual([["Da Ana", 300, "cerca", 0, null], ["B", 300, null, 0, null]].map((x, i) => (i ? [x[0], copy.items[1]!.pages, ...x.slice(2)] : x)));
   await plans.unsharePlan(db, "bia", id);
@@ -345,4 +348,21 @@ test("livro começado antes do plano: a página pedida para hoje conta como lida
   const two = await view(await make());
   await plans.setPlanPage(db, "ana", two.items[0]!.id, 150);
   expect([(await view(two.id)).books!.readToday, dayMet(await view(two.id))]).toEqual([0, false]);
+});
+
+test("o link da leitura cronológica cria a Bíblia toda para quem acabou de abrir a conta", async () => {
+  await db.insert(schema.user).values({ id: "pai", name: "Pai", email: "pai@example.com" });
+  await expect(startOpenPlan(db, "pai", "cronologica", 10)).rejects.toThrow("quanto tempo");
+  await expect(startOpenPlan(db, "pai", "outro", 365)).rejects.toThrow("não funciona");
+  const id = await startOpenPlan(db, "pai", "cronologica", 365);
+  const plan = (await plans.getRoadmap(db, "pai", id))!;
+  expect(plan).toMatchObject({ name: "Leitura cronológica", startsOn: today(), bibleTimeline: true, bibleEndsOn: addDays(today(), 364), bible: { total: 1189, perDay: 4, started: true } });
+  // O Início abre direto, com a leitura de hoje.
+  expect((await getSetup(db, "pai")).ready).toBe(true);
+  expect((await getTaste(db, "pai"))?.christian).toBe(true);
+  expect(await startOpenPlan(db, "pai", "cronologica", 730)).toBe(id);
+  expect(await getOpenPlan(db, "pai", "inteira")).toBeNull();
+  // Quem já tem casa não vira catálogo.
+  await copyFromLink(db, "bia", await plans.sharePlan(db, "pai", id), today());
+  expect(await getSetup(db, "bia")).toMatchObject({ hasHouse: true, solo: false });
 });

@@ -24,7 +24,7 @@ export function PlanSharer({ planId, name, url: saved }: { planId: string; name:
     });
   return (
     <div className="invite">
-      <p>Quem abrir o link vê o que o plano tem para ler e pode copiar para si, começando do zero. Aparece o seu primeiro nome e a sua foto, mas não quanto você já leu.</p>
+      <p>Quem abrir o link vê o que o plano tem para ler e pode copiar para si, começando do zero. Aparece o seu primeiro nome e a sua foto, mas não quanto você já leu. Se o plano tem só parte da Bíblia, vai só essa parte: para mandar ela toda, use Mandar um plano da Bíblia, no fim da tela de planos.</p>
       {url ? (
         <>
           <input readOnly value={url} aria-label="Link do plano" onFocus={(e) => e.target.select()} />

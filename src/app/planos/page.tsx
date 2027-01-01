@@ -2,6 +2,10 @@ import Link from "next/link";
 import { Cover } from "@/components/cover";
 import { MiniTrail } from "@/components/mini-trail";
 import { Screen } from "@/components/screen";
+import { Sheet } from "@/components/sheet";
+import { SendOpenPlans } from "@/components/open-plan";
+import { appUrl } from "@/lib/auth";
+import { CLASSIC } from "@/lib/ready-plans";
 import { getDb } from "@/db";
 import { formatDay } from "@/lib/dates";
 import { getGoals, goalText } from "@/lib/goals";
@@ -94,6 +98,11 @@ export default async function Planos() {
         <Link href="/biblia" className="button quiet">
           Capítulos da Bíblia que já li
         </Link>
+      )}
+      {bible && (
+        <Sheet title="Mandar um plano da Bíblia" trigger="Mandar um plano da Bíblia para alguém" triggerClass="button quiet">
+          <SendOpenPlans plans={CLASSIC.map((p) => ({ name: p.name, about: p.about, url: `${appUrl()}/plano/${p.id}` }))} />
+        </Sheet>
       )}
     </Screen>
   );

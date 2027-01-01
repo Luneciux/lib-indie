@@ -31,6 +31,7 @@ import * as retro from "@/lib/retro-books";
 import * as pace from "@/lib/page-pace";
 import * as reads from "@/lib/reading";
 import { finishBook } from "@/lib/finish";
+import * as planLink from "@/lib/plan-link";
 import { savePlanDays } from "@/lib/plan-progress";
 import { createResetToken } from "@/lib/reset-link";
 import { isAdmin } from "@/lib/usage";
@@ -843,7 +844,17 @@ export async function unsharePlan(id: string): Promise<Result> {
 export async function copyPlan(_: Result, form: FormData): Promise<Result> {
   let id = "";
   const result = await run(async (userId) => {
-    id = await plans.copyPlan(getDb(), userId, field(form, "code"), field(form, "startsOn"));
+    id = await planLink.copyFromLink(getDb(), userId, field(form, "code"), field(form, "startsOn"));
+  });
+  if (result.error) return result;
+  redirect(`/planos/${id}`);
+}
+
+/** A Bíblia toda, pelo link que qualquer pessoa pode mandar. */
+export async function startOpenPlan(_: Result, form: FormData): Promise<Result> {
+  let id = "";
+  const result = await run(async (userId) => {
+    id = await planLink.startOpenPlan(getDb(), userId, field(form, "code"), Number(field(form, "days")));
   });
   if (result.error) return result;
   redirect(`/planos/${id}`);

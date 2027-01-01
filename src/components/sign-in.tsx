@@ -12,8 +12,10 @@ const MESSAGES: Record<string, string> = {
   INVALID_EMAIL: "Confira o e-mail digitado.",
 };
 
-export function SignIn({ google, next, googleFailed }: { google: boolean; next: string; googleFailed: boolean }) {
-  const [creating, setCreating] = useState(false);
+export function SignIn({ google: hasGoogle, next, googleFailed, newcomer = false }: { google: boolean; next: string; googleFailed: boolean; /** Veio por um link de plano: a tela já abre em criar conta. */ newcomer?: boolean }) {
+  const [creating, setCreating] = useState(newcomer);
+  // O Google só aceita as contas cadastradas como teste. Para quem chega por um link, ele seria um beco sem saída.
+  const google = hasGoogle && !(newcomer && creating);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(
     googleFailed ? "Não deu para entrar com o Google. Se você criou a conta com senha, entre com ela." : "",
@@ -86,6 +88,7 @@ export function SignIn({ google, next, googleFailed }: { google: boolean; next: 
             minLength={8}
             autoComplete={creating ? "new-password" : "current-password"}
           />
+          {creating && <small>Pelo menos 8 letras ou números. Anote, para não esquecer.</small>}
         </label>
         {error && (
           <p className="error" role="alert">
