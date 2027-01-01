@@ -5,7 +5,8 @@ import { balancePlan, deletePlan, removePlanBook, reopenPlanBook, setPlanPages, 
 import { ActionForm } from "@/components/action-form";
 import { HistoryMap } from "@/components/history-map";
 import { Cover } from "@/components/cover";
-import { AddPlanBooks, MoveButtons, PageHunter } from "@/components/plan-parts";
+import { AddPlanBooks, PageHunter } from "@/components/plan-parts";
+import { MoveStart, MoveTarget, MoveThis, MoveZone } from "@/components/plan-mover";
 import { PlanSharer, ShuffleButton } from "@/components/plan-sharer";
 import { PageForms, PlanToday } from "@/components/plan-today";
 import { Screen } from "@/components/screen";
@@ -164,8 +165,17 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
               {checked === toCheck.length ? "✓ Você conferiu as páginas de todos os livros." : checked > 0 ? `✓ Páginas conferidas em ${checked} de ${toCheck.length} livros.` : "Para conferir as páginas de um livro, toque nele e salve o número. Ele fica marcado com ✓."}
             </p>
           )}
-          {waiting.length > 1 && <ShuffleButton planId={id} order={waiting} />}
-          {books ? <Path plan={plan} books={books} goals={goals} /> : <p className="empty">O plano está sem livros.</p>}
+          {books ? (
+            <MoveZone planId={id} books={books.schedule.map(({ book }) => ({ id: book.id, title: book.title, started: book.open || book.page > 0 }))}>
+              <div className="shuffle">
+                <MoveStart />
+                {waiting.length > 1 && <ShuffleButton planId={id} order={waiting} />}
+              </div>
+              <Path plan={plan} books={books} goals={goals} />
+            </MoveZone>
+          ) : (
+            <p className="empty">O plano está sem livros.</p>
+          )}
           {books && books.schedule.length > 0 && <p className="hint">Pôr ou tirar um livro muda as páginas por dia. A data fica.</p>}
           <Sheet title="Pôr mais livros" trigger="Pôr mais livros" triggerClass="button quiet">
             <AddPlanBooks planId={id} books={free} />
@@ -235,7 +245,7 @@ function Path({ plan, books, goals }: { plan: PlanView; books: NonNullable<PlanV
               ) : (
                 <>
                   <PageForms book={book} />
-                  <MoveButtons planId={plan.id} order={order} id={book.id} />
+                  <MoveThis id={book.id} />
                   <ActionForm action={setPlanPages} submit="Salvar páginas" tone="quiet" hidden={{ itemId: book.id }}>
                     <label>
                       Quantas páginas o seu livro tem?
@@ -246,6 +256,7 @@ function Path({ plan, books, goals }: { plan: PlanView; books: NonNullable<PlanV
               )}
               <ActionForm action={removePlanBook} submit="Tirar do plano" tone="danger" hidden={{ itemId: book.id }} />
             </Sheet>
+            <MoveTarget id={book.id} title={book.title} />
           </li>
         </Fragment>
       ))}

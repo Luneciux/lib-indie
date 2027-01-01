@@ -136,46 +136,43 @@ const waitingFor = (p: PlanView) =>
       ? "Hoje é seu dia de descanso"
       : "Nada para ler hoje";
 
-/** Na tela inicial, todos os planos em andamento: os que têm leitura hoje, abertos, e os outros em uma linha. */
+/** O que falta ler hoje em um plano, em poucas palavras. */
+function leftToday(p: PlanView) {
+  const chapters = p.passages ? 0 : (p.bible?.today.filter((c) => !c.done).length ?? 0);
+  const passages = p.passages?.today.filter((x) => !x.done).length ?? 0;
+  const pages = p.books?.portions.filter((x) => !x.done).reduce((sum, { book, from, to }) => sum + to - (book.pageOn === p.today ? Math.max(from, book.page) : from), 0) ?? 0;
+  const left = [chapters > 0 && `${chapters} ${chapters === 1 ? "capítulo" : "capítulos"}`, passages > 0 && `${passages} ${passages === 1 ? "trecho" : "trechos"} da Bíblia`, pages > 0 && pagesOf(pages)].filter(Boolean);
+  return left.length ? `Hoje: ${left.join(" e ")}` : "✓ Leitura de hoje feita";
+}
+
+/** Na tela inicial, todos os planos em andamento. Cada um é uma linha, que abre com a leitura de hoje. */
 export function PlansToday({ plans }: { plans: PlanView[] }) {
   const active = plans.filter((p) => hasToday(p) || !isOver(p));
-  const others = active.filter((p) => !hasToday(p));
+  if (!active.length) return null;
   return (
-    <>
-      {active.filter(hasToday).map((p) => (
-        <section key={p.id} className="card plan-card">
-          <Link href={`/planos/${p.id}`}>
-            <h2>{p.name}</h2>
+    <section className="card plan-folds">
+      <h2>{active.length === 1 ? "Seu plano" : "Seus planos"}</h2>
+      {[...active.filter(hasToday), ...active.filter((p) => !hasToday(p))].map((p) => (
+        <details key={p.id}>
+          <summary>
+            <span>
+              <b>{p.name}</b>
+              <small>{hasToday(p) ? leftToday(p) : waitingFor(p)}</small>
+            </span>
             <svg viewBox="0 0 24 24" aria-hidden>
-              <path d="M9 5l7 7-7 7" />
+              <path d="M5 9l7 7 7-7" />
             </svg>
-          </Link>
-          <PlanToday plan={p} brief />
-        </section>
+          </summary>
+          <div>
+            {/* Em dia de descanso a linha já diz tudo. */}
+            {(hasToday(p) || p.today < p.startsOn) && <PlanToday plan={p} brief />}
+            <progress value={(p.books?.read ?? 0) + (p.bible?.done ?? 0)} max={(p.books?.total ?? 0) + (p.bible?.total ?? 0) || 1} aria-label={`Quanto de ${p.name} já foi`} />
+            <Link href={`/planos/${p.id}`} className="button quiet small">
+              Abrir o plano
+            </Link>
+          </div>
+        </details>
       ))}
-      {others.length > 0 && (
-        <section className="card plan-card">
-          <Link href="/planos">
-            <h2>{others.length < active.length ? "Outros planos" : others.length === 1 ? "Seu plano" : "Seus planos"}</h2>
-            <svg viewBox="0 0 24 24" aria-hidden>
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </Link>
-          <ul className="plan-rows">
-            {others.map((p) => (
-              <li key={p.id}>
-                <Link href={`/planos/${p.id}`}>
-                  <span>
-                    <b>{p.name}</b>
-                    <small>{waitingFor(p)}</small>
-                  </span>
-                  <progress value={(p.books?.read ?? 0) + (p.bible?.done ?? 0)} max={(p.books?.total ?? 0) + (p.bible?.total ?? 0) || 1} aria-label={`Quanto de ${p.name} já foi`} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+    </section>
   );
 }

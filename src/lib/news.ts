@@ -3,6 +3,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
   { day: "2027-01-01", title: "Badges em uma lista só", text: "Acabou a separação por ano. Todas contam desde sempre e nenhuma volta ao zero em janeiro. O que você já ganhou e marcou continua lá.", href: "/perfil/badges" },
+  { day: "2027-01-01", title: "Planos menores no Início", text: "Cada plano virou uma linha, com o que falta ler hoje. Toque para abrir e marcar.", href: "/" },
+  { day: "2027-01-01", title: "Mude um livro de lugar no plano", text: "Toque em Mudar a ordem, escolha o livro e depois o lugar para onde ele vai. As datas se ajustam na hora.", href: "/planos" },
   { day: "2027-01-01", title: "Compartilhe o seu plano", text: "No menu do plano, crie um link. Quem abrir vê o que tem para ler e copia para si, começando do zero.", href: "/planos" },
   { day: "2027-01-01", title: "Embaralhar os livros do plano", text: "Um toque sorteia a ordem dos que você ainda não começou. Não gostou? Dá para voltar à de antes.", href: "/planos" },
   { day: "2027-01-01", title: "Dias cumpridos nos planos", text: "No Início, toque nos dias seguidos para ver em quantos dias você leu tudo o que cada plano pediu.", href: "/" },
