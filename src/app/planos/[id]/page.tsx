@@ -6,10 +6,12 @@ import { ActionForm } from "@/components/action-form";
 import { HistoryMap } from "@/components/history-map";
 import { Cover } from "@/components/cover";
 import { AddPlanBooks, MoveButtons, PageHunter } from "@/components/plan-parts";
+import { PlanSharer, ShuffleButton } from "@/components/plan-sharer";
 import { PageForms, PlanToday } from "@/components/plan-today";
 import { Screen } from "@/components/screen";
 import { Dots, Sheet } from "@/components/sheet";
 import { getDb } from "@/db";
+import { appUrl } from "@/lib/auth";
 import { planMap } from "@/lib/bible-map";
 import { getBibleReads } from "@/lib/bible-reads";
 import { formatDay, formatShortDay } from "@/lib/dates";
@@ -36,6 +38,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
   const map = bible?.total && !plan.bibleReady ? planMap({ books: plan.bibleBooks, timeline: plan.bibleTimeline, again: plan.bibleAgain, startsOn: plan.startsOn, today: plan.today, due: bible.today }, reads) : null;
   const over = isOver(plan);
   const toCheck = plan.items.filter((b) => !b.doneOn);
+  const waiting = toCheck.filter((b) => !b.open && b.page === 0).map((b) => b.id);
   const checked = toCheck.filter((b) => b.pagesFrom === "minha").length;
   const late = books?.late || bible?.late;
   const hurry = books && books.started && !books.late && books.perDay > books.planned * 1.15;
@@ -52,6 +55,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
           triggerLabel="Opções do plano"
           items={[
             { label: "Mudar o plano", hint: "Nome, datas e dias de leitura", href: `/planos/${id}/editar` },
+            { label: "Compartilhar o plano", hint: "Um link para outra pessoa copiar", panel: <PlanSharer planId={id} name={plan.name} url={plan.shareCode && `${appUrl()}/plano/${plan.shareCode}`} /> },
             ...(books && !plan.autoOrder
               ? [
                   {
@@ -160,6 +164,7 @@ export default async function Plano({ params }: { params: Promise<{ id: string }
               {checked === toCheck.length ? "✓ Você conferiu as páginas de todos os livros." : checked > 0 ? `✓ Páginas conferidas em ${checked} de ${toCheck.length} livros.` : "Para conferir as páginas de um livro, toque nele e salve o número. Ele fica marcado com ✓."}
             </p>
           )}
+          {waiting.length > 1 && <ShuffleButton planId={id} order={waiting} />}
           {books ? <Path plan={plan} books={books} goals={goals} /> : <p className="empty">O plano está sem livros.</p>}
           {books && books.schedule.length > 0 && <p className="hint">Pôr ou tirar um livro muda as páginas por dia. A data fica.</p>}
           <Sheet title="Pôr mais livros" trigger="Pôr mais livros" triggerClass="button quiet">

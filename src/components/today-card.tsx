@@ -6,19 +6,22 @@ import { Cover } from "./cover";
 import { FocusLink } from "./focus-link";
 import { MiniTrail } from "./mini-trail";
 import { Sheet } from "./sheet";
+import { StreakFold } from "./plan-days";
 import { Week } from "./streak-card";
+import type { PlanDays } from "@/lib/plan-progress";
 
 export type NowBook = { id: string; title: string; author: string; coverUrl: string | null };
 
-type Props = { me: string; week: Awaited<ReturnType<typeof getWeek>>; /** O que estou lendo, com o livro do momento na frente. */ books: NowBook[]; goals: Goal[] };
+type Props = { me: string; week: Awaited<ReturnType<typeof getWeek>>; /** O que estou lendo, com o livro do momento na frente. */ books: NowBook[]; goals: Goal[]; /** Os dias cumpridos em cada plano que começou. null: a pessoa não tem planos. */ planDays: PlanDays[] | null };
 
 /** O começo da tela inicial: o livro de agora e o botão de marcar que li. */
-export function TodayCard({ me, week, books, goals }: Props) {
+export function TodayCard({ me, week, books, goals, planDays }: Props) {
   const now = books[0];
   const goal = goals.find((g) => g.bookId === now?.id);
   const others = goals.filter((g) => g !== goal);
   const open: OpenBook[] = books.map((b) => ({ id: b.id, title: b.title, chapters: goals.some((g) => g.bookId === b.id && g.chapters > 0) }));
   const status = week.today ? "Hoje já está marcado" : week.streak ? "Leia hoje para não perder" : "Marque hoje para começar a sequência";
+  const title = week.streak ? `${week.streak} ${week.streak === 1 ? "dia seguido" : "dias seguidos"}` : "Sua semana";
   return (
     <section className="card today">
       {now ? (
@@ -60,11 +63,19 @@ export function TodayCard({ me, week, books, goals }: Props) {
           </Link>
         )
       )}
-      <Link href="/leitura" className="today-streak">
-        <b>{week.streak ? `${week.streak} ${week.streak === 1 ? "dia seguido" : "dias seguidos"}` : "Sua semana"}</b>
-        <small>{status}</small>
-      </Link>
-      <Week days={week.days} />
+      {planDays ? (
+        <StreakFold title={title} status={status} days={planDays}>
+          <Week days={week.days} />
+        </StreakFold>
+      ) : (
+        <>
+          <Link href="/leitura" className="today-streak">
+            <b>{title}</b>
+            <small>{status}</small>
+          </Link>
+          <Week days={week.days} />
+        </>
+      )}
       {others.length > 0 && (
         <ul className="goals">
           {others.map((g) => (

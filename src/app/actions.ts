@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getDb } from "@/db";
 import { appUrl, getAuth } from "@/lib/auth";
 import { lookUp } from "@/lib/book-search";
@@ -30,6 +31,7 @@ import * as retro from "@/lib/retro-books";
 import * as pace from "@/lib/page-pace";
 import * as reads from "@/lib/reading";
 import { finishBook } from "@/lib/finish";
+import { savePlanDays } from "@/lib/plan-progress";
 import { createResetToken } from "@/lib/reset-link";
 import { isAdmin } from "@/lib/usage";
 import { safePath } from "@/lib/safe-path";
@@ -61,6 +63,15 @@ async function run(work: (userId: string) => Promise<Result | void>): Promise<Re
     if (error instanceof lib.UserError) return { error: error.message };
     throw error;
   }
+}
+
+/** Uma ação que marca leitura: depois de responder, guarda em quais planos o dia ficou cumprido. */
+async function runReading(work: (userId: string) => Promise<Result | void>): Promise<Result> {
+  return run(async (userId) => {
+    const result = await work(userId);
+    after(() => savePlanDays(getDb(), userId));
+    return result;
+  });
 }
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
@@ -669,7 +680,7 @@ export async function stopReading(_: Result, form: FormData): Promise<Result> {
 
 export async function finishReading(_: Result, form: FormData): Promise<Result> {
   const bookId = field(form, "bookId");
-  const result = await run((userId) => finishBook(getDb(), userId, bookId));
+  const result = await runReading((userId) => finishBook(getDb(), userId, bookId));
   if (result.error) return result;
   redirect(`/livro/${bookId}/fim`);
 }
@@ -744,21 +755,21 @@ export async function previewClear(ids: string[], onlyToday: boolean) {
 // ---- Planos de leitura e Bíblia ----
 
 export async function markChapters(book: string, chapters: number[], mark: bibleReads.ChapterMark): Promise<Result> {
-  return run((userId) => bibleReads.markChapters(getDb(), userId, String(book), chapters.map(Number), mark));
+  return runReading((userId) => bibleReads.markChapters(getDb(), userId, String(book), chapters.map(Number), mark));
 }
 
 export async function markPassage(slices: Slice[], done: boolean): Promise<Result> {
-  return run((userId) =>
+  return runReading((userId) =>
     bibleReads.markPassage(getDb(), userId, slices.map((s) => ({ book: String(s.book), chapter: Number(s.chapter), from: Number(s.from), to: Number(s.to), end: Boolean(s.end) })), Boolean(done)),
   );
 }
 
 export async function markPassages(passages: { book: string; chapters: number[] }[], mark: "hoje" | "desfazer"): Promise<Result> {
-  return run((userId) => bibleReads.markPassages(getDb(), userId, passages.map((p) => ({ book: String(p.book), chapters: p.chapters.map(Number) })), mark === "desfazer" ? "desfazer" : "hoje"));
+  return runReading((userId) => bibleReads.markPassages(getDb(), userId, passages.map((p) => ({ book: String(p.book), chapters: p.chapters.map(Number) })), mark === "desfazer" ? "desfazer" : "hoje"));
 }
 
 export async function setBibleBooks(read: string[], unread: string[]): Promise<Result> {
-  return run((userId) => bibleReads.setBibleBooks(getDb(), userId, read.map(String), unread.map(String)));
+  return runReading((userId) => bibleReads.setBibleBooks(getDb(), userId, read.map(String), unread.map(String)));
 }
 
 /** O roteiro de um plano pronto, antes de criar. */
@@ -815,17 +826,40 @@ export async function balancePlan(_: Result, form: FormData): Promise<Result> {
   return run((userId) => plans.balancePlan(getDb(), userId, field(form, "id")));
 }
 
+export async function shufflePlan(id: string): Promise<Result> {
+  return run((userId) => plans.shufflePlan(getDb(), userId, String(id)));
+}
+
+export async function sharePlan(id: string): Promise<Result> {
+  return run(async (userId) => ({ url: `${appUrl()}/plano/${await plans.sharePlan(getDb(), userId, String(id))}` }));
+}
+
+export async function unsharePlan(id: string): Promise<Result> {
+  return run(async (userId) => {
+    await plans.unsharePlan(getDb(), userId, String(id));
+  });
+}
+
+export async function copyPlan(_: Result, form: FormData): Promise<Result> {
+  let id = "";
+  const result = await run(async (userId) => {
+    id = await plans.copyPlan(getDb(), userId, field(form, "code"), field(form, "startsOn"));
+  });
+  if (result.error) return result;
+  redirect(`/planos/${id}`);
+}
+
 export async function setPlanPages(_: Result, form: FormData): Promise<Result> {
   return run((userId) => plans.setPlanPages(getDb(), userId, field(form, "itemId"), Number(field(form, "pages"))));
 }
 
 export async function setPlanPage(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => plans.setPlanPage(getDb(), userId, field(form, "itemId"), Number(field(form, "page") || NaN)));
+  return runReading((userId) => plans.setPlanPage(getDb(), userId, field(form, "itemId"), Number(field(form, "page") || NaN)));
 }
 
 export async function finishPlanBook(_: Result, form: FormData): Promise<Result> {
   let bookId: string | null = null;
-  const result = await run(async (userId) => {
+  const result = await runReading(async (userId) => {
     bookId = await plans.finishPlanBook(getDb(), userId, field(form, "itemId"));
   });
   if (result.error || !bookId) return result;
@@ -833,7 +867,7 @@ export async function finishPlanBook(_: Result, form: FormData): Promise<Result>
 }
 
 export async function reopenPlanBook(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => plans.reopenPlanBook(getDb(), userId, field(form, "itemId")));
+  return runReading((userId) => plans.reopenPlanBook(getDb(), userId, field(form, "itemId")));
 }
 
 /** Procura mais algumas páginas. A tela chama de novo enquanto faltar. */

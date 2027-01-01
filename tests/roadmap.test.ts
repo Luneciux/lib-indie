@@ -4,7 +4,8 @@ import { STORIES } from "@/lib/bible-stories";
 import { MOMENTS } from "@/lib/bible-timeline";
 import { BIBLE, bibleToday, chapterNames, chaptersOf, type BiblePlan } from "@/lib/bible";
 import { addDays, daysText, defaultEnd, defaultStart, EVERY_DAY, isDay, nthDay, readingDays } from "@/lib/plan-days";
-import { balance, booksEnd, booksFit, booksToday, usualPages, type PlanBook } from "@/lib/roadmap";
+import { balance, booksEnd, booksFit, booksToday, shuffle, usualPages, type PlanBook } from "@/lib/roadmap";
+import { countDays } from "@/lib/plan-progress";
 
 test("a Bíblia tem 66 livros e 1.189 capítulos, mais os deuterocanônicos à parte", () => {
   const sum = (part: string) => BIBLE.filter((b) => b.part === part).reduce((n, b) => n + b.chapters, 0);
@@ -163,4 +164,28 @@ test("quem atrasa lê mais por dia, e depois do prazo o ritmo é o combinado", (
   expect(over).toMatchObject({ late: true, perDay: 50, endsOn: "2027-02-14" });
   expect(booksToday(plan, [book("a", 100, { doneOn: "2027-01-02" })], "2027-01-03")).toMatchObject({ late: false, schedule: [], read: 100 });
   expect([usualPages([null, 100]), usualPages([100, 200, 900, null])]).toEqual([250, 200]);
+});
+
+test("embaralhar muda a ordem e mantém a da série", () => {
+  const books = ["a", "s1", "b", "s2", "c", "s3"].map((id) => ({ id, pages: 100, series: id[0] === "s" ? { id: "s", position: Number(id[1]) } : null }));
+  for (let i = 0; i < 50; i++) {
+    const order = shuffle(books).map((b) => b.id);
+    expect(order).not.toEqual(books.map((b) => b.id));
+    expect([...order].sort()).toEqual(["a", "b", "c", "s1", "s2", "s3"]);
+    expect(order.filter((id) => id.startsWith("s"))).toEqual(["s1", "s2", "s3"]);
+  }
+  expect(shuffle(books.slice(0, 1))).toHaveLength(1);
+});
+
+test("dias cumpridos: descanso não conta, hoje só depois de lido", () => {
+  // 4 de janeiro de 2027 é segunda.
+  const p = { id: "1", name: "P", startsOn: "2027-01-04", createdOn: "2027-01-01", weekdays: [1, 2, 3, 4, 5], today: "2027-01-12", books: null };
+  const met = ["2027-01-04", "2027-01-05", "2027-01-07", "2027-01-08", "2027-01-11"];
+  const days = countDays(p, new Set(met), false);
+  expect(days).toMatchObject({ met: 5, total: 6, streak: 3 });
+  expect(days.week.map((d) => d.state)).toEqual(["falhou", "cumprido", "cumprido", "descanso", "descanso", "cumprido", "hoje"]);
+  expect(countDays(p, new Set([...met, "2027-01-12"]), false)).toMatchObject({ met: 6, total: 7, streak: 4 });
+  // Um plano terminado para de contar no último dia lido.
+  expect(countDays({ ...p, today: "2027-02-01" }, new Set(met), true)).toMatchObject({ met: 5, total: 6 });
+  expect(countDays({ ...p, startsOn: "2026-12-01", createdOn: "2026-12-30", today: "2027-01-01", books: {} }, new Set(), false)).toMatchObject({ met: 0, total: 0 });
 });

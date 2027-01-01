@@ -787,9 +787,23 @@ export const roadmap = pgTable(
     bibleReady: text("bible_ready"),
     /** Ler de novo: o que foi lido antes do plano não conta. */
     bibleAgain: boolean("bible_again").notNull().default(false),
+    /** O código do link para outra pessoa copiar o plano. Vazio: não está compartilhado. */
+    shareCode: text("share_code").unique(),
     createdAt: now("created_at"),
   },
   (t) => [index("roadmap_user_idx").on(t.userId)],
+);
+
+/** Os dias em que a pessoa leu tudo o que o plano pediu. Fica guardado, porque a conta de cada dia muda quando o plano muda. */
+export const roadmapDay = pgTable(
+  "roadmap_day",
+  {
+    roadmapId: uuid("roadmap_id")
+      .notNull()
+      .references(() => roadmap.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roadmapId, t.day] })],
 );
 
 /** Um livro do plano, na ordem. Pode ser da estante ou de Quero ler, por isso guarda título e autor. */

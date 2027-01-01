@@ -15,6 +15,7 @@ import { addDays, EVERY_DAY } from "@/lib/plan-days";
 import { setWish } from "@/lib/wishes";
 import { finishReading, getReadShelf, setRead } from "@/lib/reading";
 import * as plans from "@/lib/roadmaps";
+import { dayMet, getPlanDays, savePlanDays } from "@/lib/plan-progress";
 import { TRAILS } from "@/lib/knowledge-trails";
 
 let db: Db;
@@ -273,4 +274,62 @@ test("a trilha fica na ordem em que veio e já sabe as páginas", async () => {
   expect(plan.unchecked).toBe(0);
   expect(plan.items.map((b) => [b.title, b.pages])).toEqual(books.map((b) => [b.title, b.pages]));
   expect(plan.books!.schedule.map((s) => s.book.title)).toEqual(books.map((b) => b.title));
+});
+
+test("o link do plano deixa copiar do zero, sem contar quanto a pessoa leu", async () => {
+  const [a] = await lib.addBooks(db, "ana", [{ title: "Da Ana", author: "Lia" }]);
+  const start = addDays(today(), -10);
+  const id = await plans.createRoadmap(db, "ana", { ...base(), name: "Meu ano", startsOn: start, pace: 4, bible: ["rt"], bibleEndsOn: addDays(start, 30) }, [{ title: "", author: "", coverUrl: null, bookId: a!.id }, outside("B")], true);
+  const item = (await plans.getRoadmap(db, "ana", id))!.items[0]!.id;
+  await plans.setPlanPages(db, "ana", item, 300);
+  await plans.setPlanPage(db, "ana", item, 120);
+  await db.update(schema.roadmapBook).set({ coverUrl: "/api/capa/foto" }).where(eq(schema.roadmapBook.id, item));
+  await expect(plans.sharePlan(db, "bia", id)).rejects.toThrow("não encontrado");
+  const code = await plans.sharePlan(db, "ana", id);
+  expect(await plans.sharePlan(db, "ana", id)).toBe(code);
+  const shared = (await plans.getSharedPlan(db, code))!;
+  expect(shared).toMatchObject({ from: "ana", name: "Meu ano", days: 31, items: [{ title: "Da Ana", pages: 300 }, { title: "B" }] });
+  expect(JSON.stringify(shared)).not.toContain("120");
+
+  const begin = addDays(today(), 3);
+  const copy = (await plans.getRoadmap(db, "bia", await plans.copyPlan(db, "bia", code, begin)))!;
+  expect(copy).toMatchObject({ name: "Meu ano", startsOn: begin, booksEndsOn: addDays(begin, 13), bibleBooks: ["rt"], bibleEndsOn: addDays(begin, 30), shareCode: null, autoOrder: false });
+  expect(copy.items.map((b) => [b.title, b.pages, b.pagesFrom, b.page, b.bookId])).toEqual([["Da Ana", 300, "cerca", 0, null], ["B", 300, null, 0, null]].map((x, i) => (i ? [x[0], copy.items[1]!.pages, ...x.slice(2)] : x)));
+  await plans.unsharePlan(db, "bia", id);
+  expect(await plans.getSharedPlan(db, code)).not.toBeNull();
+  await plans.unsharePlan(db, "ana", id);
+  expect(await plans.getSharedPlan(db, code)).toBeNull();
+  await expect(plans.copyPlan(db, "bia", code, begin)).rejects.toThrow("não funciona mais");
+  expect(await plans.getSharedPlan(db, "")).toBeNull();
+});
+
+test("embaralhar só mexe nos que não começaram, e a pessoa pode equilibrar de novo", async () => {
+  const id = await plans.createRoadmap(db, "ana", { ...base(), pace: 4 }, ["A", "B", "C", "D"].map(outside));
+  const items = async () => (await plans.getRoadmap(db, "ana", id))!.items;
+  await plans.setPlanPage(db, "ana", (await items())[0]!.id, 10);
+  const before = (await items()).map((b) => b.title);
+  await plans.shufflePlan(db, "ana", id);
+  const after = (await items()).map((b) => b.title);
+  expect(after[0]).toBe("A");
+  expect(after).not.toEqual(before);
+  expect([...after].sort()).toEqual(before);
+  expect((await plans.getRoadmap(db, "ana", id))!.autoOrder).toBe(false);
+  await expect(plans.shufflePlan(db, "bia", id)).rejects.toThrow("não encontrado");
+});
+
+test("o dia do plano é cumprido ao ler tudo o que ele pediu, e desmarcar desfaz", async () => {
+  const id = await plans.createRoadmap(db, "ana", { ...base(), pace: 4, bible: ["rt"], bibleEndsOn: addDays(today(), 1) }, [outside("A")]);
+  const view = async () => (await plans.getRoadmap(db, "ana", id))!;
+  const rows = async () => (await db.select().from(schema.roadmapDay)).map((r) => r.day);
+  const save = async () => (await savePlanDays(db, "ana"), rows());
+  expect(await save()).toEqual([]);
+  await markChapters(db, "ana", "rt", [3, 4], "hoje");
+  expect([dayMet(await view()), await save()]).toEqual([false, []]);
+  const { portions } = (await view()).books!;
+  await plans.setPlanPage(db, "ana", portions[0]!.book.id, portions[0]!.to);
+  expect([dayMet(await view()), await save()]).toEqual([true, [today()]]);
+  expect(await getPlanDays(db, "ana", [await view()], plans.isOver)).toMatchObject([{ met: 1, total: 1, streak: 1 }]);
+  await markChapters(db, "ana", "rt", [3], "desfazer");
+  expect(await save()).toEqual([]);
+  expect(await getPlanDays(db, "ana", [await view()], plans.isOver)).toMatchObject([{ met: 0, total: 0, streak: 0 }]);
 });

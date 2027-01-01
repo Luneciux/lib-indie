@@ -1674,3 +1674,14 @@ progress.thick { height: .55rem; margin: 0; }
 @keyframes wobble { 0%, 60%, 100% { rotate: 0deg; } 70% { rotate: -9deg; } 80% { rotate: 8deg; } 90% { rotate: -4deg; } }
 @keyframes flicker { from { transform: scale(1, .97) skewX(-1.5deg); } to { transform: scale(.97, 1.04) skewX(2deg); } }
 @keyframes pile-drop { from { opacity: 0; transform: translateY(-3.5rem) rotate(-4deg); } }
+
+/* Plano compartilhado e embaralhar */
+.plan-from { justify-content: center; }
+.shared-books { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
+.shared-books li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); align-items: center; gap: .9rem; overflow-wrap: anywhere; }
+.shared .shared-books .cover { width: 3.2rem; margin: 0; border-radius: .4rem; box-shadow: none; }
+.shared-books span { display: grid; line-height: 1.35; }
+.shared-books small { color: var(--soft); }
+.shuffle { display: flex; flex-wrap: wrap; gap: .6rem; }
+.shuffle .button { width: auto; display: inline-flex; align-items: center; gap: .5rem; }
+.shuffle svg { width: 1.2rem; }

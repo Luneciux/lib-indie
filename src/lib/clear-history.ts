@@ -1,6 +1,6 @@
-import { and, eq, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { bibleRead, bibleStop, book, bookQuiz, checkin, essay, pageTiming, quizResult, reading, readingGoal, readYear, review, reviewAudio, roadmap, roadmapBook } from "@/db/schema";
+import { bibleRead, bibleStop, book, bookQuiz, checkin, essay, pageTiming, quizResult, reading, readingGoal, readYear, review, reviewAudio, roadmap, roadmapBook, roadmapDay } from "@/db/schema";
 import { badgesOf, bestBadges, wonByKey, type Won } from "./badges";
 import { chapterNames } from "./bible";
 import { dayCheckinId, getStats } from "./checkins";
@@ -180,6 +180,14 @@ async function wipe(tx: Db, userId: string, { ids, onlyToday }: ClearInput) {
       await tx.update(roadmapBook).set({ page: sql`${roadmapBook.pageFrom}`, pageOn: null }).where(and(planned, eq(roadmapBook.pageOn, now)));
       await tx.update(roadmapBook).set({ doneOn: null }).where(and(planned, eq(roadmapBook.doneOn, now)));
     } else await tx.update(roadmapBook).set({ page: 0, pageOn: null, pageFrom: 0, doneOn: null }).where(planned);
+  }
+  // Os dias cumpridos saem com a leitura que os cumpriu: os da Bíblia, dia a dia, e os dos livros quando o plano volta inteiro ao começo.
+  const myPlans = tx.select({ id: roadmap.id }).from(roadmap).where(eq(roadmap.userId, userId));
+  if (days.length) await tx.delete(roadmapDay).where(and(inArray(roadmapDay.day, days), inArray(roadmapDay.roadmapId, tx.select({ id: roadmap.id }).from(roadmap).where(and(eq(roadmap.userId, userId), sql`cardinality(${roadmap.bible}) > 0`)))));
+  if (plans.length) {
+    const begun = tx.select({ id: roadmapBook.roadmapId }).from(roadmapBook).where(or(gt(roadmapBook.page, 0), isNotNull(roadmapBook.doneOn)));
+    const touched = tx.select({ id: roadmapBook.roadmapId }).from(roadmapBook).where(inArray(roadmapBook.id, plans));
+    await tx.delete(roadmapDay).where(and(inArray(roadmapDay.roadmapId, myPlans), inArray(roadmapDay.roadmapId, touched), onlyToday ? eq(roadmapDay.day, now) : notInArray(roadmapDay.roadmapId, begun)));
   }
   const readings = keys("leitura");
   if (readings.length) {

@@ -45,6 +45,25 @@ export function balance<T extends Sized>(books: T[]): T[] {
   return result;
 }
 
+/** Sorteia uma ordem nova. Uma série troca de lugar com os outros, mas continua na ordem dela. */
+export function shuffle<T extends Sized>(books: T[], random = Math.random): T[] {
+  const draw = () => {
+    const list = [...books];
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [list[i], list[j]] = [list[j]!, list[i]!];
+    }
+    const bySeries = new Map<string, T[]>();
+    for (const b of list) if (b.series) bySeries.set(b.series.id, [...(bySeries.get(b.series.id) ?? []), b]);
+    for (const set of bySeries.values()) set.sort((a, b) => a.series!.position - b.series!.position);
+    return list.map((b) => (b.series ? bySeries.get(b.series.id)!.shift()! : b));
+  };
+  let order = draw();
+  // Com poucos livros, o sorteio pode cair na mesma ordem.
+  for (let i = 0; i < 20 && order.every((b, at) => b === books[at]); i++) order = draw();
+  return order;
+}
+
 export type PlanBook = {
   id: string;
   pages: number;

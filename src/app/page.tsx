@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { BookChanges } from "@/components/book-changes";
 import { BookRow } from "@/components/book-row";
@@ -45,7 +46,8 @@ import { getSetup } from "@/lib/setup";
 import { getTaste, showsBible } from "@/lib/taste";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
-import { getRoadmaps } from "@/lib/roadmaps";
+import { getPlanDays, savePlanDays } from "@/lib/plan-progress";
+import { getRoadmaps, isOver } from "@/lib/roadmaps";
 import { getWishList } from "@/lib/wishes";
 import { nextReads } from "@/lib/suggestions";
 
@@ -111,6 +113,9 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       </Screen>
     );
 
+  const planDays = plans.length ? await getPlanDays(getDb(), user.id, plans, isOver) : null;
+  // Pega também o que foi lido por um caminho que não avisa os planos.
+  if (plans.length) after(() => savePlanDays(getDb(), user.id, { undo: false }));
   const works = groupCopies(items).length;
   // Os atrasados vêm na frente.
   const away = items.filter((b) => b.withWhom && !b.withMe).sort((a, b) => Number(b.late) - Number(a.late));
@@ -149,7 +154,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       title={<Greeting name={user.name} />}
       tagline={`${works} ${works === 1 ? "livro" : "livros"}${away.length > 0 ? `, ${away.length} fora de casa` : ""}`}
     >
-      <TodayCard me={user.id} week={week} books={current} goals={goals} />
+      <TodayCard me={user.id} week={week} books={current} goals={goals} planDays={planDays} />
       <LoanNotices notices={{ ...loans, returns: loans.returns.slice(0, 1), turns: [], wanted: [] }} me={user.id} />
       {waiting > 0 && (
         <Link href="/avisos" className="card waiting">

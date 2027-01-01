@@ -2,6 +2,9 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2027-01-01", title: "Compartilhe o seu plano", text: "No menu do plano, crie um link. Quem abrir vê o que tem para ler e copia para si, começando do zero.", href: "/planos" },
+  { day: "2027-01-01", title: "Embaralhar os livros do plano", text: "Um toque sorteia a ordem dos que você ainda não começou. Não gostou? Dá para voltar à de antes.", href: "/planos" },
+  { day: "2027-01-01", title: "Dias cumpridos nos planos", text: "No Início, toque nos dias seguidos para ver em quantos dias você leu tudo o que cada plano pediu.", href: "/" },
   { day: "2026-12-31", title: "Páginas conferidas com ✓", text: "No plano, o livro em que você salvou o número de páginas fica marcado, e o app conta quantos já conferiu.", href: "/planos" },
   { day: "2026-12-31", title: "Plano com data parada", text: "Pôs ou tirou um livro? A data final fica, e o que muda são as páginas por dia, que agora aparecem no plano. Para outra data, toque em Mudar o plano.", href: "/planos" },
   { day: "2026-12-31", title: "Toda badge agora sobe de nível", text: "As do ano ganharam o mesmo círculo com nível e barra: faça de novo e ela cresce. São mais vinte tipos, como Insone, Semana perfeita e Colecionador. E quem perde a data do feriado pode fazer depois, sem perder a badge.", href: "/perfil/ano" },

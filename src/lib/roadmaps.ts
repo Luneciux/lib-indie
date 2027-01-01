@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { bookSet, bookSetItem, reading, roadmap, roadmapBook } from "@/db/schema";
+import { bookSet, bookSetItem, reading, roadmap, roadmapBook, user } from "@/db/schema";
 import { bibleBook, bibleToday } from "./bible";
 import { readyBooks, readyToday } from "./bible-ready";
 import { getBibleReads, getBibleStops } from "./bible-reads";
@@ -11,10 +11,10 @@ import { trailPages } from "./knowledge-trails";
 import { cleanCoverUrl, isPhotoCover } from "./covers";
 import { today as now } from "./dates";
 import { clean, getShelf, UserError } from "./library";
-import { daysBetween, isDay } from "./plan-days";
+import { addDays, daysBetween, isDay } from "./plan-days";
 import { bornFinished, finishBook, forgetFinish } from "./finish";
 import { startReading } from "./reading";
-import { balance, booksEnd, booksToday, PACES, usualPages } from "./roadmap";
+import { balance, booksEnd, booksToday, PACES, shuffle, usualPages } from "./roadmap";
 import { readyPlan } from "./ready-plans";
 import { sameWork } from "./title";
 
@@ -127,7 +127,7 @@ export async function createRoadmap(db: Db, userId: string, input: PlanSettings,
   const books = values.pace === null ? [] : await cleanChoices(db, userId, choices);
   if ((await db.select({ id: roadmap.id }).from(roadmap).where(eq(roadmap.userId, userId))).length >= MAX_PLANS) throw new UserError(`São no máximo ${MAX_PLANS} planos. Apague um que já acabou.`);
   return db.transaction(async (tx) => {
-    const [plan] = await tx.insert(roadmap).values({ ...values, booksEndsOn: values.pace === null ? null : booksEnd(values.startsOn, books.length, values.pace), userId, autoOrder: !keepOrder }).returning({ id: roadmap.id });
+    const [plan] = await tx.insert(roadmap).values({ ...values, booksEndsOn: values.pace === null ? null : input.booksEndsOn || booksEnd(values.startsOn, books.length, values.pace), userId, autoOrder: !keepOrder }).returning({ id: roadmap.id });
     if (books.length) await tx.insert(roadmapBook).values(books.map((b, position) => ({ ...b, roadmapId: plan!.id, position })));
     return plan!.id;
   });
@@ -191,7 +191,19 @@ export async function balancePlan(db: Db, userId: string, id: string) {
   await rebalance(db, userId, id);
 }
 
-async function rebalance(db: Db, userId: string, id: string) {
+const rebalance = (db: Db, userId: string, id: string) => reorder(db, userId, id, balance);
+
+/** Embaralha os que ainda não começaram. O app não mexe mais na ordem, até a pessoa pedir para equilibrar. */
+export async function shufflePlan(db: Db, userId: string, id: string) {
+  await requirePlan(db, userId, id);
+  await db.update(roadmap).set({ autoOrder: false }).where(eq(roadmap.id, id));
+  await reorder(db, userId, id, shuffle);
+}
+
+type Waiting = { id: string; pages: number; series: { id: string; position: number } | null };
+
+/** Muda a ordem dos que ainda não começaram. Os outros ficam na frente. */
+async function reorder(db: Db, userId: string, id: string, sort: (books: Waiting[]) => Waiting[]) {
   const [view] = await viewsOf(db, userId, [await requirePlan(db, userId, id)]);
   const waiting = view!.items.filter((b) => !b.doneOn && !b.open && b.page === 0);
   const ids = waiting.flatMap((b) => b.copies);
@@ -202,7 +214,7 @@ async function rebalance(db: Db, userId: string, id: string) {
         .innerJoin(bookSet, eq(bookSet.id, bookSetItem.setId))
         .where(and(inArray(bookSetItem.bookId, ids), inArray(bookSet.kind, ["serie", "box"])))
     : [];
-  const order = balance(waiting.map((b) => ({ id: b.id, pages: b.pages, series: sets.find((s) => b.copies.includes(s.bookId)) ?? null })));
+  const order = sort(waiting.map((b) => ({ id: b.id, pages: b.pages, series: sets.find((s) => b.copies.includes(s.bookId)) ?? null })));
   const moving = new Set(waiting.map((b) => b.id));
   await savePositions(db, [...view!.items.filter((b) => !moving.has(b.id)).map((b) => b.id), ...order.map((b) => b.id)]);
 }
@@ -313,13 +325,13 @@ export async function findPlanPages(db: Db, userId: string, id: string, info?: t
 
 type Row = typeof roadmap.$inferSelect;
 
-async function viewsOf(db: Db, userId: string, plans: Row[]) {
+/** Com um dia que já passou, mostra como a Bíblia estava nele. As páginas dos livros são sempre as de agora. */
+async function viewsOf(db: Db, userId: string, plans: Row[], today = now()) {
   if (!plans.length) return [];
-  const today = now();
   const [rows, bible, stops, shelf, readings] = await Promise.all([
     db.select().from(roadmapBook).where(inArray(roadmapBook.roadmapId, plans.map((p) => p.id))).orderBy(asc(roadmapBook.position)),
-    plans.some((p) => p.bible.length) ? getBibleReads(db, userId) : [],
-    plans.some((p) => p.bibleReady) ? getBibleStops(db, userId) : [],
+    plans.some((p) => p.bible.length) ? getBibleReads(db, userId).then((all) => all.filter((r) => r.day === null || r.day <= today)) : [],
+    plans.some((p) => p.bibleReady) ? getBibleStops(db, userId).then((all) => all.filter((s) => s.day <= today)) : [],
     getShelf(db, userId),
     db.select().from(reading).where(eq(reading.userId, userId)),
   ]);
@@ -360,6 +372,8 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
       pace: plan.pace,
       booksEndsOn,
       autoOrder: plan.autoOrder,
+      shareCode: plan.shareCode,
+      createdOn: dayOf(plan.createdAt),
       bibleBooks: plan.bible,
       bibleEndsOn: plan.bibleEndsOn,
       bibleMixed: plan.bibleMixed,
@@ -386,8 +400,8 @@ async function viewsOf(db: Db, userId: string, plans: Row[]) {
 
 export type PlanView = Awaited<ReturnType<typeof viewsOf>>[number];
 
-export async function getRoadmaps(db: Db, userId: string) {
-  return viewsOf(db, userId, await db.select().from(roadmap).where(eq(roadmap.userId, userId)).orderBy(asc(roadmap.startsOn), asc(roadmap.createdAt)));
+export async function getRoadmaps(db: Db, userId: string, day?: string) {
+  return viewsOf(db, userId, await db.select().from(roadmap).where(eq(roadmap.userId, userId)).orderBy(asc(roadmap.startsOn), asc(roadmap.createdAt)), day);
 }
 
 export async function getRoadmap(db: Db, userId: string, id: string) {
@@ -400,3 +414,71 @@ export async function getRoadmap(db: Db, userId: string, id: string) {
 
 /** Se ainda há o que ler no plano. */
 export const isOver = (p: PlanView) => (!p.books || !p.books.schedule.length) && (!p.bible || p.bible.done === p.bible.total);
+
+// ---- Compartilhar ----
+
+/** Um link por plano: pedir de novo devolve o mesmo. */
+export async function sharePlan(db: Db, userId: string, id: string) {
+  const plan = await requirePlan(db, userId, id);
+  if (plan.shareCode) return plan.shareCode;
+  const shareCode = Buffer.from(crypto.getRandomValues(new Uint8Array(12))).toString("base64url");
+  await db.update(roadmap).set({ shareCode }).where(mine(userId, id));
+  return shareCode;
+}
+
+export const unsharePlan = (db: Db, userId: string, id: string) => db.update(roadmap).set({ shareCode: null }).where(mine(userId, id));
+
+async function planByCode(db: Db, code: string) {
+  const [found] = code ? await db.select({ plan: roadmap, name: user.name, image: user.image }).from(roadmap).innerJoin(user, eq(user.id, roadmap.userId)).where(eq(roadmap.shareCode, code)) : [];
+  if (!found) return null;
+  const books = await db.select().from(roadmapBook).where(eq(roadmapBook.roadmapId, found.plan.id)).orderBy(asc(roadmapBook.position));
+  return { ...found, books };
+}
+
+/** O que o link mostra: o que ler e em quanto tempo. Nunca quanto a pessoa já leu, nem de quem são os livros. */
+export async function getSharedPlan(db: Db, code: string) {
+  const found = await planByCode(db, code);
+  if (!found) return null;
+  const { plan, books } = found;
+  const ends = [plan.pace !== null && (plan.booksEndsOn ?? booksEnd(plan.startsOn, books.length, plan.pace)), plan.bible.length > 0 && plan.bibleEndsOn].filter((d): d is string => Boolean(d)).sort();
+  return {
+    id: plan.id,
+    userId: plan.userId,
+    from: found.name.split(" ")[0]!,
+    image: found.image,
+    name: plan.name,
+    weekdays: plan.weekdays,
+    days: daysBetween(plan.startsOn, ends.at(-1) ?? plan.startsOn) + 1,
+    pace: plan.pace,
+    booksEndsOn: null,
+    bibleBooks: plan.bible,
+    bibleTimeline: plan.bibleTimeline,
+    bibleMixed: plan.bibleMixed,
+    bibleReady: plan.bibleReady,
+    // A foto da capa é da estante de alguém, e aqui entra quem não tem conta.
+    items: books.map((b) => ({ id: b.id, title: b.title, author: b.author, pages: b.pages, coverUrl: b.coverUrl && !isPhotoCover(b.coverUrl) ? b.coverUrl : null })),
+  };
+}
+
+/** Copia o plano de um link, do zero, com a mesma duração. */
+export async function copyPlan(db: Db, userId: string, code: string, startsOn: string) {
+  const found = await planByCode(db, code);
+  if (!found) throw new UserError("Este link não funciona mais.");
+  if (!isDay(startsOn)) throw new UserError("Escolha o dia em que o plano começa.");
+  const { plan, books } = found;
+  if (!books.length && !plan.bible.length) throw new UserError("Este plano está vazio.");
+  const moved = (end: string | null) => end && addDays(startsOn, Math.max(0, daysBetween(plan.startsOn, end)));
+  const { name, weekdays, bible, bibleMixed, bibleTimeline, bibleReady, bibleAgain } = plan;
+  const pace = books.length ? plan.pace : null;
+  const id = await createRoadmap(
+    db,
+    userId,
+    { name, startsOn, weekdays, pace, booksEndsOn: pace === null ? null : moved(plan.booksEndsOn), bible, bibleEndsOn: moved(plan.bibleEndsOn), bibleMixed, bibleTimeline, bibleReady, bibleAgain },
+    books.map((b) => ({ title: b.title, author: b.author, coverUrl: b.coverUrl && !isPhotoCover(b.coverUrl) ? b.coverUrl : null, bookId: b.bookId })),
+    !plan.autoOrder,
+  );
+  // As páginas vão junto, mas a edição de quem copia pode ser outra.
+  for (const [position, b] of books.entries())
+    if (b.pages) await db.update(roadmapBook).set({ pages: b.pages, pagesFrom: "cerca", pagesCheckedAt: new Date() }).where(and(eq(roadmapBook.roadmapId, id), eq(roadmapBook.position, position)));
+  return id;
+}
