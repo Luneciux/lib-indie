@@ -400,16 +400,16 @@ body:has(.focus) { background: #0f0f11; }
 .medal { transition: scale .2s; }
 .badge-tile:active .medal { scale: .92; }
 
-/* Badges do ano. */
-.year-progress .xp-bar { height: .8rem; }
-.year-progress > small { font-size: .95rem; }
-.year-medals { display: flex; flex-wrap: wrap; gap: .5rem; }
-.year-medals .medal { width: 2.6rem; height: 2.6rem; }
-.year-one { display: grid; gap: 1rem; }
-.year-times { display: grid; gap: .8rem; }
-.year-times li { display: grid; gap: .3rem; padding-top: .8rem; border-top: 1px solid var(--line); }
-.year-times summary { color: var(--soft); cursor: pointer; }
-.year-times details[open] { display: grid; gap: .7rem; }
+/* Todas as badges. */
+.badge-progress .xp-bar { height: .8rem; }
+.badge-progress > small { font-size: .95rem; }
+.badge-medals { display: flex; flex-wrap: wrap; gap: .5rem; }
+.badge-medals .medal { width: 2.6rem; height: 2.6rem; }
+.todo-one { display: grid; gap: 1rem; }
+.todo-times { display: grid; gap: .8rem; }
+.todo-times li { display: grid; gap: .3rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.todo-times summary { color: var(--soft); cursor: pointer; }
+.todo-times details[open] { display: grid; gap: .7rem; }
 
 /* Dias cumpridos nos planos, dentro da sequência do Início */
 button.today-streak { width: 100%; padding: .2rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

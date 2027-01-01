@@ -8,8 +8,7 @@ import { Sheet } from "@/components/sheet";
 import { YearSquares } from "@/components/year-squares";
 import { StreakCard } from "@/components/streak-card";
 import { getDb } from "@/db";
-import { badgesOf } from "@/lib/badges";
-import { getChallengeInvites, getChallenges, getCircle, getFeed, getReadDays, getStats, getWeek } from "@/lib/checkins";
+import { getChallengeInvites, getChallenges, getCircle, getFeed, getReadDays, getWeek } from "@/lib/checkins";
 import { addDays, formatDay, today } from "@/lib/dates";
 import { getGoals } from "@/lib/goals";
 import { rank } from "@/lib/ranking";
@@ -24,19 +23,17 @@ const dayName = (day: string) => (day === today() ? "Hoje" : day === addDays(tod
 export default async function Leitura() {
   const user = await requireUser("/leitura");
   const db = getDb();
-  const [week, shelf, challenges, invites, feed, stats, circle, goals, days, bible] = await Promise.all([
+  const [week, shelf, challenges, invites, feed, circle, goals, days, bible] = await Promise.all([
     getWeek(db, user.id),
     getReadShelf(db, user.id),
     getChallenges(db, user.id),
     getChallengeInvites(db, user.id),
     getFeed(db, user.id),
-    getStats(db, user.id),
     getCircle(db, user.id),
     getGoals(db, user.id),
     getReadDays(db, user.id, addDays(today(), -370)),
     showsBible(db, user.id),
   ]);
-  const won = badgesOf(stats).reduce((n, b) => n + b.level, 0);
 
   return (
     <Screen block back="/" title="Leitura em grupo" tagline="Leia, marque o dia e mantenha a sequência">
@@ -81,11 +78,9 @@ export default async function Leitura() {
       </section>
 
       <section className="group" id="badges">
-        <h2>
-          {won === 1 ? "1 badge" : `${won} badges`}
-        </h2>
-        <Link href="/perfil/ano" className="button quiet">
-          Ver as badges de cada ano
+        <h2>Badges</h2>
+        <Link href="/perfil/badges" className="button quiet">
+          Ver todas as badges
         </Link>
       </section>
 

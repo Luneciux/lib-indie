@@ -1,9 +1,10 @@
 import { and, eq, gte } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, checkin } from "@/db/schema";
-import { badgesOf, levelOf, POINTS } from "./badges";
+import { levelOf, POINTS } from "./badges";
 import { getStats, ofBible, type ReadDay } from "./checkins";
 import { addDays, today } from "./dates";
+import { getBadges } from "./todo-marks";
 
 // O que a pessoa andou lendo, para o perfil dela. Quem chama confere se quem pede pode ver a pessoa.
 
@@ -31,7 +32,7 @@ export async function getActivity(db: Db, id: string, { family = true } = {}) {
     getStats(db, id),
     getDaysByKind(db, id, addDays(now, -370)),
   ]);
-  const badges = badgesOf(stats).filter((b) => family || !b.loans);
+  const { growing, todos, won } = await getBadges(db, id, { family, stats });
   const [day, goal, chapter] = [stats.days * POINTS.day, stats.goals * POINTS.goal, stats.chapters * POINTS.chapter];
   return {
     today: now,
@@ -49,7 +50,8 @@ export async function getActivity(db: Db, id: string, { family = true } = {}) {
     challenges: stats.challenges,
     wins: stats.wins,
     days,
-    badges: badges.filter((b) => b.level).sort((a, b) => b.level - a.level),
-    won: badges.reduce((n, b) => n + b.level, 0),
+    badges: [...growing, ...todos].filter((b) => b.level).sort((a, b) => b.level - a.level),
+    allBadges: growing.length + todos.length,
+    won,
   };
 }

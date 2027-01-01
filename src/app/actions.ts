@@ -22,7 +22,7 @@ import * as lists from "@/lib/lists";
 import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget } from "@/lib/merge";
 import { importBooks, setCopies as copies, type BookFix, type ImportBook } from "@/lib/copies";
 import * as profiles from "@/lib/profile";
-import * as yearMarks from "@/lib/year-marks";
+import * as todoMarks from "@/lib/todo-marks";
 import { badgesOf, newBadges, type Won } from "@/lib/badges";
 import * as checkins from "@/lib/checkins";
 import * as goals from "@/lib/goals";
@@ -896,18 +896,18 @@ export async function deleteEssay(_: Result, form: FormData): Promise<Result> {
   redirect(`/livro/${bookId}/resenhas`);
 }
 
-// ---- Badges do ano ----
+// ---- Badges que a pessoa marca ----
 
-export async function markYearBadge(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => yearMarks.markYearBadge(getDb(), userId, field(form, "badge"), field(form, "note"), Number(field(form, "year"))));
+export async function markTodo(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => todoMarks.markTodo(getDb(), userId, field(form, "badge"), field(form, "note")));
 }
 
-export async function saveYearNote(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => yearMarks.saveYearNote(getDb(), userId, field(form, "badge"), field(form, "note"), Number(field(form, "year"))));
+export async function saveTodoNote(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => todoMarks.saveTodoNote(getDb(), userId, field(form, "badge"), field(form, "note"), Number(field(form, "year"))));
 }
 
-export async function unmarkYearBadge(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => yearMarks.unmarkYearBadge(getDb(), userId, field(form, "badge"), Number(field(form, "year"))));
+export async function unmarkTodo(_: Result, form: FormData): Promise<Result> {
+  return run((userId) => todoMarks.unmarkTodo(getDb(), userId, field(form, "badge"), Number(field(form, "year"))));
 }
 
 // ---- Check-ins e disputas de leitura ----

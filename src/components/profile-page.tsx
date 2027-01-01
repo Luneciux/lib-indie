@@ -2,11 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { getDb } from "@/db";
-import { today } from "@/lib/dates";
 import { getProfile, getProfileEssays } from "@/lib/profile";
 import { getActivity } from "@/lib/profile-activity";
 import { showsBible } from "@/lib/taste";
-import { getBadges } from "@/lib/year-marks";
 import { Avatar } from "./avatar";
 import { EssayList } from "./essay-list";
 import { LevelTile } from "./level-tile";
@@ -19,7 +17,7 @@ import { Screen } from "./screen";
 import { Sheet } from "./sheet";
 import { SignOut } from "./sign-out";
 import { StreakFire } from "./streak-fire";
-import { MedalList } from "./year-badges";
+import { MedalList } from "./todo-badges";
 import { YearSquares } from "./year-squares";
 
 const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
@@ -36,8 +34,7 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
   const db = getDb();
   const p = await getProfile(db, viewerId, id);
   if (!p) notFound();
-  const [game, essays, year] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p), getBadges(db, id, { year: Number(today().slice(0, 4)), family: !p.isFriend })]);
-  const wonNow = [...year.goals, ...year.growing].filter((b) => b.level).sort((a, b) => b.level - a.level);
+  const [game, essays] = await Promise.all([getActivity(db, id, { family: !p.isFriend }), getProfileEssays(db, viewerId, p)]);
   const first = p.name.split(" ")[0]!;
   const numbers = [
     game.challenges > 0 && { label: game.challenges === 1 ? "disputa" : "disputas", value: game.challenges },
@@ -145,38 +142,24 @@ export async function ProfilePage({ viewerId, id }: { viewerId: string; id: stri
         </YearSquares>
       )}
 
-      {(p.isMe || game.won > 0 || wonNow.length > 0) && (
-        <section className="card year-progress" id="badges">
-          <h2>Badges de {year.year}</h2>
-          <p>
-            {year.won === 0 ? "Nenhuma neste ano ainda" : year.won === 1 ? "1 neste ano" : `${year.won} neste ano`}
-            {game.won > 0 && `, ${game.won} de leitura desde sempre`}
-          </p>
-          {wonNow.length > 0 && (
-            <span className="year-medals">
-              {wonNow.slice(0, 12).map((b) => (
+      {(p.isMe || game.won > 0) && (
+        <section className="card badge-progress" id="badges">
+          <h2>Badges</h2>
+          <p>{game.won === 0 ? "As que você ganhar aparecem aqui." : `${game.badges.length} de ${game.allBadges}, ${game.won} ${game.won === 1 ? "nível" : "níveis"}`}</p>
+          {game.won > 0 && (
+            <span className="badge-medals">
+              {game.badges.slice(0, 12).map((b) => (
                 <Medal key={`${b.id} ${b.name}`} icon={b.icon} tone={b.tone} level={b.level} />
               ))}
             </span>
           )}
           {p.isMe ? (
-            <Link href="/perfil/ano" className="button quiet">
+            <Link href="/perfil/badges" className="button quiet">
               Ver todas as badges
             </Link>
           ) : (
             <Sheet title={`Badges de ${first}`} trigger="Ver quais" triggerClass="button quiet">
-              {wonNow.length > 0 && (
-                <>
-                  <h3>Em {year.year}</h3>
-                  <MedalList badges={wonNow} />
-                </>
-              )}
-              {game.badges.length > 0 && (
-                <>
-                  <h3>Desde sempre</h3>
-                  <MedalList badges={game.badges} />
-                </>
-              )}
+              <MedalList badges={game.badges} />
             </Sheet>
           )}
         </section>

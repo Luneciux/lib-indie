@@ -27,23 +27,15 @@ export function BadgeTile({ badge: b, sheet, children }: { badge: Tile; sheet: s
   );
 }
 
-/** Todas as badges que crescem com a leitura. Tocar em uma mostra os níveis dela. */
-export function BadgeGrid({ badges }: { badges: Badge[] }) {
-  return (
-    <ul className="badges">
-      {badges.map((b) => (
-        <li key={b.id}>
-          <BadgeTile badge={{ ...b, title: b.name ?? b.label }} sheet={b.label}>
-            <p>
-              {b.about}. Você tem {amount(b.now, b)}.
-            </p>
-            <Tiers badge={b} tiers={b.tiers} />
-          </BadgeTile>
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** Uma das que crescem com a leitura. Tocar mostra os níveis dela. */
+export const GrowingTile = ({ badge: b }: { badge: Badge }) => (
+  <BadgeTile badge={{ ...b, title: b.name ?? b.label }} sheet={b.label}>
+    <p>
+      {b.about}. Você tem {amount(b.now, b)}.
+    </p>
+    <Tiers badge={b} tiers={b.tiers} />
+  </BadgeTile>
+);
 
 export function Tiers({ badge: b, tiers }: { badge: Pick<Tile, "icon" | "tone" | "level" | "one" | "many">; tiers: { goal: number; name: string }[] }) {
   return (

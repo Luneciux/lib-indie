@@ -126,12 +126,12 @@ export const ofWork = (work: Work) => or(eq(quizResult.key, quizKey(work)), like
 // ---- Trilha e platina ----
 
 type Trail = Work & { chapters: number; names: string[]; done: number };
-export type Answered = { key: string; answers: number[]; questions: QuizQuestion[]; day?: string };
+export type Answered = { key: string; answers: number[]; questions: QuizQuestion[] };
 
 /** Os quizzes que uma pessoa respondeu. */
-export const answeredBy = (db: Db, ids: string[]): Promise<(Answered & { userId: string; day: string })[]> =>
+export const answeredBy = (db: Db, ids: string[]): Promise<(Answered & { userId: string })[]> =>
   db
-    .select({ userId: quizResult.userId, day: quizResult.day, key: quizResult.key, answers: quizResult.answers, questions: bookQuiz.questions })
+    .select({ userId: quizResult.userId, key: quizResult.key, answers: quizResult.answers, questions: bookQuiz.questions })
     .from(quizResult)
     .innerJoin(bookQuiz, eq(bookQuiz.key, quizResult.key))
     .where(inArray(quizResult.userId, ids));
@@ -172,11 +172,11 @@ export const quizProgress = async (db: Db, userId: string, trail: Trail, read: b
   return trailQuizzes(trail, answered, free(userId), read);
 };
 
-/** Quantos livros cada pessoa platinou. read diz os títulos que ela já leu. Com until, como estava no fim daquele dia. */
-export async function platinums(db: Db, answered: (Answered & { userId: string })[], read: (userId: string) => Set<string>, until?: string) {
+/** Quantos livros cada pessoa platinou. read diz os títulos que ela já leu. */
+export async function platinums(db: Db, answered: (Answered & { userId: string })[], read: (userId: string) => Set<string>) {
   const ids = [...new Set(answered.map((a) => a.userId))];
   if (!ids.length) return [];
-  const since = sql<number>`coalesce((select sum(c.chapters) from ${checkin} c where c.user_id = ${readingGoal.userId} and c.book_id = ${readingGoal.bookId} and c.created_at >= ${readingGoal.createdAt} ${until ? sql`and c.day <= ${until}` : sql``}), 0)`.mapWith(Number);
+  const since = sql<number>`coalesce((select sum(c.chapters) from ${checkin} c where c.user_id = ${readingGoal.userId} and c.book_id = ${readingGoal.bookId} and c.created_at >= ${readingGoal.createdAt}), 0)`.mapWith(Number);
   const [goals, free] = await Promise.all([
     db
       .select({ goal: readingGoal, since, title: book.title, author: book.author })

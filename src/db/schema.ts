@@ -993,7 +993,7 @@ export const pageTiming = pgTable(
   (t) => [index("page_timing_user_idx").on(t.userId, t.bookId), check("page_timing_amounts", sql`${t.seconds} > 0 and ${t.pages} > 0`)],
 );
 
-/** Badges do ano que a própria pessoa marcou como feitas (year-badges.ts). As que o app percebe sozinho não entram aqui. */
+/** Badges que a própria pessoa marcou como feitas (todo-badges.ts). year é o ano em que valeu, porque feriado conta uma vez por ano. As que o app percebe sozinho não entram aqui. */
 export const yearMark = pgTable(
   "year_mark",
   {
