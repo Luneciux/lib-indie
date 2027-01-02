@@ -399,6 +399,7 @@ function receiptSlide(books: RetroBook[], period: Period, name: string, pages: n
         ctx.lineTo(x + (i + 0.5) * tooth, y - 14);
         ctx.lineTo(x + (i + 1) * tooth, y);
       }
+      ctx.lineTo(x + w, y + height);
       for (let i = teeth; i > 0; i--) {
         ctx.lineTo(x + (i - 0.5) * tooth, y + height + 14);
         ctx.lineTo(x + (i - 1) * tooth, y + height);
