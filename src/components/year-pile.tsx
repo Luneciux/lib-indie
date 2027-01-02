@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { likeThing, thickness } from "@/lib/home-cards";
+import { likeThing, thickness } from "@/lib/retro";
 import type { Pile } from "@/lib/retro-books";
 
 const TONES = ["coral", "sky", "yellow", "lilac", "leaf", "pink"];

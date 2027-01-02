@@ -2,8 +2,10 @@ import { backgroundOf, coverColumn, drawContent, HEIGHT, WIDTH, type Arts, type 
 import type { RetroBook } from "./retro";
 
 const FPS = 30;
-/** Quanto cada imagem fica, em milissegundos. Com sete, o vídeo fica bem abaixo do minuto que um story aceita. */
+/** Quanto cada imagem fica, em milissegundos. Com muitas, um pouco menos: um story aceita até um minuto. */
 const HOLD = 4300;
+const LONGEST = 58_500;
+const holdOf = (slides: number) => Math.min(HOLD, Math.floor((LONGEST - INTRO) / slides));
 /** No começo só as capas passam, e depois o título entra. */
 const INTRO = 1300;
 const LEAVE = 380;
@@ -28,7 +30,7 @@ export async function videoSize() {
 
 type Input = { slides: Slide[]; books: RetroBook[]; look: Look; font: string; arts: Arts };
 
-export const videoLength = (slides: number) => INTRO + slides * HOLD;
+export const videoLength = (slides: number) => INTRO + slides * holdOf(slides);
 
 const smooth = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
@@ -37,6 +39,7 @@ const smooth = (t: number) => {
 
 /** Devolve quem desenha o vídeo em qualquer instante, em milissegundos. */
 function director({ slides, books, look, font, arts }: Input) {
+  const hold = holdOf(slides.length);
   const width = Math.round((WIDTH - GAP * (COLUMNS + 1)) / COLUMNS);
   const pool = books.filter((b) => arts.has(b.id));
   const shown = pool.length ? pool : books;
@@ -48,14 +51,14 @@ function director({ slides, books, look, font, arts }: Input) {
   const held = { index: -1 };
 
   return (ctx: CanvasRenderingContext2D, time: number) => {
-    const index = Math.min(slides.length - 1, Math.max(0, Math.floor((time - INTRO) / HOLD)));
-    const since = time - INTRO - index * HOLD;
+    const index = Math.min(slides.length - 1, Math.max(0, Math.floor((time - INTRO) / hold)));
+    const since = time - INTRO - index * hold;
     const last = index === slides.length - 1;
     ctx.globalAlpha = 1;
     ctx.fillStyle = backgroundOf(look, index);
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     // A cor da próxima chega enquanto esta sai.
-    const leaving = last ? 0 : smooth((since - (HOLD - LEAVE)) / LEAVE);
+    const leaving = last ? 0 : smooth((since - (hold - LEAVE)) / LEAVE);
     if (leaving) {
       ctx.globalAlpha = leaving;
       ctx.fillStyle = backgroundOf(look, index + 1);

@@ -1,16 +1,16 @@
 import { findBook, WHOLE, type Box } from "./cover-trim";
 import { coverSrc } from "./covers";
-import { periodName, type Period, type RetroBook, type Summary } from "./retro";
+import type { RetroBook } from "./retro";
 import { formatScore } from "./review-score";
 
 /** O tamanho dos stories do Instagram. */
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 export const EDGE = 90;
-const INNER = WIDTH - EDGE * 2;
+export const INNER = WIDTH - EDGE * 2;
 /** Em cima e embaixo o Instagram põe o nome da conta e a caixa de resposta. */
-const TOP = 270;
-const BOTTOM = 1580;
+export const TOP = 270;
+export const BOTTOM = 1580;
 
 export type Look = "noite" | "claro" | "cor";
 export const LOOKS: { value: Look; label: string }[] = [
@@ -19,7 +19,10 @@ export const LOOKS: { value: Look; label: string }[] = [
   { value: "claro", label: "Claro" },
 ];
 const TONES = ["#ffc629", "#5cc8ff", "#ff8a5c", "#8ddb7a", "#ff9ec4", "#c9a2ff"];
-const DARK = "#17171a";
+export const DARK = "#17171a";
+
+/** As cores das badges no tema escuro, que aparecem bem em cima de qualquer foto. */
+export const BADGE_TONES: Record<string, string> = { main: "#ff6a3d", yellow: "#ffc629", sky: "#5cc8ff", coral: "#ff8a5c", leaf: "#8ddb7a", pink: "#ff9ec4", lilac: "#c9a2ff" };
 
 type Paint = { bg: string; ink: string; soft: string; wash: string; tone: (i: number) => string; onTone: string };
 export function paintOf(look: Look, slide: number): Paint {
@@ -156,6 +159,26 @@ export class Pen {
     this.text(label, right - w / 2, middle - size * 0.47, { size, weight: 750, color: this.paint.onTone, align: "center" });
   }
 
+  /** O círculo de uma badge, com o nível em uma bolinha a partir do segundo. */
+  medal(badge: { icon: string; level: number }, cx: number, cy: number, r: number, back: string, front: string, bubble = { back: "#fff", front: DARK }) {
+    const { ctx } = this;
+    this.box(cx - r, cy - r, r * 2, r * 2, r, back);
+    ctx.save();
+    const scale = (r * 2 * 0.56) / 24;
+    ctx.translate(cx - 12 * scale, cy - 12 * scale);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = front;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.stroke(new Path2D(badge.icon));
+    ctx.restore();
+    if (badge.level < 2) return;
+    const b = r * 0.34;
+    const [x, y] = [cx + r * 0.74, cy + r * 0.74];
+    this.box(x - b, y - b, b * 2, b * 2, b, bubble.back);
+    this.text(String(badge.level), x, y - b * 0.55, { size: b * 1.2, weight: 750, color: bubble.front, align: "center" });
+  }
+
   /** Capa com centro em cx, cy. Sem imagem, desenha uma com título e autor. */
   cover(b: RetroBook, cx: number, cy: number, w: number, turn = 0) {
     const { ctx } = this;
@@ -228,158 +251,7 @@ export class Pen {
   }
 }
 
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`;
-
-export type Slide = { key: string; alt: string; draw: (pen: Pen) => void };
-type Input = { summary: Summary; period: Period; name: string; /** Só com a conta de quase todos os livros. */ pages: number | null };
-
-/** As imagens que fazem sentido para o que a pessoa leu. A de resumo sempre fecha. */
-export function slidesOf({ summary, period, name, pages }: Input): Slide[] {
-  const { books, ranked, genres, authors, topAuthor } = summary;
-  const { lines } = periodName(period);
-  const total = plural(books.length, "livro", "livros");
-  const read = books.length === 1 ? "livro lido" : "livros lidos";
-  const withCover = [...books].sort((a, b) => Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl)));
-  const stars = [...ranked, ...withCover.filter((b) => b.score === null)];
-  const facts = [
-    pages ? `cerca de ${pages.toLocaleString("pt-BR")} páginas` : "",
-    authors ? plural(authors, "autor", "autores") : "",
-    genres.length > 1 ? plural(genres.length, "gênero", "gêneros") : "",
-  ].filter(Boolean);
-  const best = ranked[0];
-
-  const slides: (Slide | false | undefined)[] = [
-    {
-      key: "abertura",
-      alt: `${lines.join(" ")}, por ${name}`,
-      draw: (p) => {
-        p.enter(0, () => p.text(name, EDGE, TOP, { size: 46, weight: 600, color: p.paint.soft }));
-        p.enter(1, () => p.text(lines[0], EDGE, 370, { size: 120, weight: 750 }));
-        const size = p.sizeFor(lines[1], INNER, 370, 800);
-        p.enter(2, () => p.text(lines[1], EDGE - size * 0.03, 505, { size, weight: 800, color: p.paint.tone(0), width: WIDTH }));
-        p.enter(3, () => p.text(lines[2], EDGE, 505 + size * 0.95, { size: 120, weight: 750 }));
-        p.fan(stars, 1290, 380, 4);
-      },
-    },
-    {
-      key: "numero",
-      alt: `${plural(books.length, read, read)}${facts.length ? `: ${facts.join(", ")}` : ""}`,
-      draw: (p) => {
-        // O número sobe contando.
-        const n = Math.max(1, Math.round(books.length * p.progress(2)));
-        p.enter(0, () => p.text(n.toLocaleString("pt-BR"), EDGE - 12, TOP, { size: 330, weight: 800, color: p.paint.tone(0) }));
-        p.enter(1, () => p.text(read, EDGE, 580, { size: 92, weight: 750 }));
-        facts.forEach((f, i) => p.enter(2 + i, () => p.text(f, EDGE, 700 + i * 58, { size: 44, weight: 500, color: p.paint.soft })));
-        const y = 730 + facts.length * 58;
-        p.wall(withCover, y, BOTTOM - y, 5);
-      },
-    },
-    best && {
-      key: "favorito",
-      alt: `Meu favorito: ${best.title}, de ${best.author || "autor desconhecido"}, nota ${formatScore(best.score!)}`,
-      draw: (p) => {
-        p.enter(0, () => p.text("Meu favorito", WIDTH / 2, TOP, { size: 96, weight: 750, align: "center" }));
-        p.enter(1, () => {
-          p.ctx.fillStyle = p.paint.tone(0);
-          p.ctx.beginPath();
-          p.ctx.arc(WIDTH / 2, 800, 400, 0, Math.PI * 2);
-          p.ctx.fill();
-        });
-        p.enter(2, () => p.cover(best, WIDTH / 2, 800, 500, -3));
-        const end = { y: 1255 };
-        p.enter(4, () => {
-          end.y = p.text(best.title, WIDTH / 2, 1255, { size: 72, weight: 750, align: "center", lines: 2 });
-        });
-        p.enter(5, () => p.text(best.author, WIDTH / 2, end.y + 12, { size: 46, weight: 500, color: p.paint.soft, align: "center" }));
-        p.enter(6, () => {
-          p.style(60, 750);
-          const w = Math.max(114, p.ctx.measureText(formatScore(best.score!)).width + 66);
-          p.score(best.score!, WIDTH / 2 + w / 2, end.y + 145, 60);
-        });
-      },
-    },
-    ranked.length >= 3 && {
-      key: "ranking",
-      alt: `Minhas melhores leituras: ${ranked.slice(0, 5).map((b) => `${b.title}, nota ${formatScore(b.score!)}`).join("; ")}`,
-      draw: (p) => {
-        const top = ranked.slice(0, 5);
-        p.enter(0, () => p.text("Minhas melhores leituras", EDGE, TOP, { size: 96, weight: 750, lines: 2, leading: 1.05 }));
-        const [start, step] = [540, 208];
-        top.forEach((b, i) =>
-          p.enter(1 + i * 1.3, () => {
-            const middle = start + i * step + step / 2;
-            p.text(String(i + 1), EDGE + 30, middle - 38, { size: 80, weight: 800, color: p.paint.tone(0), align: "center" });
-            p.cover(b, EDGE + 160, middle, 118);
-            p.style(44, 700);
-            const width = INNER - 250 - 150;
-            const rows = p.wrap(b.title, width, 2).length;
-            const y = middle - (rows * 50 + 44) / 2;
-            p.text(b.title, EDGE + 250, y, { size: 44, weight: 700, width, lines: 2 });
-            p.text(b.author, EDGE + 250, y + rows * 50 + 6, { size: 34, weight: 450, color: p.paint.soft, width });
-            p.score(b.score!, WIDTH - EDGE, middle, 46);
-          }),
-        );
-      },
-    },
-    genres.length >= 2 && {
-      key: "generos",
-      alt: `O que eu mais li: ${genres.slice(0, 5).map((g) => `${g.name}, ${g.n}`).join("; ")}`,
-      draw: (p) => {
-        const top = genres.slice(0, 5);
-        p.enter(0, () => p.text("O que eu mais li", EDGE, TOP, { size: 96, weight: 750, lines: 2 }));
-        const step = Math.min(220, (BOTTOM - 480) / top.length);
-        top.forEach((g, i) => {
-          const y = 480 + i * step;
-          p.enter(1 + i, () => {
-            p.text(g.name, EDGE, y, { size: 52, weight: 700, width: INNER - 120 });
-            p.text(String(g.n), WIDTH - EDGE, y, { size: 52, weight: 700, color: p.paint.soft, align: "right" });
-            p.box(EDGE, y + 76, INNER, 64, 32, p.paint.wash);
-            p.box(EDGE, y + 76, Math.max(64, INNER * (g.n / top[0]!.n) * p.progress(3 + i)), 64, 32, p.paint.tone(i));
-          });
-        });
-      },
-    },
-    topAuthor !== null && {
-      key: "autor",
-      alt: `Quem mais me acompanhou: ${topAuthor.name}, ${plural(topAuthor.n, "livro", "livros")}`,
-      draw: (p) => {
-        p.enter(0, () => p.text("Quem mais me acompanhou", EDGE, TOP, { size: 60, weight: 600, color: p.paint.soft }));
-        const end = { y: 380 };
-        p.enter(1, () => {
-          end.y = p.text(topAuthor.name, EDGE, 370, { size: 140, weight: 800, color: p.paint.tone(0), lines: 3, leading: 1.02 });
-        });
-        p.enter(2, () => p.text(plural(topAuthor.n, "livro", "livros"), EDGE, end.y + 25, { size: 72, weight: 700 }));
-        p.fan(topAuthor.books, 1230, 380, 3);
-      },
-    },
-    {
-      key: "resumo",
-      alt: `Resumo: ${lines.join(" ")}, ${total}${best ? `, favorito ${best.title}` : ""}`,
-      draw: (p) => {
-        p.enter(0, () => p.text(lines.join(" "), EDGE, TOP - 10, { size: p.sizeFor(lines.join(" "), INNER, 92, 800), weight: 800 }));
-        p.enter(1, () => p.text(name, EDGE, 375, { size: 42, weight: 500, color: p.paint.soft }));
-        const rows = [
-          [total, "Eu li"],
-          pages && [`cerca de ${pages.toLocaleString("pt-BR")}`, "Páginas"],
-          best && [best.title, "Favorito"],
-          genres[0] && [genres[0].name, "Gênero"],
-          topAuthor && [topAuthor.name, "Autor"],
-        ].filter((r): r is [string, string] => Boolean(r));
-        const height = rows.length * 92 + 50;
-        p.wall(stars, 450, BOTTOM - height - 40 - 450, 2, 12);
-        p.enter(7, () => {
-          p.box(EDGE, BOTTOM - height, INNER, height, 44, p.paint.wash);
-          rows.forEach(([value, label], i) => {
-            const y = BOTTOM - height + 50 + i * 92;
-            p.text(label, EDGE + 45, y + 6, { size: 36, weight: 500, color: p.paint.soft });
-            p.text(value, WIDTH - EDGE - 45, y, { size: 44, weight: 700, align: "right", width: INNER - 290 });
-          });
-        });
-      },
-    },
-  ];
-  return slides.filter((s): s is Slide => Boolean(s));
-}
+export type Slide = { key: string; /** O nome na lista de partes. */ label: string; alt: string; draw: (pen: Pen) => void };
 
 /** A cor de fundo da imagem, para o resto da tela continuar igual. */
 export const backgroundOf = (look: Look, index: number) => paintOf(look, index).bg;

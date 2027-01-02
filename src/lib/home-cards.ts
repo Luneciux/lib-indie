@@ -85,17 +85,3 @@ export function weave<A, B>(cards: A[], books: B[]): (A | B)[] {
   }
   return out;
 }
-
-/** Um livro de 300 páginas tem perto de 2 cm. */
-export const thickness = (pages: number) => Math.max(0.5, pages / 150);
-
-const THINGS: [cm: number, name: string][] = [
-  [9, "uma caneca"], [15, "uma nota de dinheiro"], [18, "um lápis novo"], [22, "uma bola de futebol"], [30, "uma régua"], [45, "um gato sentado"], [75, "uma mesa"], [100, "uma criança de quatro anos"], [170, "uma pessoa"], [210, "uma porta"], [440, "uma girafa"],
-];
-
-/** "quase uma régua", com a coisa mais próxima. Pilha baixa demais não se compara a nada. */
-export function likeThing(cm: number) {
-  const [size, name] = THINGS.reduce((best, t) => (Math.abs(t[0] - cm) < Math.abs(best[0] - cm) ? t : best));
-  if (cm < 7) return null;
-  return cm < size * 0.95 ? `quase ${name}` : cm > size * 1.05 ? `mais que ${name}` : `a altura de ${name}`;
-}

@@ -4,7 +4,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
-import { favoriteCard, likeThing, raffleCard, streakCard, todayCard, weave } from "@/lib/home-cards";
+import { favoriteCard, raffleCard, streakCard, todayCard, weave } from "@/lib/home-cards";
+import { likeThing } from "@/lib/retro";
 import * as lib from "@/lib/library";
 import type { PlanView } from "@/lib/roadmaps";
 

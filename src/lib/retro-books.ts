@@ -5,7 +5,7 @@ import { pagesKey, storedPages } from "./book-pages";
 import { today } from "./dates";
 import { getShelf, UserError } from "./library";
 import { setRead } from "./reading";
-import { booksIn, firstPeriod, monthsOf, periodsOf, YEARS_BACK, type RetroBook } from "./retro";
+import { booksIn, firstPeriod, monthsOf, periodsOf, USUAL_PAGES, YEARS_BACK, type RetroBook } from "./retro";
 import { formatScore } from "./review-score";
 import { groupWorks } from "./title";
 
@@ -44,8 +44,11 @@ async function getWorks(db: Db, userId: string) {
         author: copies[0]!.author,
         coverUrl: covered?.coverUrl ?? null,
         genre: copies.find((c) => c.genre)?.genre ?? "",
+        themes: [...new Set(copies.flatMap((c) => c.themes))],
+        pages: null,
         score: rated?.score ?? null,
         months: counted.length || said.some((s) => s.wasRead) ? monthsOf(counted, said) : [],
+        dated: [...new Set(counted.filter((d) => !d.marked).map((d) => d.month))],
         hidden: copies.some((c) => c.privacy === "escondido" || c.houseOnly),
       } satisfies RetroBook,
     };
@@ -53,8 +56,11 @@ async function getWorks(db: Db, userId: string) {
 }
 
 /** O que já li, uma vez por obra, sem o que ficou fora das métricas. */
-export const getRetroBooks = async (db: Db, userId: string): Promise<RetroBook[]> =>
-  (await getWorks(db, userId)).filter((w) => w.done.length && w.counts).map((w) => w.book);
+export async function getRetroBooks(db: Db, userId: string): Promise<RetroBook[]> {
+  const works = (await getWorks(db, userId)).filter((w) => w.done.length && w.counts);
+  const known = await storedPages(db, works.flatMap((w) => w.keys));
+  return works.map((w) => ({ ...w.book, pages: w.keys.map((k) => known.get(pagesKey(k))?.count).find(Boolean) ?? null }));
+}
 
 /** A estante para dizer o que li no ano. Os que estou lendo sem ter terminado ficam de fora. */
 export async function getYearShelf(db: Db, userId: string, year: number) {
@@ -84,9 +90,6 @@ export async function saveYear(db: Db, userId: string, year: number, picked: str
     await tx.insert(readYear).values(answers.map((w) => ({ userId, bookId: w.book.id, year, wasRead: isIn(w) })));
   });
 }
-
-/** Páginas de um livro que nenhum catálogo soube dizer. */
-const USUAL_PAGES = 250;
 
 export type Pile = { year: string; books: { id: string; title: string; author: string; pages: number }[]; pages: number; /** Algum livro entrou com o tamanho comum. */ guessed: boolean };
 
