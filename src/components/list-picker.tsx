@@ -94,12 +94,14 @@ export function ListPicker({ books, sources, back, all, askCounts, add }: Props)
             {error}
           </p>
         )}
-        <button type="button" className="button main" disabled={pending} onClick={() => save(false)}>
-          {pending ? "Salvando…" : chosen.size === 1 ? "Não, só marcar como lido" : "Não, só marcar como lidos"}
-        </button>
-        <button type="button" className="button quiet" disabled={pending} onClick={() => save(true)}>
-          Sim, contar
-        </button>
+        <div className="choices">
+          <button type="button" className="button main" disabled={pending} onClick={() => save(false)}>
+            {pending ? "Salvando…" : "Não, só marcar"}
+          </button>
+          <button type="button" className="button quiet" disabled={pending} onClick={() => save(true)}>
+            Sim, contar
+          </button>
+        </div>
         <p className="hint">Dá para mudar depois, no menu de cada livro.</p>
         <button type="button" className="button quiet small" disabled={pending} onClick={() => setAsking(false)}>
           Voltar para a escolha

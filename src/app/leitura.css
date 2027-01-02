@@ -193,8 +193,7 @@ body:has(.focus) { background: #0f0f11; }
 .pomodoro .focus-time { font-size: clamp(3rem, 16vw, 4.6rem); }
 .focus > a.link { justify-self: center; color: var(--soft); }
 /* Os ícones do livro descem juntos quando não cabem ao lado dos botões. */
-.actions .tools { display: flex; gap: .6rem; margin-inline: auto; }
-@media (min-width: 56rem) { .actions .tools { margin-inline: 0; } }
+.actions .tools { display: flex; gap: .6rem; }
 .chapter small { display: block; font-size: .82rem; font-weight: 400; color: var(--soft); }
 .quiz-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 1.1rem; }
 .quiz-card > div { display: grid; gap: .5rem; justify-items: start; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { finishReading, markRead } from "@/app/actions";
 import { ActionForm } from "./action-form";
 import { Sheet } from "./sheet";
@@ -8,10 +8,9 @@ import { Sheet } from "./sheet";
 /** O que são as métricas, antes de perguntar se a leitura entra nelas. */
 export function MetricsNote({ many = 1 }: { many?: number }) {
   return (
-    <>
-      <p>As métricas são os números da sua leitura: badges, nível e retrospectiva.</p>
-      <p>{many === 1 ? "O livro aparece em Já li de qualquer jeito. Se você só quer deixar marcado que já leu, responda não, e as suas badges ficam como estão." : "Os livros aparecem em Já li de qualquer jeito. Se você só quer deixar marcado que já leu, responda não, e as suas badges ficam como estão."}</p>
-    </>
+    <p>
+      Métricas são as suas badges, o nível e a retrospectiva. {many === 1 ? "O livro fica" : "Os livros ficam"} em Já li dos dois jeitos.
+    </p>
   );
 }
 
@@ -26,30 +25,57 @@ export function MarkRead({ bookId }: { bookId: string }) {
   );
 }
 
+const Arrow = () => (
+  <svg viewBox="0 0 24 24" aria-hidden>
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+
 function Steps({ bookId }: { bookId: string }) {
   const [before, setBefore] = useState(false);
+  const [finish, finishing, pending] = useActionState(finishReading, {});
   if (!before)
     return (
       <>
-        <p>Quando você leu?</p>
-        <button type="button" className="button main" onClick={() => setBefore(true)}>
-          Já tinha lido antes
-        </button>
-        <p className="hint">Só marca o livro. O próximo passo pergunta se ele entra nas métricas.</p>
-        <ActionForm action={finishReading} submit="Terminei agora" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId }} />
-        <p className="hint">Conta o dia de hoje, os pontos do livro e as badges.</p>
+        <ul className="menu">
+          <li>
+            <button type="button" disabled={pending} onClick={() => setBefore(true)}>
+              <span>
+                Já tinha lido antes
+                <small>Só marca o livro como lido</small>
+              </span>
+              <Arrow />
+            </button>
+          </li>
+          <li>
+            <form action={finishing}>
+              <input type="hidden" name="bookId" value={bookId} />
+              <button disabled={pending}>
+                <span>
+                  {pending ? "Um instante…" : "Terminei agora"}
+                  <small>Conta o dia de hoje, os pontos e as badges</small>
+                </span>
+                <Arrow />
+              </button>
+            </form>
+          </li>
+        </ul>
+        {finish.error && (
+          <p className="error" role="alert">
+            {finish.error}
+          </p>
+        )}
       </>
     );
   return (
     <>
       <h3>{metricsQuestion()}</h3>
       <MetricsNote />
-      <ActionForm action={markRead} submit="Não, só marcar como lido" pendingLabel="Marcando…" hidden={{ bookId, counts: "nao" }} />
-      <ActionForm action={markRead} submit="Sim, contar" pendingLabel="Marcando…" tone="quiet" hidden={{ bookId, counts: "sim" }} />
+      <div className="choices">
+        <ActionForm action={markRead} submit="Não, só marcar" pendingLabel="Marcando…" hidden={{ bookId, counts: "nao" }} />
+        <ActionForm action={markRead} submit="Sim, contar" pendingLabel="Marcando…" tone="quiet" hidden={{ bookId, counts: "sim" }} />
+      </div>
       <p className="hint">Dá para mudar depois, no menu do livro.</p>
-      <button type="button" className="button quiet small" onClick={() => setBefore(false)}>
-        Voltar
-      </button>
     </>
   );
 }
