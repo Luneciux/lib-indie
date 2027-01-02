@@ -147,6 +147,36 @@ export const TODO_GROUPS: { id: string; title: string; tone: string; /** Quantas
     ],
   },
   {
+    id: "musica", title: "De música", tone: "lilac", tiers: [1, 3, 7],
+    items: [
+      { id: "virou-musica", name: "Virou música", about: "Ouça uma música inspirada em um livro", icon: "M3 5h9v15H5a2 2 0 0 1-2-2zM16 17V6l5-1.5v3L16 9M12 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0" },
+      { id: "letra-poema", name: "Letra ou poema?", about: "Leia a letra de uma música em voz alta, como se fosse um poema", icon: "M8 11V6a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8M8 8h3M8 11h3" },
+      { id: "vida-de-musico", name: "Bastidores do show", about: "Leia a biografia de um músico ou de uma banda", icon: "M12 3l2 4.5 5 .5-3.7 3.3 1 5L12 13.8 7.7 16.3l1-5L5 8l5-.5zM4 20h16" },
+      { id: "refrao", name: "Refrão próprio", about: "Escreva um refrão sobre o livro que você está lendo", icon: "M3 20l1-4L15 5l3 3L7 19zM13 7l3 3M20 20v-7l-2 1M16 20a2 2 0 1 0 4 0 2 2 0 0 0-4 0" },
+      { id: "disco-inteiro", name: "Lado A, lado B", about: "Leia ouvindo um disco inteiro, da primeira à última faixa", icon: "M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0M9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0M12 12h.01M6 12a6 6 0 0 1 6-6M18 12a6 6 0 0 1-6 6" },
+      { id: "instrumental", name: "Sem letra, só leitura", about: "Leia um capítulo ouvindo música instrumental", icon: "M3 5h18v14H3zM7.5 12v7M12 12v7M16.5 12v7M6 5v7h3V5M10.5 5v7h3V5M15 5v7h3V5" },
+      { id: "musica-tema", name: "Música-tema", about: "Escolha uma música para um personagem e explique a alguém", icon: "M4 9a4 4 0 1 0 8 0 4 4 0 0 0-8 0M2 21c0-4 2-6 6-6s6 2 6 6M18 12V4l3 1.5M14.5 12a1.8 1.8 0 1 0 3.5 0 1.8 1.8 0 0 0-3.5 0" },
+      { id: "violao", name: "Um acorde, um capítulo", about: "Toque ou cante uma música e leia um capítulo logo depois", icon: "M13 11l6-6M18 3l3 3M14.5 9.5c2 2 .5 3.5-1 4.5-.5 4-3 7-6.5 6.5C3.5 20 3 17 4 15c1-1.8 3-2 5-3 1-1.5 3.5-4.5 5.5-2.5zM8 15l1.5 1.5" },
+      { id: "som-de-epoca", name: "Som de época", about: "Leia ouvindo música do tempo em que a história se passa", icon: "M4 15h12v6H4zM10 15v-3c-5 0-6-4-6-8 3 3 8 3 13 0 0 5-2 8-7 8M16 18h4v-3" },
+      { id: "chiclete", name: "Música chiclete", about: "Leia um capítulo com uma música grudada na cabeça", icon: "M9 21v-3H7a2 2 0 0 1-2-2v-2l-2-1 2-3a7 7 0 1 1 11 6v5M11 13V7l4-1v6M8.5 13a1.3 1.3 0 1 0 2.5 0 1.3 1.3 0 0 0-2.5 0" },
+    ],
+  },
+  {
+    id: "audiobooks", title: "De audiobook", tone: "sky", tiers: [1, 3, 7],
+    items: [
+      { id: "audiobook", name: "Lido com os ouvidos", about: "Ouça um audiobook até o fim", tiers: [1, 5, 12], unit: "livro", icon: "M4 17v-4a8 8 0 0 1 16 0v4M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1zM10 14v3M12 12v7M14 14v3" },
+      { id: "louca", name: "Pia cheia, ouvido ocupado", about: "Ouça um audiobook enquanto lava a louça", icon: "M3 12h18l-2 8H5zM8 12V7a3 3 0 0 1 6 0v1M12.5 8h3M9 16h.01M12 17h.01M15 15.5h.01M14 10.5v.01" },
+      { id: "engarrafamento", name: "Engarrafamento bom", about: "Ouça um audiobook no trânsito", icon: "M3 17v-4l2-1 2-5h10l2 5 2 1v4zM6 12h12M6.5 17v2.5M17.5 17v2.5M7 14.5h.01M17 14.5h.01M10 14.5h4" },
+      { id: "caminhada", name: "Cada passo, uma linha", about: "Ouça um audiobook caminhando, correndo ou pedalando", icon: "M3 18v-8l4 1 3-4 3 4c1 2 3 3 6 3a2 2 0 0 1 2 2v2zM3 18v2h18v-2M11 11l2-1.5M13 13l2-1.5" },
+      { id: "acelerado", name: "Modo esquilo", about: "Ouça um capítulo na velocidade 1,5 ou mais", icon: "M3 6l8 6-8 6zM12 6l8 6-8 6z" },
+      { id: "voz-do-autor", name: "Na voz de quem escreveu", about: "Ouça um livro narrado pelo próprio autor", icon: "M4 20 14 6c2-3 5-3 7-3 0 3-1 5-3 7l-7 5H8M4 20l5-7M14 18c1-1 1-2 0-3M17 20c2-2 2-5 0-7" },
+      { id: "fone-dividido", name: "Um fone para cada um", about: "Ouça um capítulo junto com alguém", icon: "M4 6a2 2 0 1 1 4 0v4a2 2 0 0 1-4 0zM16 6a2 2 0 1 1 4 0v4a2 2 0 0 1-4 0zM6 12c0 4 6 2 6 6M18 12c0 4-6 2-6 6M12 18v3" },
+      { id: "olho-e-ouvido", name: "Olho e ouvido", about: "Acompanhe no livro o que o audiobook narra", icon: "M2 9c3-4 9-4 12 0-3 4-9 4-12 0zM7 9h2M17 13c2-2 5 0 4 2.5-.6 1.5-2 1.5-2 3A1.8 1.8 0 0 1 15.5 19M4 16h7M4 19h7" },
+      { id: "onde-parei", name: "Onde eu parei?", about: "Pegue no sono ouvindo um audiobook e volte o capítulo", icon: "M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M10 10h4l-4 4.5h4" },
+      { id: "estudio-caseiro", name: "Estúdio caseiro", about: "Grave um capítulo na sua voz e mande para alguém ouvir", icon: "M9 11V5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6M3 8v5M21 8v5" },
+    ],
+  },
+  {
     id: "casal", title: "De casal", tone: "pink", tiers: [1, 3, 7],
     items: [
       { id: "buque", name: "Buquê de livros", about: "Dê um buquê de livros a quem você ama", icon: "M12 21 7 12h10zM8 15h8M5 4h5v8H6zM10 3h4v9h-4zM14 4h5l-1 8h-4" },

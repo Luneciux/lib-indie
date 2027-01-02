@@ -28,7 +28,7 @@ test("nenhuma badge repete nome, id ou desenho", () => {
   for (const key of ["id", "name", "icon"] as const) expect(new Set(TODOS.map((t) => t[key])).size).toBe(TODOS.length);
   // O check-in guarda só o id, e a tela de compartilhar também acha por ele.
   expect(new Set([...TODOS, ...BADGES].map((b) => b.id)).size).toBe(TODOS.length + BADGES.length);
-  expect(TODOS.length + BADGES.length).toBe(250);
+  expect(TODOS.length + BADGES.length).toBe(270);
 });
 
 test("a pessoa marca cada vez que faz, o nível sobe, e ela muda ou desfaz uma vez", async () => {
