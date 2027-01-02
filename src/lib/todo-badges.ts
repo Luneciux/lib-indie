@@ -19,6 +19,8 @@ type Todo = {
   name: string;
   about: string;
   icon: string;
+  /** O livro de onde saiu a ideia. */
+  from?: string;
   /** O que o app conta sozinho. Sem isto, só a pessoa pode marcar. */
   auto?: keyof TodoCounts;
   /** Quantas vezes para cada nível, quando não são as do grupo. */
@@ -84,6 +86,61 @@ export const TODO_GROUPS: { id: string; title: string; tone: string; /** Quantas
       { id: "natal", name: "Natal com capa e lombada", about: "Leia um livro de Natal no Natal, na véspera ou no dia", on: "12-24", icon: "M12 3l4.5 6H14l4 5h-3l4 4.5H5L9 14H6l4-5H7.5zM12 18.5V22" },
       { id: "ultima-pagina", name: "Apaga a luz do ano", about: "Leia na última semana do ano", on: "12-26", icon: "M9 17h6M10 20h4M8 14a5.5 5.5 0 1 1 8 0v0M4 4l16 16" },
       { id: "aniversario", name: "Parabéns pra mim", about: "Leia no dia do seu aniversário", yearly: true, icon: "M4 13h16v7H4zM4 16.5c2.5 2 5.5-2 8 0s5.5-2 8 0M12 13V9M12 6.5V5" },
+    ],
+  },
+  {
+    id: "historias", title: "Saídas dos livros", tone: "yellow", tiers: [1, 3, 7],
+    items: [
+      { id: "guarda-roupa", name: "Casacos de pele", about: "Leia dentro de um guarda-roupa", from: "O Leão, a Feiticeira e o Guarda-Roupa, de C. S. Lewis", icon: "M5 3h14v16H5zM12 3v16M10 10v2M14 10v2M7 19v2M17 19v2" },
+      { id: "segundo-cafe", name: "Segundo café da manhã", about: "Leia tomando um segundo café da manhã", from: "O Hobbit, de J. R. R. Tolkien", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 3c-2 5-2 13 0 18M15.5 12h.01M5 21h14" },
+      { id: "embaixo-da-escada", name: "Quarto embaixo da escada", about: "Leia embaixo de uma escada", from: "Harry Potter e a Pedra Filosofal, de J. K. Rowling", icon: "M3 20h18V4h-4v4h-4v4H9v4H5v4M13 20v-4h4v4" },
+      { id: "por-do-sol", name: "Mais um pôr do sol", about: "Leia vendo o pôr do sol e mude a cadeira de lugar para ver mais um pouco", from: "O Pequeno Príncipe, de Antoine de Saint-Exupéry", icon: "M3 16h18M7 16a5 5 0 0 1 10 0M12 4v4M9.5 6L12 8.5 14.5 6M9 19.5h6" },
+      { id: "cha-maluco", name: "Chá maluco", about: "Leia tomando chá em um horário que não faz sentido", from: "Alice no País das Maravilhas, de Lewis Carroll", icon: "M7 15V5h10v10M4 15h16M7 11.5h10M14 8h1.5M8 19h8" },
+      { id: "laranja-lima", name: "Conversa com a laranjeira", about: "Leia em voz alta para uma árvore", from: "O Meu Pé de Laranja Lima, de José Mauro de Vasconcelos", icon: "M12 21v-7M12 14a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11M10 7.5h.01M13.5 9.5h.01M17 18h3M18.5 16.5v3" },
+      { id: "bolinho", name: "Bolinho de chuva", about: "Leia comendo bolinho de chuva", from: "Reinações de Narizinho, de Monteiro Lobato", icon: "M3 15h18c-1 3.5-4 5-9 5s-8-1.5-9-5M8 15a3 3 0 0 1 0-5.5M7 10a3 3 0 0 1 5.5-2 3 3 0 0 1 4.5 3M16 15a3 3 0 0 0 1-4M12 12h.01" },
+      { id: "moinho", name: "Gigantes à vista", about: "Leia na frente de um ventilador e chame ele de gigante", from: "Dom Quixote, de Miguel de Cervantes", icon: "M10 21l1-10h2l1 10zM12 9L6 3M12 9l6-6M12 9l-6 6M12 9l6 6" },
+      { id: "ilha-deserta", name: "Ilha deserta", about: "Passe uma tarde lendo sem falar com ninguém", from: "Robinson Crusoé, de Daniel Defoe", icon: "M4 19c2-4 14-4 16 0M12 16c0-4 0-6 1-9M13 7c-2-3-5-3-7-1M13 7c2-3 5-3 7-1M13 7c-3 0-4 2-4 4M13 7c3 0 4 2 4 4" },
+      { id: "mapa-do-tesouro", name: "O X marca o livro", about: "Esconda um livro em casa e faça um mapa para alguém achar", from: "A Ilha do Tesouro, de Robert Louis Stevenson", icon: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM6 9c2 0 2 4 5 4M14.5 11.5l3 3M17.5 11.5l-3 3" },
+      { id: "volta-ao-mundo", name: "Próxima parada", about: "Leia em um meio de transporte em que você nunca leu", from: "A Volta ao Mundo em 80 Dias, de Júlio Verne", icon: "M12 14a6 6 0 1 0-6-6c0 3 3 5 4 7h4c1-2 4-4 4-7M10 18h4v3h-4zM12 2v12" },
+      { id: "elementar", name: "Elementar", about: "Descubra o culpado antes de o livro contar", from: "Um Estudo em Vermelho, de Arthur Conan Doyle", icon: "M4 9h7v3a4 4 0 0 1-7 0zM11 10c3 0 4-1 5-4M8 19c5 1 9-2 9-7M17 6h3M15 3h4" },
+      { id: "retiro-o-que-disse", name: "Retiro o que eu disse", about: "Mude de ideia sobre um livro que você tinha julgado mal", from: "Orgulho e Preconceito, de Jane Austen", icon: "M4 9h12a4 4 0 0 1 0 8H8M4 9l4-4M4 9l4 4M8 21h8" },
+      { id: "grande-irmao", name: "Longe do Grande Irmão", about: "Leia em um lugar sem nenhuma tela nem câmera", from: "1984, de George Orwell", icon: "M3 8l12-3 2 6-12 3zM9 13l1 7M6 20h8M19 9l2-.5M4 4l16 16" },
+      { id: "homem-livro", name: "Livro de cor", about: "Decore um trecho de um livro e recite para alguém", from: "Fahrenheit 451, de Ray Bradbury", icon: "M9 21v-3H6v-4l-2-1 2-3a6.5 6.5 0 1 1 11 4v7M9 8h3v5H9zM12 8h3v5h-3" },
+      { id: "capitu", name: "Traiu ou não traiu?", about: "Discuta com alguém se Capitu traiu Bentinho", from: "Dom Casmurro, de Machado de Assis", icon: "M3 4h11v8H8l-3 3v-3H3zM17 9h4v8h-2v3l-3-3h-6v-2M7 7.5c.5-1.5 3-1 2 .5l-.5.7M8.5 10.2h.01" },
+      { id: "porao", name: "Leitura no porão", about: "Leia no canto mais escondido da casa", from: "A Menina que Roubava Livros, de Markus Zusak", icon: "M4 4h5v4h4v4h4v4h3M12 21h8M14 21v-2M4 12v9M4 15h4" },
+      { id: "so-sei", name: "Só sei que foi assim", about: "Conte a alguém uma história de livro como se tivesse acontecido com você", from: "Auto da Compadecida, de Ariano Suassuna", icon: "M12 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M6 21v-3a6 6 0 0 1 12 0v3M4 10l-2-2M20 10l2-2M3 14H1.5M21 14h1.5" },
+      { id: "peregrino", name: "Fardo nas costas", about: "Leve um livro na mochila em uma caminhada longa e leia no caminho", from: "O Peregrino, de John Bunyan", icon: "M7 9a5 5 0 0 1 10 0v11H7zM10 4.5V3h4v1.5M7 13h10M10 13v3h4v-3M4.5 12v6M19.5 12v6" },
+      { id: "lago-das-aguas", name: "Lugar com nome novo", about: "Dê um nome bonito a um lugar do seu caminho e leia nele", from: "Anne de Green Gables, de L. M. Montgomery", icon: "M12 21V5M12 5h7l2 2.5-2 2.5h-7M12 11H6l-2 2.5L6 16h6M9 21h6" },
+      { id: "bilhete-dourado", name: "Bilhete dourado", about: "Abra um chocolate só quando terminar o capítulo", from: "A Fantástica Fábrica de Chocolate, de Roald Dahl", icon: "M6 3h12v10H6zM10 3v10M14 3v10M6 8h12M5 13l1.5 8h11L19 13l-2.5 1.5L14 13l-2 1.5L10 13l-2.5 1.5z" },
+      { id: "como-o-lar", name: "Não há lugar como o lar", about: "Chegue em casa e leia antes de fazer qualquer outra coisa", from: "O Mágico de Oz, de L. Frank Baum", icon: "M4 15c4 0 6-2 8-6h4l1 6 3 2v2H4zM17 19v2M8 5l.5 1.5L10 7l-1.5.5L8 9l-.5-1.5L6 7l1.5-.5z" },
+      { id: "janela-aberta", name: "Segunda estrela à direita", about: "Leia de noite perto de uma janela aberta", from: "Peter Pan, de J. M. Barrie", icon: "M4 4h16v16H4zM12 4v16M4 12h8M16 7l.7 1.8 1.8.7-1.8.7L16 12l-.7-1.8-1.8-.7 1.8-.7z" },
+      { id: "inseto", name: "Acordei inseto", about: "Passe a manhã na cama, de barriga para cima, lendo", from: "A Metamorfose, de Franz Kafka", icon: "M12 20a5 6 0 0 0 5-6c0-4-2-6-5-6s-5 2-5 6a5 6 0 0 0 5 6M12 8v12M10 8L8 4M14 8l2-4M7 12l-4-2M7 15H3M17 12l4-2M17 15h4" },
+      { id: "cobertor", name: "Escondido no sótão", about: "Leia escondido, enrolado em um cobertor", from: "A História sem Fim, de Michael Ende", icon: "M12 4a4 4 0 0 1 4 4c3 2 5 7 5 12H3c0-5 2-10 5-12a4 4 0 0 1 4-4M9 14h6v4H9zM12 14v4M10.5 8h.01M13.5 8h.01" },
+    ],
+  },
+  {
+    id: "dia-a-dia", title: "Do dia a dia", tone: "coral", tiers: [1, 3, 7],
+    items: [
+      { id: "centrifugando", name: "Centrifugando", about: "Leia enquanto a máquina de lavar faz um ciclo inteiro", icon: "M5 3h14v18H5zM12 18a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9M8 6h.01M11 6h4M8.5 13.5c2-1.5 4 1.5 7 0" },
+      { id: "panela", name: "Não queimou", about: "Leia com a panela no fogo sem queimar a comida", icon: "M4 12h12v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM16 13.5h6M8 9c-1-1.5 1-2 0-4M12 9c-1-1.5 1-2 0-4M6 21.5h8" },
+      { id: "embaixo-da-mesa", name: "Bunker", about: "Leia embaixo de uma mesa", icon: "M3 7h18M5 7v13M19 7v13M9 14h6v5H9zM12 14v5" },
+      { id: "elevador", name: "Sobe ou desce?", about: "Leia no elevador ou na escada do prédio", icon: "M5 3h14v18H5zM12 3v18M7.5 11L8.5 9l1 2M14.5 13l1 2 1-2" },
+      { id: "estacionado", name: "Já estou entrando", about: "Chegue em casa e termine o capítulo dentro do carro parado", icon: "M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v2.5M18 16v2.5M7.5 14h.01M16.5 14h.01" },
+      { id: "ponto", name: "Quase perdi o ponto", about: "Fique tão preso na leitura que quase passou do ponto", icon: "M6 21V3M6 4h9v7H6M9 7.5h3M17 15l4 3-4 3M10 18h11" },
+      { id: "escova", name: "Três minutos de hortelã", about: "Leia enquanto escova os dentes", icon: "M3 17L17 5l2.5 2.5L6 20zM14 7.5l-2-2M16 5.8l-2-2M12 9.3l-2-2M18 14.5v.010M21 17v.010M17.5 19v.010" },
+      { id: "nivel-do-mar", name: "Nível do chão", about: "Leia deitado no chão da sala", icon: "M3 18h18M5.5 15a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M8.5 15H20M8.5 12.5h5l3 2.5M10 8l2-3 2 3" },
+      { id: "acrescimos", name: "Nos acréscimos", about: "Leia no intervalo de um jogo", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 8l3.5 2.5-1.3 4H9.8L8.5 10.5zM12 8V3.5M15.5 10.5l4.5-1.5M14.2 14.5l2.5 4M9.8 14.5l-2.5 4M8.5 10.5L4 9" },
+      { id: "corredor-7", name: "Corredor 7", about: "Leia uma página no corredor do supermercado", icon: "M3 4h2.5l2.5 11h10l2-8H6.5M9 19.5h.01M17 19.5h.01" },
+      { id: "meias", name: "Pé de lá, pé de cá", about: "Leia com uma meia de cada cor", icon: "M5 3h5v9l-3 4a2.5 2.5 0 0 1-4-3l2-3zM14 3h5v9l2 3a2.5 2.5 0 0 1-4 3l-3-4zM5 6.5h5M14 6.5h5M14 9.5h5" },
+      { id: "guarda-chuva", name: "Previsão de capítulo", about: "Leia embaixo de um guarda-chuva aberto", icon: "M3 12a9 8 0 0 1 18 0zM12 12v6.5a2 2 0 0 1-4 0M12 4V2.5" },
+      { id: "livro-na-cara", name: "Caiu na cara", about: "Pegue no sono com o livro na mão ou no rosto", icon: "M4 17h16M7 13a5 5 0 0 1 10 0M5 13l7-4 7 4M15 3h3.5L15 7h3.5M10 4h2L10 6.5h2" },
+      { id: "cafe-na-cama", name: "Café na cama", about: "Leia tomando café da manhã na cama", icon: "M3 20V7M3 17h18v3M21 17v-4H3M10 10h5V7h-5zM15 8h1.5v1H15M8 10h9M12.5 5V3.5" },
+      { id: "flamingo", name: "Flamingo", about: "Leia uma página inteira em um pé só", icon: "M10 21h5M12.5 21v-7M12.5 14l-3 2 2 2M17 11c0 2-2 3-4.5 3S7 13 7 11s3-3 6-2V5.5A2.5 2.5 0 0 0 8 5v2" },
+      { id: "sotaque", name: "Sotaque emprestado", about: "Leia uma página com o sotaque de outro estado", icon: "M5 12a7 7 0 0 1 14 0c0 2-1 4-3 5l-4 4v-4a7 7 0 0 1-7-5M9 10.5c1-1 2-1 3 0s2 1 3 0M9 13.5c1-1 2-1 3 0s2 1 3 0" },
+      { id: "opera", name: "Ópera de banheiro", about: "Cante um parágrafo em vez de ler", icon: "M9 12a4 4 0 1 1 5.5-3.5M9 12l-5 7 1 1 7-5M9 12l3 3M12 15a4 4 0 0 0 2.5-6.5M18 5v6M18 5l3 1M18 11a1.5 1.5 0 1 1-1.5-1.5" },
+      { id: "sussurro", name: "Segredo", about: "Leia uma página inteira sussurrando", icon: "M12 3v9M12 12c-2 0-3 1-3 3v6M12 12h3.5a1.5 1.5 0 0 1 0 3H13M15.5 15a1.5 1.5 0 0 1 0 3H13M15 18a1.5 1.5 0 0 1 0 3H9M5 6c-1 2-1 4 0 6M19 6c1 2 1 4 0 6" },
+      { id: "geladeira", name: "Assalto à geladeira", about: "Leia em pé, comendo alguma coisa na frente da geladeira", icon: "M6 3h12v17H6zM6 10h12M9 6v2M9 12.5v3M8 20v1.5M16 20v1.5" },
+      { id: "um-minutinho", name: "Só um minutinho", about: "Diga que já vai e leia mais uma página inteira", icon: "M8 21c-2-1-4-4-4-6l1.5-.5L8 17V5a1.5 1.5 0 0 1 3 0v6l5 1.5c2 .5 2.5 2 2 4L17 21zM15 4h5M17.5 4v4" },
     ],
   },
   {

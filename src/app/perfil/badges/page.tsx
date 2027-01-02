@@ -3,15 +3,16 @@ import { Pick } from "@/components/pick";
 import { Screen } from "@/components/screen";
 import { TodoTile } from "@/components/todo-badges";
 import { getDb } from "@/db";
+import { POINTS } from "@/lib/badges";
+import { getProgress } from "@/lib/checkins";
 import { formatShortDay } from "@/lib/dates";
 import { requireUser } from "@/lib/session";
 import { TODO_GROUPS } from "@/lib/todo-badges";
-import { getBadges } from "@/lib/todo-marks";
 
 /** Todas as badges em uma lista só, que nunca recomeça: as que crescem com a leitura e as coisas para fazer. */
 export default async function Badges() {
   const user = await requireUser("/perfil/badges");
-  const { growing, todos, won } = await getBadges(getDb(), user.id, { mine: true });
+  const { growing, todos, won } = await getProgress(getDb(), user.id, { mine: true });
   const items = [
     ...growing.map((b) => ({ id: `leitura ${b.id}`, group: "leitura", level: b.level, now: b.now, node: <GrowingTile badge={b} /> })),
     // Os feriados na ordem em que vão chegar.
@@ -31,7 +32,7 @@ export default async function Badges() {
           {done} de {items.length}
         </small>
         <p className="hint">
-          Tudo conta desde sempre, e nada recomeça. Umas o app marca sozinho. Nas outras, toque e diga que fez. Próxima data, {formatShortDay(next.comes!)}: {next.name}.
+          Cada nível dá {POINTS.badge} XP. Umas o app marca sozinho. Nas outras, toque e diga que fez. Próxima data, {formatShortDay(next.comes!)}: {next.name}.
         </p>
       </section>
       <Pick groups={[{ id: "leitura", title: "Da leitura" }, ...TODO_GROUPS.map(({ id, title }) => ({ id, title }))]} items={items} label="Assunto" />

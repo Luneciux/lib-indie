@@ -1,9 +1,8 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, checkin, reading, review, yearMark } from "@/db/schema";
-import { badgesOf, HEAVY, LIGHT, type ReadingStats } from "./badges";
+import { badgesOf, HEAVY, LIGHT, POINTS, type ReadingStats } from "./badges";
 import { pagesKey, storedPages } from "./book-pages";
-import { getStats } from "./checkins";
 import { addDays, dayOf, formatDay, hourOf, today } from "./dates";
 import { clean, UserError } from "./library";
 import { titleKey } from "./title";
@@ -59,14 +58,18 @@ export async function getTodos(db: Db, userId: string, { mine = false } = {}) {
   return todoBadges(counts, mine ? marks : marks.map((m) => ({ ...m, note: "" })), today());
 }
 
-/** Tudo o que é badge. As de empréstimo só vão para a família, que já vê os empréstimos. */
-export async function getBadges(db: Db, userId: string, { mine = false, family = true, stats }: { mine?: boolean; family?: boolean; /** Os números, se quem chama já tem. */ stats?: ReadingStats } = {}) {
-  const [numbers, todos] = await Promise.all([stats ?? getStats(db, userId), getTodos(db, userId, { mine })]);
-  const growing = badgesOf(numbers).filter((b) => family || !b.loans);
-  return { growing, todos, won: [...growing, ...todos].reduce((n, b) => n + b.level, 0) };
+export type BadgeOptions = { mine?: boolean; family?: boolean };
+
+/** Tudo o que é badge, com o XP que elas somam aos números. As de empréstimo só vão para a família: para os outros, nem o XP delas aparece. */
+export async function addBadges(db: Db, userId: string, stats: ReadingStats, { mine = false, family = true }: BadgeOptions = {}) {
+  const todos = await getTodos(db, userId, { mine });
+  const growing = badgesOf(stats).filter((b) => family || !b.loans);
+  const badges = [...growing, ...todos];
+  const won = badges.reduce((n, b) => n + b.level, 0);
+  return { growing, todos, badges, won, xp: stats.points + won * POINTS.badge };
 }
 
-/** Marca mais uma vez, com uma lembrança. */
+/** Marca mais uma vez, com uma lembrança. Devolve o XP que veio se a badge subiu de nível. */
 export async function markTodo(db: Db, userId: string, badge: string, note: string) {
   const todo = TODOS.find((t) => t.id === badge);
   if (!todo || !canMark(todo)) throw new UserError("Essa badge o app marca sozinho.");
@@ -76,6 +79,8 @@ export async function markTodo(db: Db, userId: string, badge: string, note: stri
   if (year === null) throw new UserError(todo.on ? `Essa é para ${formatDay(nextDay(todo.on, addDays(day, 1)))}. Volte no dia ou depois.` : "Essa você já fez neste ano.");
   const key = nextKey(badge, marks.filter((m) => m.year === year).map((m) => m.key));
   await db.insert(yearMark).values({ userId, year, badge: key, day, note: clean(note, MAX_NOTE) }).onConflictDoNothing();
+  const now = (await getTodos(db, userId)).find((t) => t.id === badge)!;
+  return now.tiers.includes(now.now) ? POINTS.badge : 0;
 }
 
 const theMark = (userId: string, key: string, year: number) => and(eq(yearMark.userId, userId), eq(yearMark.year, year), eq(yearMark.badge, key));

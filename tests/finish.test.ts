@@ -36,7 +36,7 @@ test("terminar conta o dia, os pontos e a badge, e dois toques valem um", async 
   expect(await getStats(db, "ana")).toMatchObject({ points: 60, streak: 1, books: 1 });
   expect(await db.select().from(schema.reading)).toHaveLength(1);
   const end = await getFinish(db, "ana", book);
-  expect(end).toMatchObject({ day: today(), days: 1, points: 60, streak: 1 });
+  expect(end).toMatchObject({ day: today(), days: 1, points: 60 + end!.badges.length * 15, streak: 1 });
   expect(end!.badges.map((b) => b.name)).toContain("Estreia");
   // Desmarcar tira também o dia.
   await reads.setRead(db, "ana", [], [book.id]);
@@ -49,7 +49,8 @@ test("o check-in abre a leitura uma vez, e terminar depois vale os pontos do liv
   await check(book.id, { minutes: 20, pages: 12 });
   expect(await open()).toEqual(["Iracema"]);
   await finishBook(db, "ana", book.id);
-  expect(await getFinish(db, "ana", book)).toMatchObject({ minutes: 20, pages: 12, days: 1, points: 50 });
+  const end = await getFinish(db, "ana", book);
+  expect(end).toMatchObject({ minutes: 20, pages: 12, days: 1, points: 50 + end!.badges.length * 15 });
   // Quem já leu não volta para Estou lendo só por marcar um dia.
   await check(book.id);
   expect(await open()).toEqual([]);

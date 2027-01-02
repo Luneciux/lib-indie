@@ -1,8 +1,8 @@
 import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import type { Db } from "@/db";
 import { checkin, reading } from "@/db/schema";
-import { badgesOf, newBadges, POINTS, wonByKey } from "./badges";
-import { dayCheckinId, deleteCheckin, FINISHED_NOTE, getStats, getWeek } from "./checkins";
+import { newBadges, POINTS, wonByKey } from "./badges";
+import { dayCheckinId, deleteCheckin, FINISHED_NOTE, getProgress, getWeek } from "./checkins";
 import { dayOf, today } from "./dates";
 import { getBook, UserError } from "./library";
 import { getCopies } from "./reading";
@@ -23,7 +23,7 @@ export async function finishBook(db: Db, userId: string, bookId: string) {
   const ids = (await getCopies(db, userId, book)).map((c) => c.id);
   const mine = and(eq(reading.userId, userId), inArray(reading.bookId, ids));
   const now = new Date();
-  const before = badgesOf(await getStats(db, userId));
+  const before = await getProgress(db, userId);
 
   const closed = await db.update(reading).set({ finishedAt: now }).where(and(mine, isNull(reading.finishedAt))).returning({ bookId: reading.bookId });
   let read = closed[0]?.bookId;
@@ -40,7 +40,7 @@ export async function finishBook(db: Db, userId: string, bookId: string) {
 
   const id = finishCheckinId(userId, read, now);
   await db.insert(checkin).values({ id, userId, bookId: read, day: today(), note: FINISHED_NOTE }).onConflictDoNothing();
-  const won = newBadges(before, badgesOf(await getStats(db, userId)));
+  const won = newBadges(before.badges, (await getProgress(db, userId)).badges);
   if (won.length) await db.update(checkin).set({ won: won.map((b) => b.key) }).where(eq(checkin.id, id));
 }
 
@@ -74,13 +74,14 @@ export async function getFinish(db: Db, userId: string, target: { title: string;
   const mark = logs.find((l) => l.id === id);
   // Para o nível, o mesmo livro conta uma vez.
   const again = ended.length > 1;
+  const badges = (mark?.won ?? []).flatMap(wonByKey);
   return {
     day: to,
     days: new Set(during.map((l) => l.day)).size,
     minutes: sum("minutes"),
     pages: sum("pages"),
     streak: week.streak,
-    points: (again ? 0 : POINTS.book) + (mark && !sameDay.length ? POINTS.day : 0),
-    badges: (mark?.won ?? []).flatMap(wonByKey),
+    points: (again ? 0 : POINTS.book) + (mark && !sameDay.length ? POINTS.day : 0) + badges.length * POINTS.badge,
+    badges,
   };
 }

@@ -9,6 +9,7 @@ import { Cover } from "./cover";
 import { FullStage } from "./full-stage";
 import { RetroVideo } from "./retro-video";
 import { Sheet } from "./sheet";
+import { save, sharesImages } from "@/lib/send-image";
 
 /** O que a pessoa escolheu fica no aparelho, para a próxima vez. */
 function useStored<T>(key: string, initial: T) {
@@ -72,12 +73,6 @@ function usePages(books: RetroBook[]) {
   return counts.length >= books.length * 0.8 ? counts.reduce((a, b) => a + b, 0) : null;
 }
 
-function save(file: File) {
-  const url = URL.createObjectURL(file);
-  Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name: string; month: string; /** Quantos estão como lidos sem ninguém dizer quando. */ unsure: number }) {
   const periods = useMemo(() => periodsOf(books, month), [books, month]);
   const [period, setPeriod] = useState<Period>(() => firstPeriod(periods, month) ?? "tudo");
@@ -108,8 +103,7 @@ export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name
     Promise.all([500, 800].map((w) => document.fonts.load(`${w} 40px ${family}`)))
       .catch(() => {})
       .then(() => setFont(family));
-    const probe = new File([""], "a.jpg", { type: "image/jpeg" });
-    setCanShare(Boolean(navigator.canShare?.({ files: [probe] })));
+    setCanShare(sharesImages());
   }, []);
 
   const loading = useRef(new Map<string, Promise<Art | null>>());

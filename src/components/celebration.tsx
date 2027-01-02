@@ -1,5 +1,6 @@
 import type { CheckinResult } from "@/app/actions";
 import { LevelMedal } from "./level-tile";
+import Link from "next/link";
 import { Medal } from "./medal";
 
 /** O que aparece depois do check-in: a sequência, o XP, o nível novo e as badges que vieram com ele. */
@@ -22,11 +23,14 @@ export function Celebration({ result }: { result: CheckinResult }) {
           <ul className="won">
             {badges.map((b) => (
               <li key={b.id + b.name}>
-                <Medal icon={b.icon} tone={b.tone} />
-                <b>{b.name}</b>
+                <Link href={`/perfil/badges/compartilhar?badge=${b.id}`}>
+                  <Medal icon={b.icon} tone={b.tone} />
+                  <b>{b.name}</b>
+                </Link>
               </li>
             ))}
           </ul>
+          <p className="hint">Toque em uma para compartilhar.</p>
         </>
       )}
     </div>

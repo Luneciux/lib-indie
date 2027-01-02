@@ -23,7 +23,7 @@ import { claimPerson, mergeFamilies as merge, type MergeInput, type MergeTarget 
 import { importBooks, setCopies as copies, type BookFix, type ImportBook } from "@/lib/copies";
 import * as profiles from "@/lib/profile";
 import * as todoMarks from "@/lib/todo-marks";
-import { badgesOf, newBadges, type Won } from "@/lib/badges";
+import { newBadges, type Won } from "@/lib/badges";
 import * as checkins from "@/lib/checkins";
 import * as goals from "@/lib/goals";
 import * as quizzes from "@/lib/quiz";
@@ -910,7 +910,10 @@ export async function deleteEssay(_: Result, form: FormData): Promise<Result> {
 // ---- Badges que a pessoa marca ----
 
 export async function markTodo(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => todoMarks.markTodo(getDb(), userId, field(form, "badge"), field(form, "note")));
+  return run(async (userId) => {
+    const xp = await todoMarks.markTodo(getDb(), userId, field(form, "badge"), field(form, "note"));
+    return { info: xp ? `Feita! +${xp} XP.` : "Feita! Mais um passo para o próximo nível." };
+  });
 }
 
 export async function saveTodoNote(_: Result, form: FormData): Promise<Result> {
@@ -1029,9 +1032,9 @@ export async function removeGoal(_: Result, form: FormData): Promise<Result> {
 export async function answerQuiz(bookId: string, answers: number[], chapter: number): Promise<Result & { badges?: Won[] }> {
   let badges: Won[] = [];
   const result = await run(async (userId) => {
-    const before = badgesOf(await checkins.getStats(getDb(), userId));
+    const before = await checkins.getProgress(getDb(), userId);
     await quizzes.answerQuiz(getDb(), userId, String(bookId), Array.isArray(answers) ? answers.map(Number) : [], Number(chapter));
-    badges = newBadges(before, badgesOf(await checkins.getStats(getDb(), userId)));
+    badges = newBadges(before.badges, (await checkins.getProgress(getDb(), userId)).badges);
   });
   return { ...result, badges };
 }

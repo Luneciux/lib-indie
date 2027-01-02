@@ -2,6 +2,8 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2027-01-01", title: "Sua badge no Instagram, com foto", text: "Ganhou uma badge? Toque nela, ponha uma foto do momento e compartilhe em story ou post.", href: "/perfil/badges" },
+  { day: "2027-01-01", title: "Badges saídas dos livros", text: "Ler dentro de um guarda-roupa, como em Nárnia, chamar o ventilador de gigante, discutir se Capitu traiu. São 60 novas, com as do dia a dia e as que crescem, e agora cada nível de badge dá 15 XP.", href: "/perfil/badges" },
   { day: "2027-01-01", title: "Chame alguém para ler a Bíblia", text: "No fim de Planos, mande o link da leitura cronológica ou da Bíblia toda. A pessoa cria a conta, escolhe o prazo e já começa.", href: "/planos", bible: true },
   { day: "2027-01-01", title: "Badges em uma lista só", text: "Acabou a separação por ano. Todas contam desde sempre e nenhuma volta ao zero em janeiro. O que você já ganhou e marcou continua lá.", href: "/perfil/badges" },
   { day: "2027-01-01", title: "Planos menores no Início", text: "Cada plano virou uma linha, com o que falta ler hoje. Toque para abrir e marcar.", href: "/" },

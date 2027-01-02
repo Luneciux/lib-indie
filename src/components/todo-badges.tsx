@@ -2,7 +2,7 @@ import { markTodo, saveTodoNote, unmarkTodo } from "@/app/actions";
 import { formatDay } from "@/lib/dates";
 import { canMark, type TodoBadge } from "@/lib/todo-badges";
 import { ActionForm } from "./action-form";
-import { amount, BadgeTile, Tiers } from "./badge-grid";
+import { amount, BadgeTile, ShareBadge, Tiers } from "./badge-grid";
 import { Medal } from "./medal";
 
 /** Uma coisa para fazer, com o mesmo desenho das que crescem com a leitura. */
@@ -13,6 +13,7 @@ export function TodoTile({ badge: b }: { badge: TodoBadge }) {
         <p>
           {b.about}. Você tem {amount(b.now, b)}.
         </p>
+        {b.from && <p className="hint">Saiu de {b.from}.</p>}
         {b.comes && <p className="hint">{b.open ? "O dia já chegou. Fez depois dele? Também vale." : `Dá para marcar a partir de ${formatDay(b.comes)}. Se passar do dia, ainda vale.`}</p>}
         {b.yearly && !b.comes && !b.open && <p className="hint">A deste ano você já fez. No próximo ela sobe mais um.</p>}
         {b.auto && <p className="hint">O app conta sozinho{canMark(b) ? ". Se ele não perceber, ou se você fizer depois da data, marque você." : "."}</p>}
@@ -24,6 +25,7 @@ export function TodoTile({ badge: b }: { badge: TodoBadge }) {
             </label>
           </ActionForm>
         )}
+        <ShareBadge badge={b} quiet={b.open} />
         <Tiers badge={b} tiers={b.tiers.map((goal, i) => ({ goal, name: `Nível ${i + 1}` }))} />
         {b.times.length > 0 && (
           <ul className="todo-times">

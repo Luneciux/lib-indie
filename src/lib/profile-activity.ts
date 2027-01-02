@@ -2,9 +2,8 @@ import { and, eq, gte } from "drizzle-orm";
 import type { Db } from "@/db";
 import { book, checkin } from "@/db/schema";
 import { levelOf, POINTS } from "./badges";
-import { getStats, ofBible, type ReadDay } from "./checkins";
+import { getProgress, ofBible, type ReadDay } from "./checkins";
 import { addDays, today } from "./dates";
-import { getBadges } from "./todo-marks";
 
 // O que a pessoa andou lendo, para o perfil dela. Quem chama confere se quem pede pode ver a pessoa.
 
@@ -28,22 +27,22 @@ export async function getDaysByKind(db: Db, userId: string, from: string) {
 /** Nível, sequência, badges e quadradinhos. As badges de empréstimo só vão para a família, que já vê os empréstimos. */
 export async function getActivity(db: Db, id: string, { family = true } = {}) {
   const now = today();
-  const [stats, days] = await Promise.all([
-    getStats(db, id),
+  const [{ stats, growing, todos, won, xp }, days] = await Promise.all([
+    getProgress(db, id, { family }),
     getDaysByKind(db, id, addDays(now, -370)),
   ]);
-  const { growing, todos, won } = await getBadges(db, id, { family, stats });
   const [day, goal, chapter] = [stats.days * POINTS.day, stats.goals * POINTS.goal, stats.chapters * POINTS.chapter];
   return {
     today: now,
-    level: levelOf(stats.points),
-    points: stats.points,
+    level: levelOf(xp),
+    points: xp,
     /** De onde veio o XP. */
     xp: [
       { label: "Dia lido", each: POINTS.day, sum: day },
       { label: "Meta do dia batida", each: POINTS.goal, sum: goal },
       { label: "Capítulo marcado", each: POINTS.chapter, sum: chapter },
       { label: "Livro terminado", each: POINTS.book, sum: stats.points - day - goal - chapter },
+      { label: "Nível de badge", each: POINTS.badge, sum: won * POINTS.badge },
     ],
     streak: stats.streak,
     best: stats.best,

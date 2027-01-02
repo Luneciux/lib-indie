@@ -6,8 +6,9 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
 import { BADGES } from "@/lib/badges";
+import { getProgress } from "@/lib/checkins";
 import { canMark, feastDay, TODOS } from "@/lib/todo-badges";
-import { getBadges, getTodos, markTodo, saveTodoNote, unmarkTodo } from "@/lib/todo-marks";
+import { getTodos, markTodo, saveTodoNote, unmarkTodo } from "@/lib/todo-marks";
 
 let db: Db;
 const at = (day: string) => new Date(`${day}T15:00:00Z`);
@@ -24,11 +25,18 @@ const done = async (who: string) => (await getTodos(db, who)).filter((b) => b.le
 
 test("nenhuma badge repete nome, id ou desenho", () => {
   for (const key of ["id", "name", "icon"] as const) expect(new Set(TODOS.map((t) => t[key])).size).toBe(TODOS.length);
-  expect(TODOS.length + BADGES.length).toBe(145);
+  // O check-in guarda só o id, e a tela de compartilhar também acha por ele.
+  expect(new Set([...TODOS, ...BADGES].map((b) => b.id)).size).toBe(TODOS.length + BADGES.length);
+  expect(TODOS.length + BADGES.length).toBe(205);
 });
 
 test("a pessoa marca cada vez que faz, o nível sobe, e ela muda ou desfaz uma vez", async () => {
-  await markTodo(db, "ana", "cafeteria", "  No centro ");
+  // Só o que sobe de nível dá XP.
+  const { xp } = await getProgress(db, "ana");
+  expect(await markTodo(db, "ana", "cafeteria", "  No centro ")).toBe(15);
+  expect((await getProgress(db, "ana")).xp).toBe(xp + 15);
+  expect(await markTodo(db, "ana", "guarda-roupa", "")).toBe(15);
+  expect(await markTodo(db, "ana", "guarda-roupa", "")).toBe(0);
   const mine = async () => (await getTodos(db, "ana", { mine: true })).find((b) => b.id === "cafeteria")!;
   expect(await mine()).toMatchObject({ now: 1, level: 1, next: 5, times: [{ key: "cafeteria", day: "2027-02-10", note: "No centro" }] });
   for (let i = 0; i < 4; i++) await markTodo(db, "ana", "cafeteria", "");
@@ -36,7 +44,7 @@ test("a pessoa marca cada vez que faz, o nível sobe, e ela muda ou desfaz uma v
   await saveTodoNote(db, "ana", "cafeteria:3", "Com a Bia", 2027);
   expect((await mine()).times.map((t) => t.note)).toEqual(["No centro", "", "Com a Bia", "", ""]);
   // Quem visita vê a badge, sem a lembrança.
-  expect(JSON.stringify(await getBadges(db, "ana"))).not.toContain("centro");
+  expect(JSON.stringify(await getProgress(db, "ana"))).not.toContain("centro");
   expect(await done("bia")).toEqual([]);
   await unmarkTodo(db, "bia", "cafeteria", 2027);
   await unmarkTodo(db, "ana", "cafeteria", 2027);

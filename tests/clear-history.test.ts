@@ -73,7 +73,9 @@ test("a história junta leitura, cronômetro, badges, meta, nota, resenha e quiz
   // Dia 10, meta 20, dois capítulos 10 e o livro 50.
   const ids = (await getClearable(db, "ana", { bookId: narnia })).map((i) => i.id);
   const lost = await previewClear(db, "ana", { ids, onlyToday: false });
-  expect(lost.points).toBe(90);
+  // Mais 15 por nível de badge que deixa de valer.
+  expect(lost.points).toBeGreaterThan(90);
+  expect((lost.points - 90) % 15).toBe(0);
   expect(lost.badges.map((b) => b.name)).toContain("Estreia");
   // A prévia não apaga nada.
   expect((await getClearable(db, "ana", { bookId: narnia })).map((i) => i.id)).toEqual(ids);

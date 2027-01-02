@@ -59,7 +59,8 @@ test("o check-in soma uma vez, mesmo mandado de novo", async () => {
   await check("ana", { yesterday: true });
   const id = crypto.randomUUID();
   const first = await check("ana", { id, minutes: 60 });
-  expect(first).toMatchObject({ streak: 2, points: 10 });
+  // Cada badge ganha soma 15 aos 10 do dia.
+  expect(first).toMatchObject({ streak: 2, points: 10 + first.badges.length * 15 });
   expect(first.badges.map((b) => b.name)).toContain("Aquecimento");
   expect(await check("ana", { id, minutes: 60 })).toMatchObject({ streak: 2, points: 0, badges: [] });
   expect(await c.getStats(db, "ana")).toMatchObject({ minutes: 60, days: 2 });
@@ -77,10 +78,14 @@ test("a meta do dia vale uma vez, e apagar o check-in desfaz o progresso", async
   const bookId = await add("ana", "Duna");
   await saveGoal(db, "ana", bookId, goal);
   expect((await reads.getReadingNow(db, "ana")).map((r) => r.bookId)).toEqual([bookId]);
-  expect(await check("ana", { bookId, chapters: 1 })).toMatchObject({ goalMet: false, points: 15 });
+  const reading = async (input: Parameters<typeof check>[1]) => {
+    const { goalMet, points, badges } = await check("ana", input);
+    return { goalMet, points: points - badges.length * 15 };
+  };
+  expect(await reading({ bookId, chapters: 1 })).toEqual({ goalMet: false, points: 15 });
   const id = crypto.randomUUID();
-  expect(await check("ana", { id, bookId, chapters: 1 })).toMatchObject({ goalMet: true, points: 25 });
-  expect(await check("ana", { bookId, chapters: 1 })).toMatchObject({ goalMet: false, points: 5 });
+  expect(await reading({ id, bookId, chapters: 1 })).toEqual({ goalMet: true, points: 25 });
+  expect(await reading({ bookId, chapters: 1 })).toEqual({ goalMet: false, points: 5 });
   expect(await getGoal(db, "ana", bookId)).toMatchObject({ done: 3, today: 3 });
   await c.deleteCheckin(db, "ana", id);
   expect(await getGoal(db, "ana", bookId)).toMatchObject({ done: 2, today: 2 });

@@ -1,4 +1,5 @@
 import { addDays } from "./dates";
+import { TODOS, type TodoBadge } from "./todo-badges";
 
 // As badges saem dos números de leitura, sem nada guardado: quem já leu ganha na hora.
 
@@ -89,10 +90,35 @@ export type ReadingStats = {
   /** Livros próprios na estante. */
   shelf: number;
   wishes: number;
+  /** Dias com leitura antes das 8h e depois das 20h. */
+  dawnToDusk: number;
+  /** Check-ins na hora do dia mais comum. */
+  sameHour: number;
+  monthsFinished: number;
+  /** Dias com cem páginas ou mais. */
+  bigDays: number;
+  sameGenre: number;
+  /** Letras diferentes no começo dos títulos lidos. */
+  letters: number;
+  /** Livros com seis palavras ou mais no título. */
+  longTitles: number;
+  /** Livros com número no título. */
+  numbered: number;
+  goalStreak: number;
+  /** Horas no livro em que passou mais tempo. */
+  oneBookHours: number;
+  /** Notas diferentes que já deu. */
+  scores: number;
+  longNotes: number;
+  /** Blocos no dia em que fez mais. */
+  blocksInDay: number;
+  wednesdays: number;
+  /** Dias em que terminou dois livros ou mais. */
+  doubles: number;
 };
 
 /** O que vale ponto. As metas pesam mais que o tamanho da leitura, para o nível servir para todo mundo. */
-export const POINTS = { day: 10, goal: 20, chapter: 5, book: 50 };
+export const POINTS = { day: 10, goal: 20, chapter: 5, book: 50, /** Cada nível de cada badge. Só conta no nível da pessoa, nunca em uma disputa. */ badge: 15 };
 export const pointsOf = (n: { days: number; goals: number; chapters: number; books: number }) =>
   n.days * POINTS.day + n.goals * POINTS.goal + n.chapters * POINTS.chapter + n.books * POINTS.book;
 
@@ -450,6 +476,96 @@ export const BADGES: Kind[] = [
     value: (s) => s.wishes,
     tiers: [[5, "Só olhando"], [25, "Um dia eu leio"], [100, "Precisa de outra vida"]],
   },
+  {
+    id: "sol-a-sol", label: "De sol a sol", about: "Leia antes das 8h e depois das 20h no mesmo dia", tone: "yellow", one: "dia", many: "dias",
+    icon: "M3 12h18M8 12a4 4 0 0 1 8 0M12 3v2M5.5 5.5L7 7M18.5 5.5L17 7M14 16a4 4 0 1 0 2 5 3.5 3.5 0 0 1-2-5",
+    value: (s) => s.dawnToDusk,
+    tiers: [[1, "Abriu e fechou o dia"], [7, "Turno dobrado"], [30, "Sem hora para parar"]],
+  },
+  {
+    id: "pontualidade", label: "Hora marcada", about: "Faça check-in muitas vezes na mesma hora do dia", tone: "sky", one: "vez na mesma hora", many: "vezes na mesma hora",
+    icon: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 9v4h3M4 6l3-3M20 6l-3-3M7 19l-2 2M17 19l2 2",
+    value: (s) => s.sameHour,
+    tiers: [[5, "Virou costume"], [20, "Dá para acertar o relógio"], [60, "Relojoeiro"]],
+  },
+  {
+    id: "assinatura", label: "Assinatura mensal", about: "Termine livros em meses diferentes", tone: "leaf", one: "mês", many: "meses",
+    icon: "M4 5h16v15H4zM4 9.5h16M8 3v4M16 3v4M8 13h8v4H8zM12 13v4",
+    value: (s) => s.monthsFinished,
+    tiers: [[3, "Três parcelas"], [6, "Meio ano em dia"], [12, "Assinante fiel"], [24, "Sócio fundador"]],
+  },
+  {
+    id: "centena", label: "Clube da centena", about: "Leia 100 páginas ou mais em um dia", tone: "pink", one: "dia", many: "dias",
+    icon: "M4 9l2-1.5V16M11 7.5c-3 0-3 8.5 0 8.5s3-8.5 0-8.5M18 7.5c-3 0-3 8.5 0 8.5s3-8.5 0-8.5M4 19.5h16",
+    value: (s) => s.bigDays,
+    tiers: [[1, "Primeira centena"], [5, "De cem em cem"], [20, "Cem é pouco"]],
+  },
+  {
+    id: "especialista", label: "Especialista", about: "Leia muitos livros do mesmo gênero", tone: "lilac", one: "livro do mesmo gênero", many: "livros do mesmo gênero",
+    icon: "M2 9l10-4 10 4-10 4zM6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6",
+    value: (s) => s.sameGenre,
+    tiers: [[5, "Achou a praia"], [15, "Doutor no assunto"], [40, "Dá aula disso"]],
+  },
+  {
+    id: "alfabeto", label: "De A a Z", about: "Leia livros que começam com letras diferentes", tone: "coral", one: "letra", many: "letras",
+    icon: "M3 18L7 6l4 12M4.5 14h5M14 6h7l-7 12h7",
+    value: (s) => s.letters,
+    tiers: [[5, "Sopa de letrinhas"], [12, "Meio alfabeto"], [18, "Quase o dicionário"], [23, "Só falta o W"]],
+  },
+  {
+    id: "titulo-comprido", label: "Título sem fôlego", about: "Leia livros com seis palavras ou mais no título", tone: "yellow", one: "livro", many: "livros",
+    icon: "M3 8h18M3 12h18M3 16h11M17 16h.01M20 16h.01",
+    value: (s) => s.longTitles,
+    tiers: [[1, "Respira no meio"], [5, "Não cabe na lombada"], [20, "O nome já é um capítulo"]],
+  },
+  {
+    id: "numeros", label: "Contabilidade", about: "Leia livros com número no título", tone: "sky", one: "livro", many: "livros",
+    icon: "M9 4L7 20M17 4l-2 16M4 9h16.5M3.5 15H20",
+    value: (s) => s.numbered,
+    tiers: [[1, "Conta um"], [3, "Conta de somar"], [10, "Tabuada completa"]],
+  },
+  {
+    id: "meta-em-serie", label: "Meta em série", about: "Bata a meta do dia em dias seguidos", tone: "leaf", one: "dia seguido", many: "dias seguidos",
+    icon: "M8 16a5 5 0 1 0 0-10 5 5 0 0 0 0 10M8 11h.01M11 15.5a5 5 0 1 0 2-9.5M16 18a5 5 0 0 0 1-11.5",
+    value: (s) => s.goalStreak,
+    tiers: [[3, "Três de três"], [7, "Semana na mosca"], [30, "Mira perfeita"]],
+  },
+  {
+    id: "morando", label: "Hóspede do livro", about: "Passe muitas horas em um livro só", tone: "coral", one: "hora no mesmo livro", many: "horas no mesmo livro",
+    icon: "M4 5.5C7 4 10 4.5 12 6c2-1.5 5-2 8-.5V19c-3-1.5-6-1-8 .5-2-1.5-5-2-8-.5zM9 16v-4l3-2.5 3 2.5v4M12 16v-2",
+    value: (s) => s.oneBookHours,
+    tiers: [[5, "Fez check-in"], [10, "Desfez a mala"], [25, "Recebe carta lá"]],
+  },
+  {
+    id: "regua", label: "Régua completa", about: "Dê notas diferentes uma da outra", tone: "pink", one: "nota diferente", many: "notas diferentes",
+    icon: "M3 9h18v7H3zM6 9v3M9 9v4M12 9v3M15 9v4M18 9v3",
+    value: (s) => s.scores,
+    tiers: [[3, "Três medidas"], [6, "Régua de escola"], [10, "Trena"]],
+  },
+  {
+    id: "caprichou", label: "Caprichou no recado", about: "Escreva recados com 100 letras ou mais no check-in", tone: "yellow", one: "recado", many: "recados",
+    icon: "M4 4h16v12l-4 4H4zM16 20v-4h4M7.5 8h9M7.5 11.5h9M7.5 15h5",
+    value: (s) => s.longNotes,
+    tiers: [[1, "Passou da margem"], [10, "Precisou de outra folha"], [30, "Virou diário"]],
+  },
+  {
+    id: "tomates", label: "Molho de tomate", about: "Complete muitos blocos de concentração no mesmo dia", tone: "main", one: "bloco no mesmo dia", many: "blocos no mesmo dia",
+    icon: "M12 8c-5-2-8 1-8 5.5S8 21 12 21s8-3 8-7.5S17 6 12 8M12 8V4M12 8L8.5 5.5M12 8l3.5-2.5",
+    value: (s) => s.blocksInDay,
+    tiers: [[2, "Dois tomates"], [4, "Salada"], [8, "Molho para a semana"]],
+  },
+  {
+    id: "quarta", label: "Meio da semana", about: "Leia em quartas-feiras", tone: "lilac", one: "quarta", many: "quartas",
+    icon: "M4 8c0-2 3-4 8-4s8 2 8 4zM4 16h16v1.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM3 12c2-1.5 3 1.5 5 0s3 1.5 5 0 3 1.5 5 0 2 .5 3 0",
+    value: (s) => s.wednesdays,
+    tiers: [[1, "Já é quase sexta"], [10, "Recheio da semana"], [30, "Quarta sagrada"]],
+  },
+  {
+    id: "dobradinha", label: "Dobradinha", about: "Termine dois livros ou mais no mesmo dia", tone: "main", one: "dia", many: "dias",
+    icon: "M4 6h9v13H4zM8 6V3.5h9v13h-4M6.5 12.5l1.5 1.5 3-3",
+    value: (s) => s.doubles,
+    tiers: [[1, "Dois coelhos"], [3, "Liquidação"], [10, "Linha de chegada"]],
+  },
 ];
 
 /** Cada tipo de badge com o nível em que a pessoa está e o que falta para o próximo. */
@@ -466,14 +582,24 @@ export type Won = Pick<Badge, "id" | "icon" | "tone"> & { key: string; name: str
 
 export const wonByKey = (key: string): Won[] => {
   const [id, level] = key.split(":");
+  const at = Number(level) - 1;
   const kind = BADGES.find((b) => b.id === id);
-  const tier = kind?.tiers[Number(level) - 1];
-  return kind && tier ? [{ key, id: kind.id, icon: kind.icon, tone: kind.tone, name: tier[1], why: `${tier[0].toLocaleString("pt-BR")} ${tier[0] === 1 ? kind.one : kind.many}` }] : [];
+  const tier = kind?.tiers[at];
+  if (kind && tier) return [{ key, id: kind.id, icon: kind.icon, tone: kind.tone, name: tier[1], why: `${tier[0].toLocaleString("pt-BR")} ${tier[0] === 1 ? kind.one : kind.many}` }];
+  const todo = TODOS.find((t) => t.id === id);
+  return todo?.tiers[at] ? [{ key, id: todo.id, icon: todo.icon, tone: todo.tone, name: todo.name, why: at ? `nível ${level}` : todo.about.toLowerCase() }] : [];
 };
 
+type Leveled = Pick<Badge | TodoBadge, "id" | "level">;
+
 /** As que apareceram entre um momento e outro. */
-export const newBadges = (before: Badge[], after: Badge[]) =>
-  after.flatMap(({ id, tiers, level }, i) => tiers.slice(before[i]!.level, level).flatMap((_, j) => wonByKey(`${id}:${before[i]!.level + j + 1}`)));
+export const newBadges = (before: Leveled[], after: Leveled[]) => {
+  const had = new Map(before.map((b) => [b.id, b.level]));
+  return after.flatMap(({ id, level }) => {
+    const from = had.get(id) ?? 0;
+    return Array.from({ length: Math.max(0, level - from) }, (_, i) => wonByKey(`${id}:${from + i + 1}`)).flat();
+  });
+};
 
 /** O nível mais alto de cada tipo que a pessoa já ganhou, dos mais difíceis para os mais fáceis. */
-export const bestBadges = (badges: Badge[]) => badges.filter((b) => b.level).sort((a, b) => b.level - a.level).flatMap((b) => wonByKey(`${b.id}:${b.level}`));
+export const bestBadges = (badges: Leveled[]) => badges.filter((b) => b.level).sort((a, b) => b.level - a.level).flatMap((b) => wonByKey(`${b.id}:${b.level}`));

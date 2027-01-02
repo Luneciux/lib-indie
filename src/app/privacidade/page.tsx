@@ -33,7 +33,7 @@ export default function Privacidade() {
         <li>Quem tem conta no app pode achar você pelo nome, pela foto e por parte do e-mail, ou pelo e-mail completo, para convidar ou emprestar um livro.</li>
         <li>Seus planos de leitura e as listas que você cria, só você vê. A lista Quero ler aparece para a sua família e os seus amigos.</li>
         <li>Sua família e seus amigos veem os seus check-ins e, no seu perfil, os seus números de leitura, o seu nível e as suas badges. Quem está em uma disputa com você, mesmo sem ser seu amigo, vê o seu nome, a sua foto, as suas badges e os seus números no período dela. Os capítulos da Bíblia que você marca no dia e as páginas que você anota em um plano entram como check-in. O nome do livro só aparece para quem já podia ver esse livro.</li>
-        <li>As badges que você marca como feitas, a sua família e os seus amigos veem no seu perfil. A lembrança que você escreve em cada uma, só você vê.</li>
+        <li>As badges que você marca como feitas, a sua família e os seus amigos veem no seu perfil. A lembrança que você escreve em cada uma, só você vê. A foto que você põe na imagem para compartilhar não é enviada ao app: a imagem é feita no seu aparelho.</li>
         <li>As perguntas que você escreve para um quiz aparecem, sem o seu nome, para qualquer pessoa do app que leu o mesmo livro.</li>
         <li>Um livro que você marca como escondido, só você vê.</li>
         <li>Cada casa tem uma pessoa responsável. Ela edita a casa, decide quem mora nela, pode tirar você da casa e das famílias em comum, e pode esconder da família um livro de quem mora na casa. Livro escondido assim só aparece para a casa, e o dono dele é avisado na página do livro.</li>

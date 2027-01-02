@@ -8,13 +8,14 @@ import { pagesKey, storedPages } from "./book-pages";
 import { addDays, dayOf, hourOf, today } from "./dates";
 import { clean, getBook, getFriends, getHousehold, getShelf, isUuid, UserError } from "./library";
 import { getGoal, goalToday } from "./goals";
-import { bestMonthOf, fastReads, habitsOf, sameAuthorMost } from "./habits";
+import { bestMonthOf, fastReads, habitsOf, mostAlike, titlesOfAll, sameAuthorMost } from "./habits";
 import { answeredBy, chapterOf, platinums, quizKey } from "./quiz";
 import { perfect, rightOf } from "./quiz-score";
 import { rank } from "./ranking";
 import { openOnCheckin } from "./reading";
 import { cents, cleanRules, countsBibleApart, ESSAY_MIN, RULES, rulesOf, scoreBy, type RuleId } from "./rules";
 import { groupWorks, titleKey } from "./title";
+import { addBadges, type BadgeOptions } from "./todo-marks";
 
 // Check-ins e disputas de leitura. Só existe ranking dentro de uma disputa.
 // Quem é da minha família ou meu amigo vê os meus check-ins. Quem está em uma disputa comigo vê só os números.
@@ -50,7 +51,7 @@ export async function saveCheckin(db: Db, userId: string, input: CheckinInput) {
   const [sameDay] = await db.select({ n: count() }).from(checkin).where(and(eq(checkin.userId, userId), eq(checkin.day, day), ne(checkin.id, input.id)));
   if (sameDay!.n >= MAX_A_DAY) throw new UserError("Esse dia já tem check-ins demais.");
 
-  const before = await getStats(db, userId);
+  const before = await getProgress(db, userId);
   const goalBefore = input.bookId ? await goalToday(db, userId, input.bookId, day) : null;
   const added = await db
     .insert(checkin)
@@ -61,11 +62,11 @@ export async function saveCheckin(db: Db, userId: string, input: CheckinInput) {
   const goal = input.bookId ? await goalToday(db, userId, input.bookId, day) : null;
   const met = goal !== null && goal.today >= goal.perDay;
   if (added.length && met) await db.update(checkin).set({ goalMet: true }).where(eq(checkin.id, input.id));
-  const stats = await getStats(db, userId);
-  const badges = newBadges(badgesOf(before), badgesOf(stats));
+  const now = await getProgress(db, userId);
+  const badges = newBadges(before.badges, now.badges);
   if (added.length && badges.length) await db.update(checkin).set({ won: badges.map((b) => b.key) }).where(eq(checkin.id, input.id));
-  const level = levelOf(stats.points).level;
-  return { streak: stats.streak, badges, points: stats.points - before.points, levelUp: level > levelOf(before.points).level ? level : undefined, goalMet: met && goalBefore!.today < goal.perDay };
+  const level = levelOf(now.xp).level;
+  return { streak: now.stats.streak, badges, points: now.xp - before.xp, levelUp: level > levelOf(before.xp).level ? level : undefined, goalMet: met && goalBefore!.today < goal.perDay };
 }
 
 /** Não dá para marcar mais capítulos do que o livro ainda tem. */
@@ -119,12 +120,19 @@ export const FINISHED_NOTE = "Terminei o livro";
 
 export const getStats = async (db: Db, userId: string) => (await statsOf(db, [userId])).get(userId)!;
 
+/** Os números com todas as badges e o XP, que soma o que elas dão. */
+export async function getProgress(db: Db, userId: string, options?: BadgeOptions) {
+  const stats = await getStats(db, userId);
+  return { stats, ...(await addBadges(db, userId, stats, options)) };
+}
+
 /** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. */
 const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
 
 /** Um livro que levou tantos dias foi lido devagar. */
 const SLOW_DAYS = 60;
 const LONG_ESSAY = 1000;
+const LONG_NOTE = 100;
 
 /** Uma linha só não é resenha: vale a partir de ESSAY_MIN letras. */
 const fullEssay = sql`char_length(${essay.body}) >= ${ESSAY_MIN}`;
@@ -196,6 +204,8 @@ export async function statsOf(db: Db, ids: string[]): Promise<Map<string, Readin
       const sized = (fits: (count: number) => boolean) => works(books.filter((b) => fits(pages.get(pagesKey(b))?.count ?? 0)));
       const works = (all: { title: string }[]) => new Set(all.map((b) => titleKey(b.title))).size;
       const titles = titlesOf(id);
+      /** O dia em que terminou cada obra. */
+      const endDays = [...new Map(ended.map((f) => [titleKey(f.title), dayOf(f.finishedAt)])).values()];
       // O app escreve a nota dos capítulos da Bíblia e a do fim do livro.
       const habits = rows.map((r) => ({ ...r, noted: Boolean(r.note) && r.note !== FINISHED_NOTE && r.id !== dayCheckinId(id, r.day, "biblia") }));
       return [
@@ -233,7 +243,15 @@ export async function statsOf(db: Db, ids: string[]): Promise<Map<string, Readin
           authors: new Set(books.map((b) => titleKey(b.author)).filter(Boolean)).size,
           slow: works(ended.filter((f) => dayOf(f.finishedAt) >= addDays(dayOf(f.startedAt), SLOW_DAYS))),
           rereads: ended.filter((f) => mine(finished).some((e) => titleKey(e.title) === titleKey(f.title) && e.finishedAt < f.finishedAt)).length,
-          bestHarvest: bestMonthOf([...new Map(ended.map((f) => [titleKey(f.title), dayOf(f.finishedAt)])).values()]),
+          bestHarvest: bestMonthOf(endDays),
+          monthsFinished: new Set(endDays.map((d) => d.slice(0, 7))).size,
+          doubles: [...Map.groupBy(endDays, (d) => d).values()].filter((all) => all.length > 1).length,
+          ...titlesOfAll([...new Map(books.map((b) => [titleKey(b.title), b.title])).values()]),
+          sameGenre: mostAlike([...new Map(books.filter((b) => b.genre).map((b) => [titleKey(b.title), b.genre])).values()]),
+          goalStreak: streaks(rows.filter((r) => r.goalMet).map((r) => r.day), today()).best,
+          scores: new Set(scored.flatMap((r) => r.score ?? [])).size,
+          longNotes: habits.filter((h) => h.noted && h.note.length >= LONG_NOTE).length,
+          blocksInDay: Math.max(0, ...[...Map.groupBy(rows, (r) => r.day).values()].map((day) => day.reduce((n, r) => n + r.blocks, 0))),
           longEssays: works(mine(essays).filter((e) => e.size >= LONG_ESSAY)),
           lukewarm: works(scored.filter((r) => r.score !== null && r.score >= 50 && r.score <= 70)),
           shelf: shelves.find((s) => s.userId === id)?.n ?? 0,

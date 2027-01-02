@@ -13,6 +13,9 @@ const AWAY = 7;
 /** Do começo ao fim em até tantos dias. */
 const FAST_DAYS = 3;
 
+/** Quantas vezes aparece o mais repetido. */
+export const mostAlike = (all: (string | number)[]) => Math.max(0, ...[...Map.groupBy(all, (x) => x).values()].map((same) => same.length));
+
 export function habitsOf(logs: Log[]) {
   const days = [...new Set(logs.map((l) => l.day))].sort();
   const read = new Set(days);
@@ -31,6 +34,11 @@ export function habitsOf(logs: Log[]) {
     sleepless: timed.filter((t) => t.hour >= 1 && t.hour < 4).length,
     nightsIn: timed.filter((t) => t.hour >= 19 && [5, 6].includes(weekday(t.day))).length,
     mondays: days.filter((d) => weekday(d) === 1).length,
+    wednesdays: days.filter((d) => weekday(d) === 3).length,
+    dawnToDusk: [...Map.groupBy(timed, (t) => t.day).values()].filter((all) => all.some((t) => t.hour >= 4 && t.hour < 8) && all.some((t) => t.hour >= 20)).length,
+    sameHour: mostAlike(timed.map((t) => t.hour)),
+    bigDays: byDay.filter((day) => day.reduce((n, l) => n + l.pages, 0) >= 100).length,
+    oneBookHours: Math.floor(Math.max(0, ...[...Map.groupBy(logs.filter((l) => l.title), (l) => titleKey(l.title!)).values()].map((all) => all.reduce((n, l) => n + l.minutes, 0))) / 60),
     fullWeeks: days.filter((d) => weekday(d) === 1 && [1, 2, 3, 4, 5, 6].every((n) => read.has(addDays(d, n)))).length,
     bestMonth: bestMonthOf(days),
     longSits: logs.filter((l) => l.minutes >= 60).length,
@@ -44,7 +52,14 @@ export function habitsOf(logs: Log[]) {
 }
 
 /** Quanto deu no mês em que mais aconteceu. */
-export const bestMonthOf = (days: string[]) => Math.max(0, ...[...Map.groupBy(days, (d) => d.slice(0, 7)).values()].map((all) => all.length));
+export const bestMonthOf = (days: string[]) => mostAlike(days.map((d) => d.slice(0, 7)));
+
+/** O que os títulos lidos têm em comum. Recebe cada obra uma vez. */
+export const titlesOfAll = (titles: string[]) => ({
+  letters: new Set(titles.flatMap((t) => titleKey(t).match(/^[a-z]/) ?? [])).size,
+  longTitles: titles.filter((t) => t.trim().split(/\s+/).length >= 6).length,
+  numbered: titles.filter((t) => /\d/.test(t)).length,
+});
 
 /** Livros começados e terminados em poucos dias. Sem check-in com leitura no meio, foi só arrumação da estante. */
 export const fastReads = (finished: Finished[], logs: Log[]) =>

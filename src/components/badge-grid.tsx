@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Badge } from "@/lib/badges";
+import Link from "next/link";
 import { Medal } from "./medal";
 import { Sheet } from "./sheet";
 
@@ -33,9 +34,18 @@ export const GrowingTile = ({ badge: b }: { badge: Badge }) => (
     <p>
       {b.about}. Você tem {amount(b.now, b)}.
     </p>
+    <ShareBadge badge={b} />
     <Tiers badge={b} tiers={b.tiers} />
   </BadgeTile>
 );
+
+/** A imagem com a foto do momento. Só de badge que a pessoa já tem. */
+export const ShareBadge = ({ badge: b, quiet = false }: { badge: Pick<Tile, "id" | "level">; quiet?: boolean }) =>
+  b.level > 0 && (
+    <Link href={`/perfil/badges/compartilhar?badge=${b.id}`} className={quiet ? "button quiet" : "button main"}>
+      Compartilhar no Instagram
+    </Link>
+  );
 
 export function Tiers({ badge: b, tiers }: { badge: Pick<Tile, "icon" | "tone" | "level" | "one" | "many">; tiers: { goal: number; name: string }[] }) {
   return (

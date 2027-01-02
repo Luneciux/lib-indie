@@ -6,7 +6,7 @@ import { formatScore } from "./review-score";
 /** O tamanho dos stories do Instagram. */
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
-const EDGE = 90;
+export const EDGE = 90;
 const INNER = WIDTH - EDGE * 2;
 /** Em cima e embaixo o Instagram põe o nome da conta e a caixa de resposta. */
 const TOP = 270;
@@ -22,7 +22,7 @@ const TONES = ["#ffc629", "#5cc8ff", "#ff8a5c", "#8ddb7a", "#ff9ec4", "#c9a2ff"]
 const DARK = "#17171a";
 
 type Paint = { bg: string; ink: string; soft: string; wash: string; tone: (i: number) => string; onTone: string };
-function paintOf(look: Look, slide: number): Paint {
+export function paintOf(look: Look, slide: number): Paint {
   if (look === "cor") return { bg: TONES[slide % TONES.length]!, ink: DARK, soft: "#17171abf", wash: "#17171a1f", tone: () => DARK, onTone: "#fff" };
   const tone = (i: number) => TONES[(slide + i) % TONES.length]!;
   if (look === "claro") return { bg: "#f6f6f7", ink: DARK, soft: "#64646b", wash: "#e4e4e8", tone, onTone: DARK };
@@ -66,7 +66,7 @@ const STEP = 90;
 const RISE = 620;
 export const DURATION = 2200;
 
-class Pen {
+export class Pen {
   constructor(
     readonly ctx: CanvasRenderingContext2D,
     readonly paint: Paint,

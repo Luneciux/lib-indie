@@ -1,9 +1,9 @@
 import { and, eq, gt, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { bibleRead, bibleStop, book, bookQuiz, checkin, essay, pageTiming, quizResult, reading, readingGoal, readYear, review, reviewAudio, roadmap, roadmapBook, roadmapDay } from "@/db/schema";
-import { badgesOf, bestBadges, wonByKey, type Won } from "./badges";
+import { bestBadges, wonByKey, type Won } from "./badges";
 import { chapterNames } from "./bible";
-import { dayCheckinId, getStats } from "./checkins";
+import { dayCheckinId, getProgress } from "./checkins";
 import { dayOf, today } from "./dates";
 import { UNITS } from "./goals";
 import { getBook, UserError } from "./library";
@@ -19,7 +19,7 @@ import { sameWork } from "./title";
 
 /** Um check-in guarda as badges que vieram com ele. As que não valem mais saem de lá. */
 async function dropLostBadges(db: Db, userId: string) {
-  const level = new Map(badgesOf(await getStats(db, userId)).map((b) => [b.id, b.level]));
+  const level = new Map((await getProgress(db, userId)).badges.map((b) => [b.id, b.level]));
   const rows = await db.select({ id: checkin.id, won: checkin.won }).from(checkin).where(and(eq(checkin.userId, userId), ne(checkin.won, sql`'{}'::text[]`)));
   for (const { id, won } of rows) {
     const kept = won.filter((key) => Number(key.split(":")[1]) <= (level.get(key.split(":")[0]!) ?? 0));
@@ -219,18 +219,18 @@ export type Lost = { points: number; badges: Won[] };
 
 /** O que a pessoa perde se apagar. Apaga, faz a conta e desfaz, tudo na mesma transação. */
 export async function previewClear(db: Db, userId: string, input: ClearInput): Promise<Lost> {
-  const now = await getStats(db, userId);
+  const now = await getProgress(db, userId);
   let then = now;
   const undo = new Error("desfazer");
   try {
     await db.transaction(async (tx) => {
       await wipe(tx, userId, input);
-      then = await getStats(tx, userId);
+      then = await getProgress(tx, userId);
       throw undo;
     });
   } catch (error) {
     if (error !== undo) throw error;
   }
-  const kept = new Set(bestBadges(badgesOf(then)).map((b) => b.key));
-  return { points: Math.max(0, now.points - then.points), badges: bestBadges(badgesOf(now)).filter((b) => !kept.has(b.key)) };
+  const kept = new Set(bestBadges(then.badges).map((b) => b.key));
+  return { points: Math.max(0, now.xp - then.xp), badges: bestBadges(now.badges).filter((b) => !kept.has(b.key)) };
 }
