@@ -387,6 +387,22 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       ),
     });
 
+  // Com quem pegou o livro, não há ação principal: os ícones descem para a linha da leitura.
+  const hasMain = Boolean(myReading) || lentByMe || !loan || canQueue;
+  const tools = (
+    <div className="tools">
+      <Link href={`/leitura/foco?livro=${myReading?.bookId ?? book.id}`} className="round" aria-label="Modo concentração" title="Modo concentração">
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <circle cx="12" cy="13.5" r="7.5" />
+          <path d="M12 9.5v4l2.5 2M9.5 2.8h5" />
+        </svg>
+      </Link>
+      {(iWant || (!iRead && !myReading)) && (
+        <WishButton round book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={iWant} />
+      )}
+    </div>
+  );
+
   return (
     <Screen
       back="/"
@@ -445,42 +461,39 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
         )}
         {book.notes && <p className="notes">{book.notes}</p>}
         <div className="actions">
-          {myReading ? (
-            <Sheet title="Li hoje" trigger="Li hoje" triggerClass="button main">
-              <CheckinForm books={[{ id: myReading.bookId, title: book.title, chapters: goals.some((g) => g.bookId === myReading.bookId && g.chapters > 0) }]} />
-            </Sheet>
-          ) : lentByMe ? (
-            <ActionForm action={returnBook} submit="Voltou para a estante" pendingLabel="Um instante…" hidden={{ bookId: book.id }} />
-          ) : toAsk ? (
-            queued ? (
-              <ActionForm action={leaveQueue} submit="Cancelar pedido" pendingLabel="Cancelando…" tone="quiet" hidden={{ bookId: book.id }} />
+          {hasMain && (
+            <div>
+              {myReading ? (
+                <Sheet title="Li hoje" trigger="Li hoje" triggerClass="button main">
+                  <CheckinForm books={[{ id: myReading.bookId, title: book.title, chapters: goals.some((g) => g.bookId === myReading.bookId && g.chapters > 0) }]} />
+                </Sheet>
+              ) : lentByMe ? (
+                <ActionForm action={returnBook} submit="Voltou para a estante" pendingLabel="Um instante…" hidden={{ bookId: book.id }} />
+              ) : toAsk ? (
+                queued ? (
+                  <ActionForm action={leaveQueue} submit="Cancelar pedido" pendingLabel="Cancelando…" tone="quiet" hidden={{ bookId: book.id }} />
+                ) : (
+                  <ActionForm action={joinQueue} submit="Pedir emprestado" pendingLabel="Pedindo…" hidden={{ bookId: book.id }} />
+                )
+              ) : !loan ? (
+                <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
+                  {lendForm}
+                </Sheet>
+              ) : (
+                canQueue && <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" hidden={{ bookId: book.id }} />
+              )}
+              {tools}
+            </div>
+          )}
+          <div>
+            {myReading ? (
+              <ActionForm action={finishReading} submit="Terminei" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: myReading.bookId }} />
             ) : (
-              <ActionForm action={joinQueue} submit="Pedir emprestado" pendingLabel="Pedindo…" hidden={{ bookId: book.id }} />
-            )
-          ) : !loan ? (
-            <Sheet title="Emprestar" trigger="Emprestar" triggerClass="button main">
-              {lendForm}
-            </Sheet>
-          ) : (
-            canQueue && <ActionForm action={joinQueue} submit="Entrar na fila" pendingLabel="Entrando…" hidden={{ bookId: book.id }} />
-          )}
-          {myReading ? (
-            <ActionForm action={finishReading} submit="Terminei" pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: myReading.bookId }} />
-          ) : (
-            <ActionForm action={startReading} submit={iRead ? "Ler de novo" : "Estou lendo"} pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
-          )}
-          {!iRead && !myReading && <MarkRead bookId={book.id} />}
-          <PdfLink bookId={book.id} />
-          <div className="tools">
-            <Link href={`/leitura/foco?livro=${myReading?.bookId ?? book.id}`} className="round" aria-label="Modo concentração" title="Modo concentração">
-              <svg viewBox="0 0 24 24" aria-hidden>
-                <circle cx="12" cy="13.5" r="7.5" />
-                <path d="M12 9.5v4l2.5 2M9.5 2.8h5" />
-              </svg>
-            </Link>
-            {(iWant || (!iRead && !myReading)) && (
-              <WishButton round book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={iWant} />
+              <ActionForm action={startReading} submit={iRead ? "Ler de novo" : "Estou lendo"} pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
             )}
+            {!iRead && !myReading && <MarkRead bookId={book.id} />}
+            <PdfLink bookId={book.id} />
+            {!hasMain && tools}
           </div>
         </div>
       </section>

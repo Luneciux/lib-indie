@@ -284,9 +284,11 @@ button.row, label.row { cursor: pointer; }
 .book .notes { white-space: pre-wrap; color: var(--ink); }
 .book .chips { justify-content: center; margin-top: .4rem; }
 .book .chips > * { min-height: 2.2rem; display: flex; align-items: center; padding: .1rem .9rem; border: 1px solid var(--glass-line); border-radius: 2rem; background: var(--glass); font-size: .88rem; }
-.actions { display: flex; flex-wrap: wrap; gap: .6rem; width: 100%; margin-top: 1.2rem; }
-.actions > :is(.button, .form) { flex: 1 1 8.5rem; }
-.actions .round { width: 3.25rem; height: 3.25rem; background: var(--wash); }
+.actions { display: grid; gap: .6rem; width: 100%; margin-top: 1.2rem; }
+.actions > div { display: flex; gap: .6rem; }
+.actions > div > :is(.button, .form) { flex: 1 1 0; min-width: 0; }
+.actions .button { min-height: 2.9rem; padding: .3rem 0; font-size: .95rem; }
+.actions .round { flex: none; width: 2.9rem; height: 2.9rem; background: var(--wash); }
 .actions .round[aria-pressed=true] { background: var(--yellow); color: var(--on-block); }
 .file { position: relative; }
 .file input { position: absolute; inset: 0; opacity: 0; min-height: 0 !important; cursor: pointer; }
@@ -466,6 +468,8 @@ body:has(.landing) { background: linear-gradient(var(--wash) 38rem, var(--bg) 38
 .menu :is(a, button) { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 3.6rem; padding: .5rem 0; border: 0; background: none; text-align: left; text-decoration: none; cursor: pointer; }
 .menu span { flex: 1; display: grid; line-height: 1.35; overflow-wrap: anywhere; }
 .menu svg { flex: none; width: 1.1rem; color: var(--soft); }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.choices .button { min-height: 2.9rem; padding: .3rem .2rem; font-size: .95rem; }
 .menu .danger { color: var(--red); }
 input[type=radio] { width: 1.4rem; height: 1.4rem; min-height: 0 !important; margin: 0; accent-color: var(--ink); }
 label.check { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .8rem; min-height: 2.75rem; }
@@ -805,7 +809,7 @@ details.outside { width: 100%; text-align: left; }
   .book > .cover, .book > .cover-button > .cover { border-radius: 1.4rem; }
   .book h1 { margin-top: 0; font-size: 3.2rem; }
   .book .chips { justify-content: flex-start; }
-  .actions > :is(.button, .form) { flex: none; min-width: 11rem; width: auto; }
+  .actions > div > :is(.button, .form) { flex: none; min-width: 10rem; width: auto; }
   /* Botão do tamanho do texto, e não da tela. */
   .card .button:not(.small, dialog *, .queue *, .people *) { width: auto; min-width: 12rem; justify-self: start; }
   .card > .form:has(label):not(dialog *) { max-width: 34rem; }
