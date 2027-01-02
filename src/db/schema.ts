@@ -572,6 +572,8 @@ export const reading = pgTable(
       .references(() => book.id, { onDelete: "cascade" }),
     startedAt: now("started_at"),
     finishedAt: when("finished_at"),
+    /** Falso: a pessoa só marcou que já leu. Aparece como lido e fica fora das badges, do nível, das disputas e da retrospectiva. */
+    counts: boolean("counts").notNull().default(true),
   },
   (t) => [
     index("reading_book_idx").on(t.bookId),

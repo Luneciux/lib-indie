@@ -1,0 +1,1 @@
+ALTER TABLE "reading" ADD COLUMN "counts" boolean DEFAULT true NOT NULL;

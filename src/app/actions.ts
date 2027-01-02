@@ -355,8 +355,8 @@ export async function deleteList(_: Result, form: FormData): Promise<Result> {
   redirect("/listas");
 }
 
-export async function addToList(listId: string, bookIds: string[]): Promise<Result> {
-  return run((userId) => listView.addToList(getDb(), userId, String(listId), bookIds.map(String)));
+export async function addToList(listId: string, bookIds: string[], counts?: boolean): Promise<Result> {
+  return run((userId) => listView.addToList(getDb(), userId, String(listId), bookIds.map(String), counts === true));
 }
 
 export async function removeFromList(listId: string, ids: string[]): Promise<Result> {
@@ -686,9 +686,18 @@ export async function finishReading(_: Result, form: FormData): Promise<Result> 
   redirect(`/livro/${bookId}/fim`);
 }
 
-/** "Li faz tempo", na página do livro: sem festa nem pontos. */
+/** "Já tinha lido", na página do livro: sem festa nem pontos. A pessoa diz se entra nas métricas. */
 export async function markRead(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => reads.setRead(getDb(), userId, [field(form, "bookId")], []));
+  return run((userId) => reads.setRead(getDb(), userId, [field(form, "bookId")], [], field(form, "counts") === "sim"));
+}
+
+/** Muda de ideia sobre a leitura entrar nas métricas. */
+export async function setCounts(_: Result, form: FormData): Promise<Result> {
+  const counts = field(form, "counts") === "sim";
+  return run(async (userId) => {
+    await reads.setCounts(getDb(), userId, field(form, "bookId"), counts);
+    if (!counts) await clearing.dropLostBadges(getDb(), userId);
+  });
 }
 
 /** Marca vários como lidos de uma vez, e desmarca os que saíram. */

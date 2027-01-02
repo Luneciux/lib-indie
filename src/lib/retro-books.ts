@@ -16,17 +16,18 @@ export const thisMonth = () => monthOf(new Date());
 async function getWorks(db: Db, userId: string) {
   const [shelf, readings, reviews, years] = await Promise.all([
     getShelf(db, userId),
-    db.select({ bookId: reading.bookId, start: reading.startedAt, at: reading.finishedAt }).from(reading).where(eq(reading.userId, userId)),
+    db.select({ bookId: reading.bookId, start: reading.startedAt, at: reading.finishedAt, counts: reading.counts }).from(reading).where(eq(reading.userId, userId)),
     db.select({ bookId: review.bookId, score: review.score, at: review.updatedAt }).from(review).where(eq(review.userId, userId)),
     db.select().from(readYear).where(eq(readYear.userId, userId)),
   ]);
   return groupWorks(shelf).map((copies) => {
     const mine = (r: { bookId: string }) => copies.some((c) => c.id === r.bookId);
     const rated = reviews.find(mine);
-    const ended = readings.filter((r) => mine(r) && r.at).map((r) => ({ month: monthOf(r.at!), marked: r.at! <= r.start }));
+    const ended = readings.filter((r) => mine(r) && r.at).map((r) => ({ month: monthOf(r.at!), marked: r.at! <= r.start, counts: r.counts }));
     // Quem avaliou leu, mas o dia da avaliação também não diz quando.
-    const done = ended.length ? ended : rated ? [{ month: monthOf(rated.at), marked: true }] : [];
+    const done = ended.length ? ended : rated ? [{ month: monthOf(rated.at), marked: true, counts: true }] : [];
     const said = years.filter(mine);
+    const counted = done.filter((d) => d.counts);
     // A capa do Google passa pelo app a partir do livro, então o id tem de ser o do dono da capa.
     const covered = copies.find((c) => c.coverUrl);
     return {
@@ -34,6 +35,8 @@ async function getWorks(db: Db, userId: string) {
       keys: copies.map(({ title, author, isbn }) => ({ title, author, isbn })),
       done,
       said,
+      /** Entra na retrospectiva: conta nas métricas, ou a pessoa disse em que ano leu. */
+      counts: counted.length > 0 || said.some((s) => s.wasRead),
       reading: readings.some((r) => mine(r) && !r.at),
       book: {
         id: (covered ?? copies[0]!).id,
@@ -42,16 +45,16 @@ async function getWorks(db: Db, userId: string) {
         coverUrl: covered?.coverUrl ?? null,
         genre: copies.find((c) => c.genre)?.genre ?? "",
         score: rated?.score ?? null,
-        months: done.length ? monthsOf(done, said) : [],
+        months: counted.length || said.some((s) => s.wasRead) ? monthsOf(counted, said) : [],
         hidden: copies.some((c) => c.privacy === "escondido" || c.houseOnly),
       } satisfies RetroBook,
     };
   });
 }
 
-/** O que já li, uma vez por obra. */
+/** O que já li, uma vez por obra, sem o que ficou fora das métricas. */
 export const getRetroBooks = async (db: Db, userId: string): Promise<RetroBook[]> =>
-  (await getWorks(db, userId)).filter((w) => w.done.length).map((w) => w.book);
+  (await getWorks(db, userId)).filter((w) => w.done.length && w.counts).map((w) => w.book);
 
 /** A estante para dizer o que li no ano. Os que estou lendo sem ter terminado ficam de fora. */
 export async function getYearShelf(db: Db, userId: string, year: number) {
@@ -65,7 +68,7 @@ export async function getYearShelf(db: Db, userId: string, year: number) {
     });
 }
 
-/** Guarda o que li no ano: os escolhidos sim, e os outros que já li não. Escolher um que não estava lido marca como lido. */
+/** Guarda o que li no ano: os escolhidos sim, e os outros que já li não. Escolher um que não estava lido marca como lido: entra na retrospectiva pelo ano, e não nas badges. */
 export async function saveYear(db: Db, userId: string, year: number, picked: string[]) {
   const now = Number(thisMonth().slice(0, 4));
   if (!Number.isInteger(year) || year < now - YEARS_BACK || year > now) throw new UserError("Ano inválido.");
@@ -73,7 +76,7 @@ export async function saveYear(db: Db, userId: string, year: number, picked: str
   const works = await getWorks(db, userId);
   const isIn = (w: (typeof works)[number]) => w.copies.some((id) => chosen.has(id));
   const fresh = works.filter((w) => !w.done.length && !w.reading && isIn(w));
-  if (fresh.length) await setRead(db, userId, fresh.map((w) => w.book.id), []);
+  if (fresh.length) await setRead(db, userId, fresh.map((w) => w.book.id), [], false);
   const answers = [...works.filter((w) => w.done.length), ...fresh];
   if (!answers.length) return;
   await db.transaction(async (tx) => {
@@ -108,7 +111,7 @@ const face = ({ id, title, author, coverUrl }: RetroBook) => ({ id, title, autho
 
 /** O que a tela inicial mostra do que já li: o cartão da retrospectiva, a pilha do ano e uma lembrança. Os escondidos não contam. */
 export async function getHomeBooks(db: Db, userId: string) {
-  const works = (await getWorks(db, userId)).filter((w) => w.done.length && !w.book.hidden);
+  const works = (await getWorks(db, userId)).filter((w) => w.done.length && w.counts && !w.book.hidden);
   const books = works.map((w) => w.book);
   const found = firstPeriod(periodsOf(books, thisMonth()), thisMonth());
   const year = found === "tudo" ? null : found;

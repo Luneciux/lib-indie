@@ -19,7 +19,7 @@ export function YearPicker({ year, books }: { year: number; books: Item[] }) {
   const found = books.filter((b) => titleKey(b.title + b.author).includes(wanted));
   const groups = [
     { name: "Já li", books: found.filter((b) => b.read), hint: "" },
-    { name: "Ainda não marcados como lidos", books: found.filter((b) => !b.read), hint: "Escolher um destes também marca como lido." },
+    { name: "Ainda não marcados como lidos", books: found.filter((b) => !b.read), hint: "Escolher um destes também marca como lido. Ele entra na retrospectiva, mas não nas badges." },
   ];
 
   const flip = (id: string) => {

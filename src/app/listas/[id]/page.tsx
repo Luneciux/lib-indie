@@ -152,7 +152,7 @@ export default async function Lista({ params, searchParams }: { params: Promise<
           </Link>
         )
       ) : list.others.length > 0 ? (
-        <ListPicker add={addToList.bind(null, id)} books={list.others} sources={await getSources(getDb(), user.id, list.others, id)} all={id === "ja-li"} />
+        <ListPicker add={addToList.bind(null, id)} books={list.others} sources={await getSources(getDb(), user.id, list.others, id)} all={id === "ja-li"} askCounts={id === "ja-li"} />
       ) : null}
       {count > 0 && NOTES[id] && <p className="hint">{NOTES[id]}</p>}
     </Screen>

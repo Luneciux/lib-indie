@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import type { Source } from "@/lib/list-sources";
 import { titleKey } from "@/lib/title";
 import { Cover } from "./cover";
+import { MetricsNote, metricsQuestion } from "./mark-read";
 import { useGoBack } from "./way-back";
 
 type Item = { id: string; title: string; author: string; coverUrl: string | null };
@@ -16,18 +17,21 @@ type Props = {
   back?: string;
   /** Dá para marcar a estante toda de uma vez. */
   all?: boolean;
+  /** Já li: antes de salvar, pergunta se as leituras entram nas métricas. */
+  askCounts?: boolean;
   /** Põe os escolhidos na lista. */
-  add: (bookIds: string[]) => Promise<{ error?: string }>;
+  add: (bookIds: string[], counts?: boolean) => Promise<{ error?: string }>;
 };
 
 /** Escolhe vários livros da estante para pôr na lista de uma vez. */
-export function ListPicker({ books, sources, back, all, add }: Props) {
+export function ListPicker({ books, sources, back, all, askCounts, add }: Props) {
   const leave = useGoBack(back ?? "");
   const [query, setQuery] = useState("");
   /** Vazio: a estante toda. */
   const [view, setView] = useState("");
   /** Na ordem em que foram escolhidos. */
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
@@ -69,15 +73,39 @@ export function ListPicker({ books, sources, back, all, add }: Props) {
       </label>
     </li>
   );
-  const save = () =>
+  const save = (counts?: boolean) =>
     start(async () => {
-      const result = await add([...chosen]);
+      const result = await add([...chosen], counts);
       if (result.error) return setError(result.error);
+      setAsking(false);
       setChosen(new Set());
       setQuery("");
       setView("");
       if (back) leave();
     });
+
+  if (asking)
+    return (
+      <section className="card form">
+        <h2>{metricsQuestion(chosen.size)}</h2>
+        <MetricsNote many={chosen.size} />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="button" className="button main" disabled={pending} onClick={() => save(false)}>
+          {pending ? "Salvando…" : chosen.size === 1 ? "Não, só marcar como lido" : "Não, só marcar como lidos"}
+        </button>
+        <button type="button" className="button quiet" disabled={pending} onClick={() => save(true)}>
+          Sim, contar
+        </button>
+        <p className="hint">Dá para mudar depois, no menu de cada livro.</p>
+        <button type="button" className="button quiet small" disabled={pending} onClick={() => setAsking(false)}>
+          Voltar para a escolha
+        </button>
+      </section>
+    );
 
   return (
     <section className="chooser">
@@ -121,7 +149,7 @@ export function ListPicker({ books, sources, back, all, add }: Props) {
             Cancelar
           </button>
         )}
-        <button className="button main" onClick={save} disabled={!chosen.size || pending}>
+        <button className="button main" onClick={() => (askCounts ? setAsking(true) : save())} disabled={!chosen.size || pending}>
           {pending ? "Salvando…" : `Adicionar ${chosen.size || ""}`}
         </button>
       </div>

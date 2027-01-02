@@ -4,13 +4,14 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
-import { getStats, saveCheckin } from "@/lib/checkins";
+import { getProgress, getStats, saveCheckin } from "@/lib/checkins";
 import { today } from "@/lib/dates";
 import { finishBook, getFinish } from "@/lib/finish";
 import { saveGoal } from "@/lib/goals";
 import * as lib from "@/lib/library";
 import { getLoanNotices, joinQueue } from "@/lib/lending";
 import * as reads from "@/lib/reading";
+import { getRetroBooks, saveYear } from "@/lib/retro-books";
 import * as plans from "@/lib/roadmaps";
 import { getShelfItems } from "@/lib/shelf-items";
 import { getWishList, setWish } from "@/lib/wishes";
@@ -100,4 +101,38 @@ test("o dono vê o pedido do amigo mesmo com o livro emprestado, e o que está c
   await joinQueue(db, "caio", book.id);
   expect((await getLoanNotices(db, "ana")).wanted).toMatchObject([{ title: "Pedido", first: "caio", holder: "Zé" }]);
   expect((await getShelfItems(db, "ana")).items[0]).toMatchObject({ withWhom: "Zé", withMe: false });
+});
+
+test("fora das métricas, o livro fica como lido e não conta em nada, até a pessoa mudar de ideia", async () => {
+  const [old, other] = [await add("Antigo"), await add("Outro")];
+  const before = await getProgress(db, "ana");
+  await reads.setRead(db, "ana", [old.id], [], false);
+  await db.insert(schema.review).values({ userId: "ana", bookId: old.id, answers: {}, comment: "Bom" });
+  expect((await reads.getReadShelf(db, "ana")).find((b) => b.id === old.id)).toMatchObject({ read: true });
+  expect(await getStats(db, "ana")).toMatchObject({ books: 0, authors: 0, letters: 0, points: 0, reviews: 1 });
+  await db.delete(schema.review);
+  expect((await getProgress(db, "ana")).xp).toBe(before.xp);
+  expect(await getRetroBooks(db, "ana")).toEqual([]);
+  expect(await reads.getMetrics(db, "ana", [old.id])).toEqual({ read: true, counts: false, finished: false });
+  // Dito o ano, entra na retrospectiva e continua fora das badges.
+  await saveYear(db, "ana", 2025, [old.id]);
+  expect((await getRetroBooks(db, "ana")).map((b) => b.months)).toEqual([["2025"]]);
+  expect((await getStats(db, "ana")).books).toBe(0);
+
+  await reads.setCounts(db, "ana", old.id, true);
+  expect(await getStats(db, "ana")).toMatchObject({ books: 1, points: 0 });
+  await reads.setCounts(db, "ana", old.id, false);
+  expect((await getStats(db, "ana")).books).toBe(0);
+  // Ler de novo e terminar conta, e aí só sai pelo histórico.
+  await reads.startReading(db, "ana", old.id);
+  await new Promise((r) => setTimeout(r, 5));
+  await finishBook(db, "ana", old.id);
+  expect(await getStats(db, "ana")).toMatchObject({ books: 1, points: 60, rereads: 1 });
+  await expect(reads.setCounts(db, "ana", old.id, false)).rejects.toThrow("histórico");
+
+  // O que estava em Estou lendo e foi só marcado também não conta, nem vale pontos.
+  await reads.startReading(db, "ana", other.id);
+  await new Promise((r) => setTimeout(r, 5));
+  await reads.setRead(db, "ana", [other.id], [], false);
+  expect(await getStats(db, "ana")).toMatchObject({ books: 1, points: 60 });
 });

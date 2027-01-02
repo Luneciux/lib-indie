@@ -38,7 +38,7 @@ const openReading = (userId: string, bookId: string) =>
 
 export async function finishReading(db: Db, userId: string, bookId: string) {
   await requireBook(db, userId, bookId);
-  await db.update(reading).set({ finishedAt: new Date() }).where(openReading(userId, bookId));
+  await db.update(reading).set({ finishedAt: new Date(), counts: true }).where(openReading(userId, bookId));
 }
 
 /** O primeiro check-in de um livro que a pessoa nunca marcou põe ele em Estou lendo. Quem relê escolhe "Ler de novo". */
@@ -89,6 +89,20 @@ export async function hasRead(db: Db, userId: string, bookIds: string[]) {
   return found.length > 0;
 }
 
+/** As minhas leituras terminadas destes exemplares: se alguma entra nas métricas, e se alguma foi terminada no app, e não só marcada. */
+export async function getMetrics(db: Db, userId: string, bookIds: string[]) {
+  const ended = await db.select().from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, bookIds), isNotNull(reading.finishedAt)));
+  return { read: ended.length > 0, counts: ended.some((r) => r.counts), finished: ended.some((r) => r.counts && r.finishedAt! > r.startedAt) };
+}
+
+/** Põe nas métricas o que só foi marcado como lido, ou tira. O que foi terminado no app sai pelo histórico, com o dia que marcou. */
+export async function setCounts(db: Db, userId: string, bookId: string, counts: boolean) {
+  const target = await requireBook(db, userId, bookId);
+  const ids = (await getCopies(db, userId, target)).map((c) => c.id);
+  if (!counts && (await getMetrics(db, userId, ids)).finished) throw new UserError("Você terminou este livro pelo app. Para tirar, use Meu histórico com o livro.");
+  await db.update(reading).set({ counts }).where(and(eq(reading.userId, userId), inArray(reading.bookId, ids), isNotNull(reading.finishedAt)));
+}
+
 /** Uma linha por obra da estante, dizendo se já li. Quem avaliou leu. */
 export async function getReadShelf(db: Db, userId: string) {
   const [shelf, readings, reviews] = await Promise.all([
@@ -127,8 +141,8 @@ export const readingOf = (books: ReadBook[]) => books.filter((b) => b.reading).s
 export const toReview = (books: ReadBook[]) =>
   books.filter((b) => b.read && !b.reviewed && !b.reading).sort((a, b) => b.finishedAt - a.finishedAt);
 
-/** Marca e desmarca vários livros como lidos. Vale para a obra, em qualquer exemplar. */
-export async function setRead(db: Db, userId: string, read: string[], unread: string[]) {
+/** Marca e desmarca vários livros como lidos. Vale para a obra, em qualquer exemplar. counts diz se os marcados entram nas métricas. */
+export async function setRead(db: Db, userId: string, read: string[], unread: string[], counts = true) {
   const shelf = await getShelf(db, userId);
   const copiesOf = (ids: string[]) => {
     const picked = new Set(ids);
@@ -145,10 +159,10 @@ export async function setRead(db: Db, userId: string, read: string[], unread: st
     if (!done.length) return;
     const now = new Date();
     // O que estava lendo termina aqui, em vez de virar outra leitura.
-    await tx.update(reading).set({ finishedAt: now }).where(and(mine(done.flat()), isNull(reading.finishedAt)));
+    await tx.update(reading).set({ finishedAt: now, counts }).where(and(mine(done.flat()), isNull(reading.finishedAt)));
     const before = new Set((await tx.select({ bookId: reading.bookId }).from(reading).where(mine(done.flat()))).map((r) => r.bookId));
     const fresh = done.filter((copies) => !copies.some((id) => before.has(id)));
-    if (fresh.length) await tx.insert(reading).values(fresh.map(([bookId]) => ({ userId, bookId: bookId!, startedAt: now, finishedAt: now })));
+    if (fresh.length) await tx.insert(reading).values(fresh.map(([bookId]) => ({ userId, bookId: bookId!, startedAt: now, finishedAt: now, counts })));
   });
 }
 

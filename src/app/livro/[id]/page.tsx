@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, markRead, recallBook, returnBook, setCopies, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
+import { cancelRecall, deleteBook, deleteReview, finishReading, joinQueue, leaveQueue, recallBook, returnBook, setCopies, setCounts, setHouseOnly, setPrivacy, startReading, stopReading, updateBook } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
 import { LoanTime } from "@/components/lent";
@@ -24,6 +24,7 @@ import { SendText } from "@/components/share-link";
 import { SetEditor } from "@/components/set-editor";
 import { Stepper } from "@/components/stepper";
 import { WishButton } from "@/components/wish-button";
+import { MarkRead } from "@/components/mark-read";
 import { Dots, Sheet, type SheetItem } from "@/components/sheet";
 import { getDb } from "@/db";
 import { formatDate, isLate } from "@/lib/dates";
@@ -39,7 +40,7 @@ import { getBookPace } from "@/lib/page-pace";
 import { getQueue } from "@/lib/lending";
 import { borrowerImages, familyChoices, getBook, getBorrowers, getHousehold } from "@/lib/library";
 import { getLists } from "@/lib/lists";
-import { getCopies, getReadingNow, hasRead, reviewsOf } from "@/lib/reading";
+import { getCopies, getMetrics, getReadingNow, reviewsOf } from "@/lib/reading";
 import { average, formatScore } from "@/lib/review-score";
 import { requireUser } from "@/lib/session";
 import { getNewOwners } from "@/lib/pass-book";
@@ -88,11 +89,11 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
   ]);
   const ids = copies.map((c) => c.id);
   const family = members.map((m) => m.id);
-  const [reviews, finished, essays] = await Promise.all([reviewsOf(getDb(), ids, family), hasRead(getDb(), user.id, ids), essaysOf(getDb(), ids, family)]);
+  const [reviews, metrics, essays] = await Promise.all([reviewsOf(getDb(), ids, family), getMetrics(getDb(), user.id, ids), essaysOf(getDb(), ids, family)]);
   const score = average(reviews.map((r) => r.score));
   const mine = reviews.find((r) => r.userId === user.id);
   // Quem avaliou leu, mesmo sem ter marcado.
-  const iRead = finished || Boolean(mine);
+  const iRead = metrics.read || Boolean(mine);
   const reading = readers.filter((r) => copies.some((c) => c.id === r.bookId));
   const myReading = reading.find((r) => r.userId === user.id);
   const goal = goals.find((g) => ids.includes(g.bookId));
@@ -217,6 +218,18 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
       ),
     });
   }
+  // O que foi terminado no app já diz quando e como: só sai pelo histórico.
+  if (metrics.read && !metrics.finished)
+    items.push({
+      label: metrics.counts ? "Tirar das métricas" : "Contar nas métricas",
+      hint: metrics.counts ? "Você só marcou como lido, e hoje ele conta" : "Hoje ele aparece como lido, mas não conta",
+      panel: (
+        <>
+          <p>{metrics.counts ? "O livro continua em Já li, mas sai das badges, do nível e da retrospectiva. Uma badge que dependia dele pode voltar um nível." : "O livro passa a contar nas badges, no nível e na retrospectiva."}</p>
+          <ActionForm action={setCounts} submit={metrics.counts ? "Tirar das métricas" : "Contar nas métricas"} hidden={{ bookId: book.id, counts: metrics.counts ? "nao" : "sim" }} />
+        </>
+      ),
+    });
   items.push({ label: "Meu histórico com o livro", hint: "O que você já fez com ele, e como limpar", href: `/livro/${book.id}/historico` });
   if (mine)
     items.push({
@@ -456,6 +469,7 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
           ) : (
             <ActionForm action={startReading} submit={iRead ? "Ler de novo" : "Estou lendo"} pendingLabel="Um instante…" tone="quiet" hidden={{ bookId: book.id }} />
           )}
+          {!iRead && !myReading && <MarkRead bookId={book.id} />}
           <PdfLink bookId={book.id} />
           <div className="tools">
             <Link href={`/leitura/foco?livro=${myReading?.bookId ?? book.id}`} className="round" aria-label="Modo concentração" title="Modo concentração">
@@ -621,20 +635,10 @@ export default async function Livro({ params }: { params: Promise<{ id: string }
             <small>{solo ? (reviews.length ? "Sua nota" : "Você ainda não avaliou") : reviews.length ? `Nota da família, ${reviews.length} ${reviews.length === 1 ? "opinião" : "opiniões"}` : "Ninguém da família avaliou"}</small>
           </p>
           <PublicRating bookId={book.id} />
-          {iRead ? (
+          {iRead && (
             <Link href={`/livro/${book.id}/avaliar`} className="button quiet small">
               {mine ? "Mudar a minha nota" : "Avaliar"}
             </Link>
-          ) : (
-            !myReading && (
-              <Sheet title="Já li" trigger="Já li" triggerClass="button quiet small">
-                <p>Quando você leu?</p>
-                <ActionForm action={finishReading} submit="Terminei agora" pendingLabel="Um instante…" hidden={{ bookId: book.id }} />
-                <p className="hint">Conta o dia de hoje e os pontos do livro.</p>
-                <ActionForm action={markRead} submit="Li faz tempo" pendingLabel="Marcando…" tone="quiet" hidden={{ bookId: book.id }} />
-                <p className="hint">Só marca como lido, sem pontos.</p>
-              </Sheet>
-            )
           )}
         </div>
         {(reviews.length > 0 || essays.length > 0) && (

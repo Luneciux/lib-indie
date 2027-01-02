@@ -126,8 +126,8 @@ export async function getProgress(db: Db, userId: string, options?: BadgeOptions
   return { stats, ...(await addBadges(db, userId, stats, options)) };
 }
 
-/** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. */
-const reallyRead = sql<boolean>`${reading.finishedAt} > ${reading.startedAt}`;
+/** Marcar a estante antiga como lida grava começo e fim no mesmo instante, e isso não é ler agora. O que a pessoa deixou fora das métricas também não. */
+const reallyRead = sql<boolean>`(${reading.counts} and ${reading.finishedAt} > ${reading.startedAt})`;
 
 /** Um livro que levou tantos dias foi lido devagar. */
 const SLOW_DAYS = 60;
@@ -156,7 +156,7 @@ export async function statsOf(db: Db, ids: string[]): Promise<Map<string, Readin
       .leftJoin(book, eq(book.id, checkin.bookId))
       .where(inArray(checkin.userId, ids)),
     db
-      .select({ userId: reading.userId, ...work, startedAt: reading.startedAt, finishedAt: sql<Date>`${reading.finishedAt}`.mapWith(reading.finishedAt), real: reallyRead })
+      .select({ userId: reading.userId, ...work, startedAt: reading.startedAt, finishedAt: sql<Date>`${reading.finishedAt}`.mapWith(reading.finishedAt), counts: reading.counts, real: reallyRead })
       .from(reading)
       .innerJoin(book, eq(book.id, reading.bookId))
       .where(and(inArray(reading.userId, ids), isNotNull(reading.finishedAt))),
@@ -178,8 +178,13 @@ export async function statsOf(db: Db, ids: string[]): Promise<Map<string, Readin
     db.select({ userId: book.ownerId, n: count() }).from(book).where(and(inArray(book.ownerId, ids), isNull(book.removedAt))).groupBy(book.ownerId),
     db.select({ userId: wish.userId, n: count() }).from(wish).where(and(inArray(wish.userId, ids))).groupBy(wish.userId),
   ]);
-  // Quem avaliou leu, mesmo sem ter marcado.
-  const read = [...finished, ...reviews];
+  const workOf = (r: { userId: string; title: string }) => `${r.userId} ${titleKey(r.title)}`;
+  const counted = finished.filter((r) => r.counts);
+  const inside = new Set(counted.map(workOf));
+  /** As obras que a pessoa deixou fora das métricas em todas as leituras. */
+  const outside = new Set(finished.map(workOf).filter((key) => !inside.has(key)));
+  // Quem avaliou leu, mesmo sem ter marcado. Avaliar não traz de volta o que ficou fora das métricas.
+  const read = [...counted, ...reviews.filter((r) => !outside.has(workOf(r)))];
   const [pages, sets] = await Promise.all([storedPages(db, read), setsWith(db, read.map((b) => b.id))]);
   const over = [...new Map(joined.map((j) => [j.challenge.id, j.challenge])).values()].filter((c) => c.endsOn < today());
   // Vence quem fica em primeiro com mais alguém tendo pontuado.

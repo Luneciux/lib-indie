@@ -25,7 +25,7 @@ export async function finishBook(db: Db, userId: string, bookId: string) {
   const now = new Date();
   const before = await getProgress(db, userId);
 
-  const closed = await db.update(reading).set({ finishedAt: now }).where(and(mine, isNull(reading.finishedAt))).returning({ bookId: reading.bookId });
+  const closed = await db.update(reading).set({ finishedAt: now, counts: true }).where(and(mine, isNull(reading.finishedAt))).returning({ bookId: reading.bookId });
   let read = closed[0]?.bookId;
   if (!read) {
     const ended = await db.select({ at: reading.finishedAt }).from(reading).where(and(mine, isNotNull(reading.finishedAt)));
@@ -58,7 +58,7 @@ export async function getFinish(db: Db, userId: string, target: { title: string;
   if (!ids.length) return null;
   const ended = (await db.select().from(reading).where(and(eq(reading.userId, userId), inArray(reading.bookId, ids), isNotNull(reading.finishedAt))))
     .map((r) => ({ ...r, finishedAt: r.finishedAt! }))
-    .filter((r) => r.finishedAt > r.startedAt)
+    .filter((r) => r.counts && r.finishedAt > r.startedAt)
     .sort((a, b) => b.finishedAt.getTime() - a.finishedAt.getTime());
   const last = ended[0];
   if (!last) return null;

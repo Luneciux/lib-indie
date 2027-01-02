@@ -316,6 +316,13 @@
       "when": 1798826327379,
       "tag": "0044_dias_e_link_do_plano",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798852800148,
+      "tag": "0045_conta_nas_metricas",
+      "breakpoints": true
     }
   ]
 }

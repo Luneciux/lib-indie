@@ -15,7 +15,7 @@ export default async function AdicionarNaLista({ params }: { params: Promise<{ i
   if (!list) notFound();
   return (
     <Screen block title={list.name} tagline="Escolha os livros que entram na lista." back={`/listas/${id}`}>
-      <ListPicker back={`/listas/${id}`} add={addToList.bind(null, id)} books={list.others} sources={await getSources(getDb(), user.id, list.others, id)} all={id === "ja-li"} />
+      <ListPicker back={`/listas/${id}`} add={addToList.bind(null, id)} books={list.others} sources={await getSources(getDb(), user.id, list.others, id)} all={id === "ja-li"} askCounts={id === "ja-li"} />
     </Screen>
   );
 }

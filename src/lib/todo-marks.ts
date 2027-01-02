@@ -19,14 +19,14 @@ async function countsOf(db: Db, userId: string): Promise<TodoCounts> {
   const work = { title: book.title, author: book.author, isbn: book.isbn, genre: book.genre, ownerId: book.ownerId };
   const [logs, readings, reviews, chapters] = await Promise.all([
     db.select({ day: checkin.day, at: checkin.createdAt }).from(checkin).where(eq(checkin.userId, userId)),
-    db.select({ ...work, startedAt: reading.startedAt, finishedAt: reading.finishedAt }).from(reading).innerJoin(book, eq(book.id, reading.bookId)).where(and(eq(reading.userId, userId), isNotNull(reading.finishedAt))),
+    db.select({ ...work, startedAt: reading.startedAt, finishedAt: reading.finishedAt, counts: reading.counts }).from(reading).innerJoin(book, eq(book.id, reading.bookId)).where(and(eq(reading.userId, userId), isNotNull(reading.finishedAt))),
     db.select({ ...work, at: review.createdAt }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(eq(review.userId, userId)),
     // Relido em outro dia, o capítulo conta uma vez só.
     db.selectDistinct({ book: bibleRead.book, chapter: bibleRead.chapter }).from(bibleRead).where(eq(bibleRead.userId, userId)),
   ]);
   const ended = readings.map((r) => ({ ...r, key: titleKey(r.title), day: dayOf(r.finishedAt!), at: r.finishedAt!.getTime() }));
-  // Só vale terminar de verdade: a estante antiga marcada como lida fica como o que a pessoa já conhecia.
-  const done = ended.filter((r) => r.finishedAt! > r.startedAt);
+  // Só vale terminar de verdade: a estante antiga marcada como lida e o que está fora das métricas ficam como o que a pessoa já conhecia.
+  const done = ended.filter((r) => r.counts && r.finishedAt! > r.startedAt);
   const known = [...ended, ...reviews.map((r) => ({ ...r, key: titleKey(r.title), at: r.at.getTime() }))];
   const pages = await storedPages(db, done);
   const countOf = (all: { key: string }[]) => new Set(all.map((b) => b.key)).size;

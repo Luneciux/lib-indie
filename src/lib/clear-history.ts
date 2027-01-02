@@ -18,7 +18,7 @@ import { sameWork } from "./title";
 // Só sai o que é dela. Os livros, as listas, a família, a fila e os empréstimos ficam.
 
 /** Um check-in guarda as badges que vieram com ele. As que não valem mais saem de lá. */
-async function dropLostBadges(db: Db, userId: string) {
+export async function dropLostBadges(db: Db, userId: string) {
   const level = new Map((await getProgress(db, userId)).badges.map((b) => [b.id, b.level]));
   const rows = await db.select({ id: checkin.id, won: checkin.won }).from(checkin).where(and(eq(checkin.userId, userId), ne(checkin.won, sql`'{}'::text[]`)));
   for (const { id, won } of rows) {

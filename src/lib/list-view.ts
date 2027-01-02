@@ -77,9 +77,10 @@ export async function getListView(db: Db, userId: string, id: string): Promise<L
   };
 }
 
-export async function addToList(db: Db, userId: string, id: string, bookIds: string[]) {
+/** counts só vale em Já li: se os livros entram nas métricas. */
+export async function addToList(db: Db, userId: string, id: string, bookIds: string[], counts = false) {
   if (id === "estou-lendo") return startMany(db, userId, bookIds);
-  if (id === "ja-li") return setRead(db, userId, bookIds, []);
+  if (id === "ja-li") return setRead(db, userId, bookIds, [], counts);
   if (id !== "quero-ler") return setInList(db, userId, id, bookIds, true);
   const picked = new Set(bookIds);
   for (const b of (await getShelf(db, userId)).filter((b) => picked.has(b.id))) await setWish(db, userId, b, true);
