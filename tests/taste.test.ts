@@ -7,10 +7,10 @@ import * as schema from "@/db/schema";
 import { AXES, chooseDuels, cleanPicks, DUELS, DUELS_PER_GAME } from "@/lib/reader-traits";
 import { buildReader, KINDS } from "@/lib/reader-type";
 import { nextReads, readSignal, toBuy } from "@/lib/suggestions";
-import { setBibleBooks } from "@/lib/bible-reads";
 import { cleanThemes, GENRES } from "@/lib/genres";
 import { FIRST_COVERS, LOVED } from "@/lib/loved-books";
-import { getTaste, saveLoved, savePicks, saveTaste, setChristian, showsBible } from "@/lib/taste";
+import { likedGenres } from "@/lib/genres";
+import { getTaste, saveLoved, savePicks, saveTaste, skipTaste } from "@/lib/taste";
 
 const none = { genres: [], themes: [], authors: "", pace: "", size: "", habit: "", loved: [], picks: [], christian: null };
 const item = (title: string, author: string, extra = {}) => ({
@@ -48,19 +48,19 @@ test("quem já tinha respondido escolhe os livros sem perder o resto", async () 
   expect(await getTaste(db, "ana")).toMatchObject({ loved: [], pace: "sempre" });
 });
 
-test("a leitura bíblica aparece para quem marcou, e continua para quem já usava", async () => {
+test("deixar o perfil para depois não apaga as respostas", async () => {
   const pglite = drizzle(new PGlite(), { schema });
   await migrate(pglite, { migrationsFolder: "./drizzle" });
   const db = pglite as unknown as Db;
-  await db.insert(schema.user).values(["ana", "bia"].map((id) => ({ id, name: id, email: `${id}@example.com` })));
-  expect(await showsBible(db, "ana")).toBe(false);
-  await setChristian(db, "ana", true);
-  expect(await showsBible(db, "ana")).toBe(true);
-  await setBibleBooks(db, "bia", ["rt"], []);
-  expect(await showsBible(db, "bia")).toBe(true);
-  await setChristian(db, "bia", false);
-  expect(await showsBible(db, "bia")).toBe(false);
-  expect(await db.select().from(schema.bibleRead)).not.toHaveLength(0);
+  await db.insert(schema.user).values({ id: "ana", name: "ana", email: "ana@example.com" });
+  await skipTaste(db, "ana");
+  expect(await getTaste(db, "ana")).toMatchObject({ genres: [], loved: null, christian: null });
+  await saveTaste(db, "ana", { ...none, genres: ["Romance"], christian: true });
+  await skipTaste(db, "ana");
+  const taste = await getTaste(db, "ana");
+  expect(taste).toMatchObject({ genres: ["Romance"], christian: true });
+  // Cristianismo é um gosto como os outros: nas sugestões, vale como Religião.
+  expect(likedGenres(taste)).toEqual(["Romance", "Religião"]);
 });
 
 test("a lista de livros amados só usa gêneros e temas do app, sem id repetido", () => {

@@ -7,7 +7,6 @@ import * as schema from "@/db/schema";
 import * as lib from "@/lib/library";
 import { BADGES } from "@/lib/badges";
 import { getProgress } from "@/lib/checkins";
-import { setChristian } from "@/lib/taste";
 import { canMark, feastDay, TODOS } from "@/lib/todo-badges";
 import { getTodos, markTodo, saveTodoNote, unmarkTodo } from "@/lib/todo-marks";
 
@@ -84,16 +83,14 @@ test("o feriado abre no dia, vale uma vez por ano e espera quem perdeu a data", 
   expect(await done("ana")).toEqual(["carnaval", "natal", "aniversario", "sexta-13", "janeiro"]);
 });
 
-test("as de fé só aparecem para quem usa a leitura bíblica, e contam os capítulos marcados", async () => {
+test("as de fé aparecem para todo mundo, e contam os capítulos marcados", async () => {
   const faith = async () => (await getProgress(db, "ana")).todos.filter((t) => t.group === "fe");
-  expect(await faith()).toEqual([]);
+  expect((await faith()).length).toBeGreaterThan(0);
   // Judas tem um capítulo só, e relido não conta de novo.
   await db.insert(schema.bibleRead).values(["2027-02-01", "2027-02-02"].map((day) => ({ userId: "ana", book: "jd", chapter: 1, day })));
   await db.insert(schema.bibleRead).values({ userId: "ana", book: "gn", chapter: 1, day: "2027-02-02" });
   const now = Object.fromEntries((await faith()).map((t) => [t.id, t.now]));
   expect(now).toMatchObject({ "biblia-livro": 1, "biblia-capitulos": 2, versiculo: 0 });
-  await setChristian(db, "ana", false);
-  expect(await faith()).toEqual([]);
 });
 
 test("o app vê a madrugada e a sexta-feira 13", async () => {

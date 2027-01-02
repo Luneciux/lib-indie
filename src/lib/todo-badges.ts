@@ -57,8 +57,6 @@ export function feastDay(on: string, year: number) {
   return `${year}-${on}`;
 }
 
-/** O assunto que só aparece para quem usa a leitura bíblica. */
-export const FAITH = "fe";
 
 export const TODO_GROUPS: { id: string; title: string; tone: string; /** Quantas vezes para cada nível. */ tiers: number[]; items: Todo[] }[] = [
   {

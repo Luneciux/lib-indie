@@ -1,7 +1,7 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { cache } from "react";
 import type { Db } from "@/db";
-import { bibleRead, readerProfile, roadmap } from "@/db/schema";
+import { readerProfile } from "@/db/schema";
 import { cleanThemes, GENRES } from "./genres";
 import { clean } from "./library";
 import { LOVED } from "./loved-books";
@@ -24,20 +24,9 @@ export const getTaste = cache(async (db: Db, userId: string): Promise<Taste | nu
   return { genres, themes, authors, pace, size, habit, loved, picks, christian };
 });
 
-/** A leitura bíblica aparece para quem marcou cristianismo. Quem não respondeu, mas já usa, continua vendo. */
-export const showsBible = cache(async (db: Db, userId: string): Promise<boolean> => {
-  const taste = await getTaste(db, userId);
-  if (typeof taste?.christian === "boolean") return taste.christian;
-  const [read, plan] = await Promise.all([
-    db.select({ id: bibleRead.id }).from(bibleRead).where(eq(bibleRead.userId, userId)).limit(1),
-    db.select({ id: roadmap.id }).from(roadmap).where(sql`${roadmap.userId} = ${userId} and cardinality(${roadmap.bible}) > 0`).limit(1),
-  ]);
-  return read.length + plan.length > 0;
-});
-
-/** Liga ou desliga a leitura bíblica, sem mexer nas outras respostas nem no que já foi marcado. */
-export async function setChristian(db: Db, userId: string, christian: boolean) {
-  await db.insert(readerProfile).values({ userId, christian }).onConflictDoUpdate({ target: readerProfile.userId, set: { christian } });
+/** Deixa o perfil em branco para depois, sem passar pelas perguntas. Quem já respondeu não perde nada. */
+export async function skipTaste(db: Db, userId: string) {
+  await db.insert(readerProfile).values({ userId }).onConflictDoNothing();
 }
 
 /** Só a etapa dos livros, para quem já tinha respondido o resto. Os gêneros dos livros novos entram junto. */

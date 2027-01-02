@@ -1,6 +1,5 @@
 import type { Viewport } from "next";
 import { Source_Serif_4 } from "next/font/google";
-import { redirect } from "next/navigation";
 import { BibleReader } from "@/components/bible-reader";
 import { getDb } from "@/db";
 import { chapterKey } from "@/lib/bible";
@@ -13,7 +12,6 @@ import { getShelf } from "@/lib/library";
 import { hasNvi } from "@/lib/nvi";
 import { getRoadmaps } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
-import { showsBible } from "@/lib/taste";
 import "./leitor.css";
 
 const serif = Source_Serif_4({ subsets: ["latin"], variable: "--serif", style: ["normal", "italic"] });
@@ -25,7 +23,6 @@ export default async function LerBiblia({ searchParams }: { searchParams: Promis
   const { plano, livro, capitulo } = await searchParams;
   const user = await requireUser(plano ? `/biblia/ler?plano=${encodeURIComponent(plano)}` : livro ? `/biblia/ler?livro=${encodeURIComponent(livro)}&capitulo=${encodeURIComponent(capitulo ?? "1")}` : "/biblia/ler");
   const db = getDb();
-  if (!(await showsBible(db, user.id))) redirect("/biblia");
   const [reads, stops, roadmaps, shelf, researched] = await Promise.all([getBibleReads(db, user.id), getBibleStops(db, user.id), getRoadmaps(db, user.id), getShelf(db, user.id), researchedLinks(db)]);
   const plans = planReadings(roadmaps, reads, stops);
   const day = today();

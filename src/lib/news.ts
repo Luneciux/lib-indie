@@ -1,8 +1,9 @@
-export type News = { /** Dia em que foi ao ar. */ day: string; title: string; text: string; href?: string; /** Só para quem usa a leitura bíblica. */ bible?: boolean };
+export type News = { /** Dia em que foi ao ar. */ day: string; title: string; text: string; href?: string; /** É da leitura bíblica. */ bible?: boolean };
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
   { day: "2027-01-02", title: "Badges de música e de audiobook", text: "Ler ouvindo um disco inteiro, escrever um refrão sobre o livro, ouvir um audiobook lavando a louça ou na voz de quem escreveu. São 20 novas.", href: "/perfil/badges" },
+  { day: "2027-01-02", title: "Bíblia aberta para todo mundo", text: "A leitura, os planos e as badges de fé aparecem para todos, sem precisar marcar Cristianismo no perfil de leitor.", href: "/biblia", bible: true },
   { day: "2027-01-02", title: "Livros para você no perfil de leitor", text: "Fileiras puxadas pelos livros que você ama e pelos que estão na sua estante. Cada capa diz se você já tem, e um toque guarda em Quero ler. Dê joinha para ver mais assim, ou tire o que não é pra você.", href: "/perfil#leitor" },
   { day: "2027-01-02", title: "Retrospectiva turbinada", text: "Entraram as suas badges, todos os gêneros, a pilha dos seus livros em centímetros, os dias com livro, o mês a mês, os assuntos, o seu tipo de leitor e um cupom de leitura. Em Escolher as partes, tire o que não quiser mostrar.", href: "/retrospectiva" },
   { day: "2027-01-01", title: "Marque Já li dentro do livro", text: "Toque em Já li na página do livro. Se você leu faz tempo, o app pergunta se essa leitura entra nas métricas. Respondeu não, ele fica como lido sem mexer nas suas badges.", href: "/buscar" },

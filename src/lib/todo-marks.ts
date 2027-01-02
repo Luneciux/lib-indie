@@ -6,9 +6,8 @@ import { pagesKey, storedPages } from "./book-pages";
 import { addDays, dayOf, formatDay, hourOf, today } from "./dates";
 import { clean, UserError } from "./library";
 import { bibleBook } from "./bible";
-import { showsBible } from "./taste";
 import { titleKey } from "./title";
-import { canMark, FAITH, nextDay, nextKey, openYear, todoBadges, TODOS, type TodoCounts } from "./todo-badges";
+import { canMark, nextDay, nextKey, openYear, todoBadges, TODOS, type TodoCounts } from "./todo-badges";
 
 // Todas as badges de uma pessoa, desde sempre. Quem chama confere se quem pede pode ver a pessoa.
 
@@ -66,10 +65,9 @@ export async function getTodos(db: Db, userId: string, { mine = false } = {}) {
 
 export type BadgeOptions = { mine?: boolean; family?: boolean };
 
-/** Tudo o que é badge, com o XP que elas somam aos números. As de fé só existem para quem usa a leitura bíblica. As de empréstimo só vão para a família: para os outros, nem o XP delas aparece. */
+/** Tudo o que é badge, com o XP que elas somam aos números. As de empréstimo só vão para a família: para os outros, nem o XP delas aparece. */
 export async function addBadges(db: Db, userId: string, stats: ReadingStats, { mine = false, family = true }: BadgeOptions = {}) {
-  const [all, bible] = await Promise.all([getTodos(db, userId, { mine }), showsBible(db, userId)]);
-  const todos = all.filter((t) => bible || t.group !== FAITH);
+  const todos = await getTodos(db, userId, { mine });
   const growing = badgesOf(stats).filter((b) => family || !b.loans);
   const badges = [...growing, ...todos];
   const won = badges.reduce((n, b) => n + b.level, 0);

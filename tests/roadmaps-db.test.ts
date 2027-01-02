@@ -359,7 +359,7 @@ test("o link da leitura cronológica cria a Bíblia toda para quem acabou de abr
   expect(plan).toMatchObject({ name: "Leitura cronológica", startsOn: today(), bibleTimeline: true, bibleEndsOn: addDays(today(), 364), bible: { total: 1189, perDay: 4, started: true } });
   // O Início abre direto, com a leitura de hoje.
   expect((await getSetup(db, "pai")).ready).toBe(true);
-  expect((await getTaste(db, "pai"))?.christian).toBe(true);
+  expect(await getTaste(db, "pai")).not.toBeNull();
   expect(await startOpenPlan(db, "pai", "cronologica", 730)).toBe(id);
   expect(await getOpenPlan(db, "pai", "inteira")).toBeNull();
   // Quem já tem casa não vira catálogo.

@@ -14,7 +14,6 @@ import { formatDay, today } from "@/lib/dates";
 import { rank } from "@/lib/ranking";
 import { detailOf, RULES, rulesOf, unitOf } from "@/lib/rules";
 import { requireUser } from "@/lib/session";
-import { showsBible } from "@/lib/taste";
 
 const names = (all: string[]) => new Intl.ListFormat("pt-BR").format(all);
 
@@ -26,7 +25,7 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
   const rules = rulesOf(found);
   const unit = unitOf(rules);
   const finished = rules.quiz ? await finishedIn(getDb(), user.id, found.startsOn, found.endsOn) : [];
-  const [scores, log, bible] = await Promise.all([withBadges(getDb(), found.scores), getChallengeLog(getDb(), user.id, found), showsBible(getDb(), user.id)]);
+  const [scores, log] = await Promise.all([withBadges(getDb(), found.scores), getChallengeLog(getDb(), user.id, found)]);
   const mine = found.ownerId === user.id;
   const circle = mine ? await getCircle(getDb(), user.id) : [];
   const inside = new Set([...found.scores, ...found.waiting].map((p) => p.id));
@@ -56,7 +55,7 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
           items={
             mine
               ? [
-                  { label: "Editar e chamar gente", panel: <ChallengeForm bible={bible} current={{ ...found, rules }} people={circle.filter((p) => !inside.has(p.id))} /> },
+                  { label: "Editar e chamar gente", panel: <ChallengeForm current={{ ...found, rules }} people={circle.filter((p) => !inside.has(p.id))} /> },
                   {
                     label: "Apagar disputa",
                     danger: true,
@@ -92,7 +91,7 @@ export default async function Desafio({ params }: { params: Promise<{ id: string
               <span>
                 <b>{r.label}</b>
                 {r.about && <small>{r.about}</small>}
-                {r.id === "biblia" && bible && !over && found.startsOn <= now && (
+                {r.id === "biblia" && !over && found.startsOn <= now && (
                   <Link href="/biblia" className="link">
                     Marcar capítulos
                   </Link>

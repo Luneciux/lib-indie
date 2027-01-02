@@ -14,7 +14,7 @@ const markSeen = () => {
 };
 
 /** Leva para a página de novidades e conta as que a pessoa ainda não viu neste aparelho. */
-export function NewsButton({ bible }: { bible: boolean }) {
+export function NewsButton() {
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
     try {
@@ -22,11 +22,11 @@ export function NewsButton({ bible }: { bible: boolean }) {
       // Para quem acabou de chegar tudo é novo: só conta o que vier depois.
       if (!saved) return markSeen();
       const seen = JSON.parse(saved) as string[];
-      setFresh(NEWS.filter((n) => (bible || !n.bible) && !seen.includes(idOf(n))).length);
+      setFresh(NEWS.filter((n) => !seen.includes(idOf(n))).length);
     } catch {
       // Sem acesso ao armazenamento, o botão só não conta as novas.
     }
-  }, [bible]);
+  }, []);
   return (
     <Link href="/novidades" className="button quiet news-button" onClick={markSeen}>
       Ver novidades

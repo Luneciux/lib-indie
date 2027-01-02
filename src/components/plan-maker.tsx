@@ -34,7 +34,6 @@ type Props = {
   reads: ChapterRead[];
   books?: Candidate[];
   /** A leitura bíblica está ligada. */
-  bible: boolean;
   /** A escolha de um livro só, que vira uma meta. */
   single?: ReactNode;
   /** Para mudar um plano que já existe. Os livros dele mudam na tela do plano. */
@@ -72,7 +71,7 @@ function classic(old: PlanSettings | undefined): RouteId | null {
 }
 
 /** Monta um plano: o que ler, em que ritmo e em quais dias. Um novo vai por passos, e mudar um que existe é uma tela só. */
-export function PlanMaker({ mode: first, start, today, reads, books = [], bible: withBible, single, editing }: Props) {
+export function PlanMaker({ mode: first, start, today, reads, books = [], single, editing }: Props) {
   const old = editing?.settings;
   const readKeys = useMemo(() => {
     const set = new Set(reads.map((r) => `${r.book} ${r.chapter}`));
@@ -233,7 +232,7 @@ export function PlanMaker({ mode: first, start, today, reads, books = [], bible:
             </Link>
           ))}
           {single}
-          {MODES.filter((m) => withBible || m.value === "livros").map((m) => (
+          {MODES.map((m) => (
             <button key={m.value} type="button" className="card" style={{ "--tone": TONES[m.value] } as CSSProperties} onClick={() => { set({ mode: m.value }); go(1); }}>
               <b>{m.label}</b>
               <small>{m.hint}</small>

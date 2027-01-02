@@ -44,6 +44,9 @@ const THEME_RULES = [
   ["Brasil", /brazil|brasil/],
 ] as const;
 
+/** Os gêneros que a pessoa disse gostar, para as sugestões. Cristianismo fica guardado à parte e pesa como Religião. */
+export const likedGenres = (taste: { genres: string[]; christian: boolean | null } | null) => [...new Set([...(taste?.genres ?? []), ...(taste?.christian ? ["Religião"] : [])])];
+
 export const GENRES: readonly string[] = [...GENRE_RULES.map(([name]) => name), "Outros"];
 export const THEMES: readonly string[] = THEME_RULES.map(([name]) => name);
 

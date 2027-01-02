@@ -12,11 +12,10 @@ import { getGoals, goalText } from "@/lib/goals";
 import { planKind } from "@/lib/plan-kind";
 import { getRoadmaps, isOver } from "@/lib/roadmaps";
 import { requireUser } from "@/lib/session";
-import { showsBible } from "@/lib/taste";
 
 export default async function Planos() {
   const user = await requireUser("/planos");
-  const [plans, bible, goals] = await Promise.all([getRoadmaps(getDb(), user.id), showsBible(getDb(), user.id), getGoals(getDb(), user.id)]);
+  const [plans, goals] = await Promise.all([getRoadmaps(getDb(), user.id), getGoals(getDb(), user.id)]);
   /** Em que planos em andamento o livro da meta também está. */
   const alsoIn = (bookId: string) => plans.filter((p) => !isOver(p) && p.items.some((b) => b.copies.includes(bookId))).map((p) => p.name);
   return (
@@ -94,16 +93,12 @@ export default async function Planos() {
       <Link href="/leitura/quiz" className="button quiet">
         Quiz dos livros que li
       </Link>
-      {bible && (
-        <Link href="/biblia" className="button quiet">
-          Capítulos da Bíblia que já li
-        </Link>
-      )}
-      {bible && (
-        <Sheet title="Mandar um plano da Bíblia" trigger="Mandar um plano da Bíblia para alguém" triggerClass="button quiet">
-          <SendOpenPlans plans={CLASSIC.map((p) => ({ name: p.name, about: p.about, url: `${appUrl()}/plano/${p.id}` }))} />
-        </Sheet>
-      )}
+      <Link href="/biblia" className="button quiet">
+        Capítulos da Bíblia que já li
+      </Link>
+      <Sheet title="Mandar um plano da Bíblia" trigger="Mandar um plano da Bíblia para alguém" triggerClass="button quiet">
+        <SendOpenPlans plans={CLASSIC.map((p) => ({ name: p.name, about: p.about, url: `${appUrl()}/plano/${p.id}` }))} />
+      </Sheet>
     </Screen>
   );
 }

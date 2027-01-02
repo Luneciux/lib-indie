@@ -41,7 +41,7 @@ import { requireUser } from "@/lib/session";
 import * as setup from "@/lib/setup";
 import { setMark } from "@/lib/book-taste";
 import { getRowsInput, moreLike, type RowBook } from "@/lib/reader-rows";
-import { saveLoved, savePicks, saveTaste, setChristian, type TasteInput } from "@/lib/taste";
+import { saveLoved, savePicks, saveTaste, type TasteInput } from "@/lib/taste";
 import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
 import * as houseEdits from "@/lib/house-edits";
@@ -427,10 +427,6 @@ export async function saveLovedBooks(loved: string[]): Promise<Result> {
 
 export async function saveDuels(picks: string[]): Promise<Result> {
   return run((userId) => savePicks(getDb(), userId, picks));
-}
-
-export async function switchBible(_: Result, form: FormData): Promise<Result> {
-  return run((userId) => setChristian(getDb(), userId, form.has("on")));
 }
 
 /** Liga ou desliga o uso só como catálogo. */
