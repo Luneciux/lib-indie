@@ -133,4 +133,9 @@ export const LOVED: LovedBook[] = [
 ];
 
 /** As doze primeiras capas: bem conhecidas e bem diferentes entre si, para o primeiro toque já dizer muito. */
+/** Quem gosta de um costuma gostar do outro: mesmo autor, estilo, gênero e assuntos. Romance é gênero de muita coisa, e diz menos. */
+export const likeness = (a: Alike, b: Alike, sameAuthor = a.author === b.author) =>
+  (sameAuthor ? 2 : 0) + (a.style && a.style === b.style ? 2 : 0) + (a.genre && a.genre !== "Outros" && a.genre === b.genre ? (a.genre === "Romance" ? 0.5 : 1) : 0) + a.themes.filter((t) => b.themes.includes(t)).length * 0.7;
+type Alike = { author: string; genre: string; themes: string[]; style?: string };
+
 export const FIRST_COVERS = ["harry-potter-e-a-pedra-filosofal", "dom-casmurro", "e-assim-que-acaba", "e-nao-sobrou-nenhum", "habitos-atomicos", "o-pequeno-principe", "1984", "torto-arado", "sapiens", "it", "one-piece", "o-diario-de-anne-frank"];

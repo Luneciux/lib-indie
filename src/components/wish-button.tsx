@@ -3,10 +3,10 @@
 import { useState, useTransition } from "react";
 import { setWish } from "@/app/actions";
 
-type Props = { book: { title: string; author: string; coverUrl: string | null }; on: boolean; /** Só o ícone. */ round?: boolean };
+type Props = { book: { title: string; author: string; coverUrl: string | null }; on: boolean; /** Só o ícone. */ round?: boolean; onChange?: (on: boolean) => void };
 
 /** Põe ou tira um livro da minha lista do que quero ler. */
-export function WishButton({ book, on, round }: Props) {
+export function WishButton({ book, on, round, onChange }: Props) {
   const [wanted, setWanted] = useState(on);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -14,10 +14,14 @@ export function WishButton({ book, on, round }: Props) {
   const toggle = () => {
     const next = !wanted;
     setWanted(next);
+    onChange?.(next);
     start(async () => {
       const result = await setWish(book, next).catch(() => ({ error: "Não deu certo. Tente de novo." }));
       setError(result.error ?? "");
-      if (result.error) setWanted(!next);
+      if (result.error) {
+        setWanted(!next);
+        onChange?.(!next);
+      }
     });
   };
 

@@ -86,7 +86,7 @@ export const FEATURES: FeatureGroup[] = [
       { title: "Modo concentração", text: "Um pomodoro para ler, que continua contando com o app fechado.", href: "/leitura/foco" },
       { title: "Tempo por página", text: "Cronometre algumas páginas e veja quantas horas e quantos dias o livro inteiro leva no seu ritmo. Só você vê.", href: "/leitura/ritmo" },
       { title: "Pomodoro", text: "Só o cronômetro, sem escolher livro nem anotar nada.", href: "/pomodoro" },
-      { title: "Perfil de leitor", text: "Toque nas capas que você ama, jogue os duelos de livros e conte o jeito que você lê. O retrato mostra a sua mistura de gostos, muda com o que você lê e guia as sugestões e os planos.", href: "/leitor" },
+      { title: "Perfil de leitor", text: "Toque nas capas que você ama, jogue os duelos de livros e conte o jeito que você lê. O retrato mostra a sua mistura de gostos, muda com o que você lê e guia as sugestões e os planos. Logo abaixo vêm livros parecidos com os que você ama e com os da sua estante, para guardar, pedir mais assim ou tirar.", href: "/perfil#leitor" },
       { title: "Sugestões", text: "O que ler agora, da sua estante, e o que comprar." },
     ],
   },

@@ -13,20 +13,25 @@ const PLACES: Record<WishPlace, { label: string; icon: string }> = {
   fora: { label: "Não tenho", icon: "M12 6v12M6 12h12" },
 };
 
+export function PlaceTag({ place }: { place: WishPlace }) {
+  return (
+    <span className={`own-tag ${place}`}>
+      <i>
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d={PLACES[place].icon} />
+        </svg>
+      </i>
+      {PLACES[place].label}
+    </span>
+  );
+}
+
 /** Um livro que quero ler. Se está na estante, abre a página dele. Se não, as lojas. */
 export function WishTile({ book }: { book: Wished }) {
-  const place = PLACES[book.place];
   const content = (
     <>
       <Cover title={book.title} author={book.author} url={book.coverUrl} />
-      <span className={`own-tag ${book.place}`}>
-        <i>
-          <svg viewBox="0 0 24 24" aria-hidden>
-            <path d={place.icon} />
-          </svg>
-        </i>
-        {place.label}
-      </span>
+      <PlaceTag place={book.place} />
       <span className="caption">{book.title}</span>
     </>
   );

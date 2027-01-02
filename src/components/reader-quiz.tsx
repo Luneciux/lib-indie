@@ -6,7 +6,7 @@ import { saveDuels, saveReader } from "@/app/actions";
 import { GENRES, THEMES } from "@/lib/genres";
 import { chooseDuels, pickOf, readPick, type Duel } from "@/lib/reader-traits";
 import { buildReader, HABITS, PACES, SIZES, type Answer, type ReadSignal } from "@/lib/reader-type";
-import { FIRST_COVERS, LOVED, type LovedBook } from "@/lib/loved-books";
+import { FIRST_COVERS, likeness as alike, LOVED } from "@/lib/loved-books";
 import type { Taste } from "@/lib/taste";
 import { Cover } from "./cover";
 import { DuelGame } from "./duel-game";
@@ -27,25 +27,26 @@ type Props = {
   guessed: boolean;
   /** O que ela já leu, para o resultado. */
   read: ReadSignal;
+  /** As capas que ela tem na estante e as parecidas, para abrir a lista. */
+  near?: string[];
+  /** A capa em que ela tocou no perfil: já chega escolhida. */
+  touched?: string | null;
   /** Uma etapa só, para quem já respondeu o resto: as capas com os gêneros, ou os duelos. */
   only?: "livros" | "duelos" | null;
 };
 
-/** Quem já tocou nestes livros também costuma gostar daqueles: mesmo autor, estilo, gênero e assuntos. */
-const alike = (a: LovedBook, b: LovedBook) => (a.author === b.author ? 2 : 0) + (a.style === b.style ? 2 : 0) + (a.genre === b.genre ? 1 : 0) + a.themes.filter((t) => b.themes.includes(t)).length * 0.7;
-
 /** Perguntas curtas, de tocar. Dá para pular, e no fim aparece o retrato do leitor. */
-export function ReaderQuiz({ initial, first, guessed, read, only = null }: Props) {
+export function ReaderQuiz({ initial, first, guessed, read, near = [], touched = null, only = null }: Props) {
   const onlyBooks = only === "livros";
   const [step, setStep] = useState(0);
   // Ao salvar, a página volta dizendo que já não é a primeira vez.
   const [newcomer] = useState(first);
-  const [genres, setGenres] = useState(initial.genres);
+  const [genres, setGenres] = useState(() => [...new Set([...initial.genres, ...LOVED.filter((b) => b.id === touched).map((b) => b.genre)])]);
   const [themes, setThemes] = useState(initial.themes);
   const [authors, setAuthors] = useState(initial.authors.join(", "));
   const [ways, setWays] = useState({ pace: initial.pace, size: initial.size, habit: initial.habit });
-  const [loved, setLoved] = useState(initial.loved ?? []);
-  const [shown, setShown] = useState(() => [...new Set([...Object.keys(read.known).slice(0, ALIKE), ...FIRST_COVERS])]);
+  const [loved, setLoved] = useState(() => [...new Set([...(initial.loved ?? []), ...(touched ? [touched] : [])])]);
+  const [shown, setShown] = useState(() => [...new Set([...(touched ? [touched] : []), ...Object.keys(read.known).slice(0, ALIKE), ...near, ...FIRST_COVERS.slice(0, near.length ? 6 : undefined)])]);
   const [picks, setPicks] = useState(initial.picks ?? []);
   // Os duelos são escolhidos quando a etapa abre, pelo que ela já tocou, e não mudam no meio do jogo.
   const [duels, setDuels] = useState<Duel[]>(() => (only === "duelos" ? chooseDuels(LOVED, initial.loved ?? [], initial.picks ?? [], initial.genres) : []));

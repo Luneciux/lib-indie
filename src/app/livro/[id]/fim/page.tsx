@@ -6,6 +6,7 @@ import { Medal } from "@/components/medal";
 import { Screen } from "@/components/screen";
 import { getDb } from "@/db";
 import { formatDay, today } from "@/lib/dates";
+import { getMarks } from "@/lib/book-taste";
 import { getFinish } from "@/lib/finish";
 import { getBook } from "@/lib/library";
 import { getCopies, getMyReads, reviewsOf } from "@/lib/reading";
@@ -27,17 +28,18 @@ export default async function Fim({ params }: { params: Promise<{ id: string }> 
   if (!book) notFound();
   const finish = await getFinish(db, user.id, book);
   if (!finish) redirect(`/livro/${id}`);
-  const [copies, { items }, reads, taste, wishes] = await Promise.all([
+  const [copies, { items }, reads, taste, wishes, marks] = await Promise.all([
     getCopies(db, user.id, book),
     getShelfItems(db, user.id),
     getMyReads(db, user.id),
     getTaste(db, user.id),
     getWishList(db, user.id),
+    getMarks(db, user.id),
   ]);
   const [mine] = await reviewsOf(db, copies.map((c) => c.id), [user.id]);
   // O que a pessoa já queria ler vem primeiro, se estiver livre.
   const wanted = items.filter((i) => wishes.some((w) => w.bookId === i.id) && (!i.withWhom || i.withMe) && !reads.some((r) => r.bookId === i.id)).map((i) => ({ ...i, why: "Você quer ler" }));
-  const next = [...wanted, ...nextReads(items, reads, taste).filter((n) => !wanted.some((w) => sameWork(w, n)))].slice(0, 3);
+  const next = [...wanted, ...nextReads(items, reads, taste, marks).filter((n) => !wanted.some((w) => sameWork(w, n)))].slice(0, 3);
   const numbers = [
     { n: finish.days, label: finish.days === 1 ? "dia de leitura" : "dias de leitura" },
     { n: finish.minutes, label: finish.minutes === 1 ? "minuto" : "minutos" },

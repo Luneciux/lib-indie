@@ -39,6 +39,8 @@ import { safePath } from "@/lib/safe-path";
 import { readPoints } from "@/lib/rules";
 import { requireUser } from "@/lib/session";
 import * as setup from "@/lib/setup";
+import { setMark } from "@/lib/book-taste";
+import { getRowsInput, moreLike, type RowBook } from "@/lib/reader-rows";
 import { saveLoved, savePicks, saveTaste, setChristian, type TasteInput } from "@/lib/taste";
 import * as shares from "@/lib/shares";
 import * as sets from "@/lib/book-sets";
@@ -230,6 +232,17 @@ export async function setWish(book: { title: string; author: string; coverUrl: s
     const saved = await wishes.setWish(getDb(), userId, { title: String(book.title), author: String(book.author), coverUrl: book.coverUrl && String(book.coverUrl) }, Boolean(on));
     if (!saved) return { error: "Quero ler já tem um livro com esse título, de outro autor." };
   });
+}
+
+/** "Mais assim" (true), "Não é pra mim" (false) ou desfazer (null). Mais assim devolve alguns parecidos, fora os que já estão na tela. */
+export async function markBook(book: { title: string; author: string; genre?: string }, more: boolean | null, shown: string[] = []): Promise<Result & { books?: RowBook[] }> {
+  const chosen = { title: String(book.title), author: String(book.author), genre: String(book.genre ?? "") };
+  let books: RowBook[] = [];
+  const result = await run(async (userId) => {
+    await setMark(getDb(), userId, chosen, typeof more === "boolean" ? more : null);
+    if (more === true) books = moreLike(await getRowsInput(getDb(), userId), chosen, Array.isArray(shown) ? shown.slice(0, 200).map(String) : []);
+  });
+  return { ...result, books };
 }
 
 /** Link público com a avaliação de quem manda. */

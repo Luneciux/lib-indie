@@ -497,6 +497,23 @@ export const wish = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );
 
+/** O que a pessoa disse de cada sugestão: "Mais assim" (more) ou "Não é pra mim". Só ela vê. */
+export const bookTaste = pgTable(
+  "book_taste",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    title: text("title").notNull(),
+    author: text("author").notNull().default(""),
+    genre: text("genre").notNull().default(""),
+    more: boolean("more").notNull(),
+    createdAt: now("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
 /** Link público para recomendar um livro, com a avaliação de quem mandou. */
 export const bookShare = pgTable(
   "book_share",

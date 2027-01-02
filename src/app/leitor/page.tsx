@@ -6,16 +6,19 @@ import { requireUser } from "@/lib/session";
 import { tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
 import { getMyReads } from "@/lib/reading";
+import { LOVED } from "@/lib/loved-books";
+import { startCovers } from "@/lib/reader-rows";
 import { readSignal } from "@/lib/suggestions";
 import { getTaste, showsBible } from "@/lib/taste";
 
 export const metadata = { title: "Perfil de leitor" };
 
 /** As perguntas para conhecer o leitor. Toda conta passa por elas uma vez, e volta pelo menu quando quiser. */
-export default async function Leitor({ searchParams }: { searchParams: Promise<{ so?: string | string[] }> }) {
-  const { so } = await searchParams;
+export default async function Leitor({ searchParams }: { searchParams: Promise<{ so?: string | string[]; ama?: string | string[] }> }) {
+  const { so, ama } = await searchParams;
+  const touched = LOVED.find((b) => b.id === ama)?.id ?? null;
   const asked = so === "livros" || so === "duelos" ? so : null;
-  const user = await requireUser(asked ? `/leitor?so=${asked}` : "/leitor");
+  const user = await requireUser(asked ? `/leitor?so=${asked}` : touched ? `/leitor?ama=${touched}` : "/leitor");
   const db = getDb();
   const [taste, house, { families }, { items }, bible, reads] = await Promise.all([
     getTaste(db, user.id),
@@ -42,7 +45,7 @@ export default async function Leitor({ searchParams }: { searchParams: Promise<{
           <p className="hint">Isso continua como está, com os seus livros. Só queremos conhecer o seu gosto.</p>
         </section>
       )}
-      <ReaderQuiz first={!taste} only={taste && asked} read={readSignal(items, reads)} initial={{ ...(taste ?? { genres: shelf, themes: [], authors: [], pace: "", size: "", habit: "", loved: null, picks: null }), christian: bible }} guessed={!taste && shelf.length > 0} />
+      <ReaderQuiz first={!taste} only={taste && asked} read={readSignal(items, reads)} near={startCovers(items)} touched={touched} initial={{ ...(taste ?? { genres: shelf, themes: [], authors: [], pace: "", size: "", habit: "", loved: null, picks: null }), christian: bible }} guessed={!taste && shelf.length > 0} />
     </main>
   );
 }

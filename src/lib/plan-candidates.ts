@@ -2,6 +2,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import type { Candidate } from "@/components/book-chooser";
 import type { Db } from "@/db";
 import { roadmap, roadmapBook } from "@/db/schema";
+import { getMarks } from "./book-taste";
 import { bookInfo } from "./book-info";
 import { pagesKey, searchPages, storedPages, type Pages } from "./book-pages";
 import { getShelf } from "./library";
@@ -17,13 +18,14 @@ const SIZE_WAIT = 15;
 
 /** O que pode entrar em um plano, do que a pessoa mais quer ler para o fim: Quero ler, o que combina com ela, o resto e o que já leu. */
 export async function getCandidates(db: Db, userId: string): Promise<Candidate[]> {
-  const [shelf, wishes, { items, houses, members }, reads, works, taste, corrected] = await Promise.all([
+  const [shelf, wishes, { items, houses, members }, reads, works, taste, marks, corrected] = await Promise.all([
     getReadShelf(db, userId),
     getWishList(db, userId),
     getShelfItems(db, userId),
     getMyReads(db, userId),
     worksOf(db, userId),
     getTaste(db, userId),
+    getMarks(db, userId),
     db
       .select({ title: roadmapBook.title, author: roadmapBook.author, pages: roadmapBook.pages })
       .from(roadmapBook)
@@ -46,7 +48,7 @@ export async function getCandidates(db: Db, userId: string): Promise<Candidate[]
     return home ? { id: home.id, name: home.name, mine: home.id === myHouse } : null;
   };
   // As minhas leituras, as minhas notas e o perfil de leitor.
-  const suggested = nextReads(items, reads, taste);
+  const suggested = nextReads(items, reads, taste, marks);
   const own = shelf.map((b): Candidate & { rank: number } => {
     const copies = items.filter((i) => sameWork(i, b));
     const set = copies.find((c) => c.set && c.set.kind !== "colecao")?.set;

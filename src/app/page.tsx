@@ -43,6 +43,7 @@ import { getMyPace } from "@/lib/page-pace";
 import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/lib/reading";
 import { currentUser } from "@/lib/session";
 import { getSetup } from "@/lib/setup";
+import { getMarks } from "@/lib/book-taste";
 import { getTaste, showsBible } from "@/lib/taste";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
@@ -66,7 +67,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
   if (!setup.ready) redirect("/casa");
   // Uma vez para cada conta, também as que já existiam.
   if (!taste) redirect("/leitor");
-  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, { retro, /* pile, */ memory }, pace] = await Promise.all([
+  const [{ items, lists }, missing, notices, loans, readers, friends, reads, wishes, readShelf, changes, unnumbered, week, challenges, goals, plans, { retro, /* pile, */ memory }, pace, marks] = await Promise.all([
     getShelfItems(getDb(), user.id),
     booksMissingInfo(getDb(), user.id),
     getNotices(getDb(), user.id),
@@ -84,6 +85,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
     getRoadmaps(getDb(), user.id),
     getHomeBooks(getDb(), user.id),
     getMyPace(getDb(), user.id),
+    getMarks(getDb(), user.id),
   ]);
   const recommended = friends.length ? await recommendations(getDb(), user.id, friends) : [];
 
@@ -176,7 +178,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       <InfoHunter missing={missing.length} isbns={unnumbered.length} />
       <ReadingNow me={user.id} readers={readers.filter((r) => r.userId !== user.id || r.bookId !== current[0]?.id)} books={items} />
       <ReviewReel books={toReview(readShelf)} />
-      <NextReads books={nextReads(items, reads, taste)} />
+      <NextReads books={nextReads(items, reads, taste, marks)} />
       <ReadingRow books={items.map(({ id, title, author, coverUrl }) => ({ id, title, author, coverUrl }))} />
       <BookRow title="Fora de casa" href="/buscar?status=fora" books={away} />
       <BookRow title="Adicionados por último" href="/buscar?sort=recentes" books={recent} />

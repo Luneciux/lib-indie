@@ -2,7 +2,7 @@ import { stores } from "@/lib/suggestions";
 import { Cover } from "./cover";
 import { WishButton } from "./wish-button";
 
-type Props = { book: { title: string; author: string; coverUrl: string | null; why?: string }; wanted?: boolean };
+type Props = { book: { title: string; author: string; coverUrl: string | null; why?: string }; wanted?: boolean; onWish?: (on: boolean) => void };
 
 /** Busca pronta nas lojas. */
 export function StoreLinks({ book }: { book: { title: string; author: string } }) {
@@ -26,7 +26,7 @@ export function StoreLinks({ book }: { book: { title: string; author: string } }
 }
 
 /** Um livro que não está em casa: guardar para ler ou procurar nas lojas. */
-export function BuyPanel({ book, wanted = false }: Props) {
+export function BuyPanel({ book, wanted = false, onWish }: Props) {
   return (
     <>
       <div className="buy">
@@ -36,7 +36,7 @@ export function BuyPanel({ book, wanted = false }: Props) {
           {book.why && <small>{book.why}</small>}
         </p>
       </div>
-      <WishButton book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={wanted} />
+      <WishButton book={{ title: book.title, author: book.author, coverUrl: book.coverUrl }} on={wanted} onChange={onWish} />
       <StoreLinks book={book} />
     </>
   );
