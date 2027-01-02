@@ -8,11 +8,11 @@ const FIRST_YEAR = 2027;
 
 /** O que o app conta sozinho. */
 export type TodoCounts = Record<
-  "january" | "thick" | "thin" | "newAuthor" | "newGenre" | "oneWord" | "again" | "borrowed" | "fullYears" | "sundays" | "dawn" | "friday13",
+  "january" | "thick" | "thin" | "newAuthor" | "newGenre" | "oneWord" | "again" | "borrowed" | "fullYears" | "sundays" | "dawn" | "friday13" | "bibleBooks" | "bibleChapters",
   number
 >;
 
-const UNITS = { vez: "vezes", livro: "livros", domingo: "domingos", ano: "anos" };
+const UNITS = { vez: "vezes", livro: "livros", domingo: "domingos", ano: "anos", capítulo: "capítulos" };
 
 type Todo = {
   id: string;
@@ -56,6 +56,9 @@ export function feastDay(on: string, year: number) {
   if (on === "pais") return secondSunday(year, "08");
   return `${year}-${on}`;
 }
+
+/** O assunto que só aparece para quem usa a leitura bíblica. */
+export const FAITH = "fe";
 
 export const TODO_GROUPS: { id: string; title: string; tone: string; /** Quantas vezes para cada nível. */ tiers: number[]; items: Todo[] }[] = [
   {
@@ -144,6 +147,72 @@ export const TODO_GROUPS: { id: string; title: string; tone: string; /** Quantas
     ],
   },
   {
+    id: "casal", title: "De casal", tone: "pink", tiers: [1, 3, 7],
+    items: [
+      { id: "buque", name: "Buquê de livros", about: "Dê um buquê de livros a quem você ama", icon: "M12 21 7 12h10zM8 15h8M5 4h5v8H6zM10 3h4v9h-4zM14 4h5l-1 8h-4" },
+      { id: "poema-amor", name: "Poeta de plantão", about: "Escreva para o seu amor um poema inspirado em um livro", icon: "M5 3h10l4 4v14H5zM8 8h4M8 17h8M12 14.5c-2-1.3-3-2.2-3-3.3 0-1.5 2-1.7 3-.3 1-1.4 3-1.2 3 .3 0 1.1-1 2-3 3.3z" },
+      { id: "dois-abajures", name: "Dois abajures", about: "Leiam na cama, lado a lado, cada um o seu livro", icon: "M4 9l1.5-5h3L10 9zM14 9l1.5-5h3L20 9zM7 9v5M17 9v5M3 20v-6h18v6M3 17h18" },
+      { id: "jantar-a-dois", name: "Mesa para dois", about: "Jantem a dois falando só de livro", icon: "M3 13h18M12 13v8M8 21h8M5 13V9M19 13V9M12 4c1.5 1.8 1.5 3.5 0 3.5s-1.5-1.7 0-3.5zM12 7.5V13" },
+      { id: "dedicatoria", name: "Na primeira página", about: "Dê ao seu amor um livro com dedicatória escrita à mão", icon: "M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h7M8 11h4M9 17c2-4 3-1 4-1s1.5-1 3-1" },
+      { id: "bilhete-de-amor", name: "Bilhete na página 50", about: "Esconda um bilhete de amor no livro que a pessoa está lendo", icon: "M3 6c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1zM12 7v13M14.5 3h5v7l-2.5-1.5L14.5 10z" },
+      { id: "cafune", name: "Cafuné literário", about: "Leia com a cabeça no colo de quem você ama", icon: "M3 20h18M5 20v-3a3 3 0 0 1 3-3h9a4 4 0 0 1 4 4v2M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0M15 6c1-2 4-1 3 1l-3 3-3-3" },
+      { id: "encontro-livraria", name: "Encontro às cegas com livro", about: "Vão a uma livraria e cada um escolhe um livro para o outro", icon: "M3 9l2-5h14l2 5M4 9v12h16V9M3 9h18M12 18c-2.5-1.7-3.5-2.7-3.5-4 0-1.7 2.4-2 3.5-.4 1.1-1.6 3.5-1.3 3.5.4 0 1.3-1 2.3-3.5 4z" },
+      { id: "ler-ate-dormir", name: "Voz de travesseiro", about: "Leia em voz alta até o seu amor pegar no sono", icon: "M3 15c0-3 2-3 4-3h7c2 0 4 0 4 3v2c0 3-2 3-4 3H7c-2 0-4 0-4-3zM15 3h5l-5 6h5M9 5h3L9 9h3" },
+      { id: "favorito-do-amor", name: "Agora te entendo", about: "Leia o livro favorito de quem você ama", icon: "M5 3h14v18l-7-4-7 4zM12 13c-2.5-1.7-3.5-2.7-3.5-4 0-1.7 2.4-2 3.5-.4 1.1-1.6 3.5-1.3 3.5.4 0 1.3-1 2.3-3.5 4z" },
+      { id: "cena-romantica", name: "Cena de sacada", about: "Interpretem juntos uma cena romântica de um livro", icon: "M7 13V6a5 5 0 0 1 10 0v7M4 13h16M5 13v8M9 13v8M12 13v8M15 13v8M19 13v8M4 21h16" },
+      { id: "prova-de-amor", name: "Prova de amor", about: "Só vejam o filme quando os dois terminarem o livro", icon: "M3 9h18v12H3zM3 9l2-5 15-1 1 4zM9 4l-1 5M15 3.5 14 9M12 18.5c-2-1.3-2.8-2.2-2.8-3.2 0-1.4 1.9-1.6 2.8-.3.9-1.3 2.8-1.1 2.8.3 0 1-.8 1.9-2.8 3.2z" },
+      { id: "piquenique", name: "Toalha xadrez", about: "Façam um piquenique a dois, com um livro para cada", icon: "M3 11h18l-2 10H5zM6 11a6 6 0 0 1 12 0M4 16h16M10 11v10M14 11v10" },
+    ],
+  },
+  {
+    id: "familia", title: "Em família", tone: "sky", tiers: [1, 3, 7],
+    items: [
+      { id: "avos", name: "Colo de vó", about: "Leia com a sua avó ou o seu avô. Se não tiver, vale a de um amigo", icon: "M7 8a5 5 0 1 0 10 0A5 5 0 0 0 7 8M10 3.5a2 2 0 1 1 4 0M9.5 8h1M13.5 8h1M4 21c0-4 3-6 8-6s8 2 8 6M8 21v-2h8v2" },
+      { id: "arquivo-vivo", name: "Arquivo vivo", about: "Peça uma história da família a alguém mais velho e escreva em um papel", icon: "M4 4h16v5H4zM5 9v11h14V9M9 13h6M9 16h4" },
+      { id: "livro-dos-pais", name: "No tempo deles", about: "Leia um livro que marcou a sua mãe, o seu pai ou quem criou você", icon: "M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" },
+      { id: "era-uma-vez", name: "Era uma vez", about: "Leia para uma criança antes de dormir. Vale filho, sobrinho ou filho de amigo", icon: "M4 20V10l4-3 4 3 4-3 4 3v10zM10 20v-4a2 2 0 0 1 4 0v4M8 7V3l3 1-3 1M16 7V3l3 1-3 1" },
+      { id: "clube-da-sala", name: "Clube da sala", about: "Leiam o mesmo livro em família e conversem depois", icon: "M5 12V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M3 12a2 2 0 0 1 4 0v3h10v-3a2 2 0 0 1 4 0v6H3zM5 18v2M19 18v2" },
+      { id: "casa-em-silencio", name: "Quinze minutos de paz", about: "Faça a casa inteira ler ao mesmo tempo por quinze minutos", icon: "M3 11 12 3l9 8M5 9.5V21h14V9.5M12 11v4l2.5 1.5M8 15a4 4 0 1 0 8 0 4 4 0 0 0-8 0" },
+      { id: "assunto-do-almoco", name: "Assunto do almoço", about: "Conte à mesa, em família, o que está lendo", icon: "M3 13h18c0 5-4 7-9 7s-9-2-9-7zM8 10c-1-1.5 1-2 0-4M12 10c-1-1.5 1-2 0-4M16 10c-1-1.5 1-2 0-4" },
+      { id: "heranca", name: "Livro de herança", about: "Leia um livro que já foi de alguém mais velho da família", icon: "M4 9h16v11H4zM4 9c0-3 2-5 4-5h8c2 0 4 2 4 5M4 13h6M14 13h6M10 11.5h4V16h-4z" },
+      { id: "agora-le-voce", name: "Agora lê você", about: "Peça a uma criança que leia para você e escute até o fim", icon: "M6 9a6 6 0 1 1 12 0c0 4-4 4.5-4 8a3.5 3.5 0 0 1-6.5 1.5M9 9a3 3 0 1 1 6 0c0 2-2 2-2 4" },
+      { id: "leitura-por-video", name: "Parente em linha", about: "Leia por chamada de vídeo com alguém da família que mora longe", icon: "M3 6h12v12H3zM15 11l6-4v10l-6-4zM6 13c2 1.7 4 1.7 6 0M7 10h.01M11 10h.01" },
+      { id: "caderno-da-vo", name: "Caderno de receitas", about: "Cozinhe uma receita de um livro ou caderno antigo da família", icon: "M7 11a4 4 0 1 1 1-7.5 5 5 0 0 1 8 0A4 4 0 1 1 17 11v9H7zM7 16h10" },
+      { id: "tregua", name: "Trégua", about: "Leia ao lado do irmão, do primo ou de quem vive implicando com você", icon: "M6 21V3M6 4h12l-3 4 3 4H6M3 21h6M12 17c2-2 4 2 6 0s3 0 3 0" },
+      { id: "primeira-visita", name: "Primeira visita", about: "Leve alguém da família a uma livraria ou biblioteca pela primeira vez", icon: "M6 21V3h12v18M3 21h18M14 12h.01M6 3l7 3v15" },
+    ],
+  },
+  {
+    id: "fe", title: "De fé", tone: "yellow", tiers: [1, 3, 7],
+    items: [
+      { id: "biblia-livro", name: "Do primeiro ao último versículo", about: "Leia um livro inteiro da Bíblia", auto: "bibleBooks", tiers: [1, 5, 20, 66], unit: "livro", byHand: true, icon: "M5 3h14v18H7a2 2 0 0 1-2-2zM5 19a2 2 0 0 1 2-2h12M12 6v8M9 8.5h6" },
+      { id: "biblia-capitulos", name: "Pão de cada dia", about: "Leia capítulos da Bíblia", auto: "bibleChapters", tiers: [30, 150, 500, 1189], unit: "capítulo", icon: "M3 11c0-4 4-6 9-6s9 2 9 6c0 2-1 3-2 3v5H5v-5c-1 0-2-1-2-3zM9 9l1.5 3M13 8.5l1.5 3" },
+      { id: "sobre-a-biblia", name: "Livro sobre o Livro", about: "Leia um livro que explica um livro da Bíblia", icon: "M4 4h9v14H4zM8.5 7v6M6.5 9h4M14 15a3.5 3.5 0 1 0 7 0 3.5 3.5 0 0 0-7 0M20 18l2 3" },
+      { id: "salmo-manha", name: "Salmo com café", about: "Leia um salmo antes do café da manhã", icon: "M7 4c-3 4-3 9 0 13h10c3-4 3-9 0-13M5 8h14M9.5 8v9M12 8v9M14.5 8v9M12 17v4M9 21h6" },
+      { id: "versiculo", name: "Guardado no coração", about: "Decore um versículo e recite para alguém", icon: "M12 20C6 16 3 13 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 4-3 7-9 11zM12 9v6M10 11h4" },
+      { id: "sete-manhas", name: "Sete manhãs", about: "Faça o devocional sete dias seguidos", icon: "M3 18h18M6 18a6 6 0 0 1 12 0M12 9V4M5 12 3 10M19 12l2-2M7.5 8 6 5.5M16.5 8 18 5.5M7 21h10" },
+      { id: "culto-no-sofa", name: "Culto no sofá", about: "Leia a Bíblia em casa com a família ou com amigos", icon: "M3 11 12 4l9 7M12 4V1M10.5 2.5h3M5 10v11h14V10M8 15c1.5-.7 3-.5 4 .5 1-1 2.5-1.2 4-.5v4c-1.5-.5-3-.3-4 .5-1-.8-2.5-1-4-.5z" },
+      { id: "banco-da-igreja", name: "Banco da igreja", about: "Leia um livro que alguém da igreja indicou", icon: "M4 21V6h3v15M17 21V6h3v15M7 10h10M7 14h10M7 17h10" },
+      { id: "missionario", name: "Até os confins da terra", about: "Leia a biografia de um missionário", icon: "M3 16h18l-3 5H6zM12 16V3M12 4c4 1 6 4 6 9h-6M12 6c-3 1-5 4-5 7h5" },
+      { id: "carta-de-paulo", name: "De uma sentada só", about: "Leia uma carta de Paulo inteira, sem parar", icon: "M6 4h12a2 2 0 0 1 2 2v1h-4M6 4a2 2 0 0 0-2 2v1h4v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1H10M16 6v11M10.5 9h3M10.5 12h3" },
+      { id: "proverbio-do-dia", name: "Provérbio do dia", about: "Leia o capítulo de Provérbios com o número do dia", icon: "M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M10 14l2-1v5" },
+      { id: "oracao-escrita", name: "O meu salmo", about: "Escreva uma oração inspirada em um salmo", icon: "M12 3c-2 3-3 7-3 10l-4 4 3 4 4-3 4 3 3-4-4-4c0-3-1-7-3-10zM12 3v15" },
+      { id: "cristao-antigo", name: "Conversa com os antigos", about: "Leia um autor cristão de mais de duzentos anos atrás", icon: "M4 21h16M5 18h14M6 18V9M10 18V9M14 18V9M18 18V9M4 9h16l-8-6z" },
+      { id: "boa-noticia", name: "Boa notícia", about: "Dê uma Bíblia ou um livro cristão a alguém", icon: "M3 13c4-1 6-5 9-5 3-5 7-4 9-3-1 1-2 1-2 3 0 6-4 9-9 9l-4 4 1-5c-2 0-3-1-4-3zM17 7h.01" },
+      { id: "evangelho", name: "Quatro testemunhas", about: "Leia um evangelho inteiro", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7zM7.5 6v3M16.5 6v3M7.5 15v3M16.5 15v3" },
+    ],
+  },
+  {
+    id: "doacao", title: "Para doar", tone: "leaf", tiers: [1, 3, 10],
+    items: [
+      { id: "doar", name: "Passa adiante", about: "Doe um livro que já cumpriu o papel dele", icon: "M4 11v9h16v-9M12 15V4M8 8l4-4 4 4" },
+      { id: "doar-biblioteca", name: "Reforço na prateleira", about: "Doe um livro a uma biblioteca, escola ou igreja", icon: "M3 20h18M5 20V8h3v12M9.5 20V6h3v14M17 4v9M14 10l3 3 3-3M15 20v-3h4v3" },
+      { id: "doar-infantil", name: "Leitor em crescimento", about: "Doe um livro infantil a uma criança", icon: "M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-4 3-6 7-6 0 4-3 6-7 6zM6 21h12M12 6V3" },
+      { id: "doar-caixa", name: "Caixa cheia", about: "Doe cinco livros ou mais de uma vez", icon: "M3 10h18v11H3zM3 10l3-3M21 10l-3-3M7 10V4h3v6M10 10V3h4v7M14 10V5h3v5M10 14h4" },
+      { id: "doar-querido", name: "Doeu, mas foi", about: "Doe um livro de que você gosta muito", icon: "M12 20C6 16 3 13 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 4-3 7-9 11zM12 8l-2 3.5 4 2L12 17" },
+    ],
+  },
+  {
     id: "malucas", title: "Malucas", tone: "lilac", tiers: [1, 3, 7],
     items: [
       { id: "ponta-cabeca", name: "Morcego", about: "Leia uma página de cabeça para baixo", icon: "M12 7c-2-3-6-3-9 0 2 0 3 1.5 3 4 2-1 3.5 0 6 4 2.5-4 4-5 6-4 0-2.5 1-4 3-4-3-3-7-3-9 0M10.5 7V4.5M13.5 7V4.5" },
@@ -195,7 +264,6 @@ export const TODO_GROUPS: { id: string; title: string; tone: string; /** Quantas
       { id: "sebo", name: "Caça ao tesouro", about: "Ache um livro em um sebo", icon: "M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12M15.5 15.5L20 20M8.5 9.5h5M8.5 12.5h3" },
       { id: "ganhei", name: "Veio com laço", about: "Ganhe um livro de presente", icon: "M4 9h16v4H4zM5.5 13h13v7h-13zM12 9v11M12 9C8 9 7 7.5 7.5 6s3-1.5 4.5 3c1.5-4.5 4-4.5 4.5-3S16 9 12 9" },
       { id: "presente", name: "Embrulha para presente", about: "Dê um livro de presente", icon: "M12 10L5 6v8zM12 10l7-4v8zM10.5 12L8 20M13.5 12l2.5 8" },
-      { id: "doar", name: "Passa adiante", about: "Doe um livro que já cumpriu o papel dele", icon: "M4 11v9h16v-9M12 15V4M8 8l4-4 4 4" },
       { id: "faxina", name: "Dia de faxina", about: "Tire tudo da estante, limpe e arrume de novo", icon: "M14.5 3L12 11M7 11h9l1.5 9H5zM9 15.5V20M13 15.5V20" },
     ],
   },

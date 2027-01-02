@@ -35,7 +35,7 @@ export default async function Badges() {
           Cada nível dá {POINTS.badge} XP. Umas o app marca sozinho. Nas outras, toque e diga que fez. Próxima data, {formatShortDay(next.comes!)}: {next.name}.
         </p>
       </section>
-      <Pick groups={[{ id: "leitura", title: "Da leitura" }, ...TODO_GROUPS.map(({ id, title }) => ({ id, title }))]} items={items} label="Assunto" />
+      <Pick groups={[{ id: "leitura", title: "Da leitura" }, ...TODO_GROUPS.filter((g) => todos.some((t) => t.group === g.id)).map(({ id, title }) => ({ id, title }))]} items={items} label="Assunto" />
     </Screen>
   );
 }

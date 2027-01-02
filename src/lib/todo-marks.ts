@@ -1,12 +1,14 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { book, checkin, reading, review, yearMark } from "@/db/schema";
+import { bibleRead, book, checkin, reading, review, yearMark } from "@/db/schema";
 import { badgesOf, HEAVY, LIGHT, POINTS, type ReadingStats } from "./badges";
 import { pagesKey, storedPages } from "./book-pages";
 import { addDays, dayOf, formatDay, hourOf, today } from "./dates";
 import { clean, UserError } from "./library";
+import { bibleBook } from "./bible";
+import { showsBible } from "./taste";
 import { titleKey } from "./title";
-import { canMark, nextDay, nextKey, openYear, todoBadges, TODOS, type TodoCounts } from "./todo-badges";
+import { canMark, FAITH, nextDay, nextKey, openYear, todoBadges, TODOS, type TodoCounts } from "./todo-badges";
 
 // Todas as badges de uma pessoa, desde sempre. Quem chama confere se quem pede pode ver a pessoa.
 
@@ -15,10 +17,12 @@ export const MAX_NOTE = 200;
 /** O que o app percebe sozinho das coisas para fazer. */
 async function countsOf(db: Db, userId: string): Promise<TodoCounts> {
   const work = { title: book.title, author: book.author, isbn: book.isbn, genre: book.genre, ownerId: book.ownerId };
-  const [logs, readings, reviews] = await Promise.all([
+  const [logs, readings, reviews, chapters] = await Promise.all([
     db.select({ day: checkin.day, at: checkin.createdAt }).from(checkin).where(eq(checkin.userId, userId)),
     db.select({ ...work, startedAt: reading.startedAt, finishedAt: reading.finishedAt }).from(reading).innerJoin(book, eq(book.id, reading.bookId)).where(and(eq(reading.userId, userId), isNotNull(reading.finishedAt))),
     db.select({ ...work, at: review.createdAt }).from(review).innerJoin(book, eq(book.id, review.bookId)).where(eq(review.userId, userId)),
+    // Relido em outro dia, o capítulo conta uma vez só.
+    db.selectDistinct({ book: bibleRead.book, chapter: bibleRead.chapter }).from(bibleRead).where(eq(bibleRead.userId, userId)),
   ]);
   const ended = readings.map((r) => ({ ...r, key: titleKey(r.title), day: dayOf(r.finishedAt!), at: r.finishedAt!.getTime() }));
   // Só vale terminar de verdade: a estante antiga marcada como lida fica como o que a pessoa já conhecia.
@@ -46,6 +50,8 @@ async function countsOf(db: Db, userId: string): Promise<TodoCounts> {
     // Anotado depois, o check-in de ontem não diz a que horas a pessoa leu.
     dawn: logs.filter((l) => dayOf(l.at) === l.day && hourOf(l.at) >= 2 && hourOf(l.at) < 5).length,
     friday13: days.filter((d) => d.endsWith("-13") && weekday(d) === 5).length,
+    bibleBooks: [...Map.groupBy(chapters, (c) => c.book)].filter(([id, all]) => all.length === bibleBook(id)?.chapters).length,
+    bibleChapters: chapters.length,
   };
 }
 
@@ -60,9 +66,10 @@ export async function getTodos(db: Db, userId: string, { mine = false } = {}) {
 
 export type BadgeOptions = { mine?: boolean; family?: boolean };
 
-/** Tudo o que é badge, com o XP que elas somam aos números. As de empréstimo só vão para a família: para os outros, nem o XP delas aparece. */
+/** Tudo o que é badge, com o XP que elas somam aos números. As de fé só existem para quem usa a leitura bíblica. As de empréstimo só vão para a família: para os outros, nem o XP delas aparece. */
 export async function addBadges(db: Db, userId: string, stats: ReadingStats, { mine = false, family = true }: BadgeOptions = {}) {
-  const todos = await getTodos(db, userId, { mine });
+  const [all, bible] = await Promise.all([getTodos(db, userId, { mine }), showsBible(db, userId)]);
+  const todos = all.filter((t) => bible || t.group !== FAITH);
   const growing = badgesOf(stats).filter((b) => family || !b.loans);
   const badges = [...growing, ...todos];
   const won = badges.reduce((n, b) => n + b.level, 0);
