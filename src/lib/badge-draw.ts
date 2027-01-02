@@ -1,4 +1,4 @@
-import { EDGE, paintOf, Pen, WIDTH } from "./retro-draw";
+import { BADGE_TONES, DARK, EDGE, paintOf, Pen, WIDTH } from "./retro-draw";
 
 // A imagem de uma badge para o Instagram, feita no aparelho. A foto não sai dele.
 
@@ -7,10 +7,6 @@ export const SHAPES: { value: Shape; label: string; height: number; /** Onde o t
   { value: "story", label: "Story", height: 1920, bottom: 1620 },
   { value: "post", label: "Post", height: 1350, bottom: 1270 },
 ];
-
-/** As cores das badges no tema escuro, que aparecem bem em cima de qualquer foto. */
-const TONES: Record<string, string> = { main: "#ff6a3d", yellow: "#ffc629", sky: "#5cc8ff", coral: "#ff8a5c", leaf: "#8ddb7a", pink: "#ff9ec4", lilac: "#c9a2ff" };
-const DARK = "#17171a";
 
 export type Shared = { name: string; about: string; icon: string; tone: string; level: number; /** "5 vezes" */ amount: string };
 /** x e y vão de 0 a 1: que parte da foto aparece quando ela é maior que a imagem. */
@@ -27,7 +23,7 @@ export function drawBadge(canvas: HTMLCanvasElement, { badge, shape, photo, plac
   const { height, bottom } = SHAPES.find((s) => s.value === shape)!;
   Object.assign(canvas, { width: WIDTH, height });
   const ctx = canvas.getContext("2d")!;
-  const tone = TONES[badge.tone] ?? TONES.main!;
+  const tone = BADGE_TONES[badge.tone] ?? BADGE_TONES.main!;
   const ink = photo ? "#fff" : DARK;
   const pen = new Pen(ctx, { ...paintOf("noite", 0), ink }, font, new Map(), Infinity);
 
@@ -44,23 +40,7 @@ export function drawBadge(canvas: HTMLCanvasElement, { badge, shape, photo, plac
     ctx.fillRect(0, 0, WIDTH, height);
   }
 
-  const medal = (cx: number, cy: number, r: number, back: string, front: string) => {
-    pen.box(cx - r, cy - r, r * 2, r * 2, r, back);
-    ctx.save();
-    const scale = (r * 2 * 0.56) / 24;
-    ctx.translate(cx - 12 * scale, cy - 12 * scale);
-    ctx.scale(scale, scale);
-    ctx.strokeStyle = front;
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = ctx.lineJoin = "round";
-    ctx.stroke(new Path2D(badge.icon));
-    ctx.restore();
-    if (badge.level < 2) return;
-    const b = r * 0.34;
-    const [x, y] = [cx + r * 0.74, cy + r * 0.74];
-    pen.box(x - b, y - b, b * 2, b * 2, b, "#fff");
-    pen.text(String(badge.level), x, y - b * 0.55, { size: b * 1.2, weight: 750, color: DARK, align: "center" });
-  };
+  const medal = (cx: number, cy: number, r: number, back: string, front: string) => pen.medal(badge, cx, cy, r, back, front);
 
   // De baixo para cima: primeiro mede, depois escreve.
   const lines = [

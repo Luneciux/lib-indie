@@ -6,6 +6,8 @@ import type { Art, Look, Slide } from "@/lib/retro-draw";
 import { makeVideo, videoLength, videoSize } from "@/lib/retro-video";
 
 type Props = {
+  /** As partes que a pessoa tirou. */
+  without: string[];
   slides: Slide[];
   books: RetroBook[];
   look: Look;
@@ -17,7 +19,7 @@ type Props = {
 };
 
 /** Cria o vídeo e, com ele pronto, manda ou baixa. São dois toques porque o navegador só abre o compartilhar logo depois de um. */
-export function RetroVideo({ slides, books, look, font, name, getArts, onSave }: Props) {
+export function RetroVideo({ without, slides, books, look, font, name, getArts, onSave }: Props) {
   const [works, setWorks] = useState<boolean | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [made, setMade] = useState<{ file: File; url: string } | null>(null);
@@ -30,7 +32,7 @@ export function RetroVideo({ slides, books, look, font, name, getArts, onSave }:
   }, []);
   useEffect(() => () => void (made && URL.revokeObjectURL(made.url)), [made]);
   // Outro período, visual ou livro: o vídeo de antes já não vale. A conta de páginas chega aos poucos e não interrompe.
-  const about = [name, look, ...books.map((b) => b.id)].join();
+  const about = [name, look, ...without, ...books.map((b) => b.id)].join();
   useEffect(() => {
     job.current?.abort();
     setMade(null);

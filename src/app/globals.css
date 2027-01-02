@@ -257,6 +257,7 @@ input.search { border-radius: 2rem; padding-inline: 1.25rem; }
 .group > h2 { color: var(--soft); font-size: 1rem; }
 .rows { display: grid; gap: .9rem; }
 .row { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; gap: 1rem; align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: left; text-decoration: none; cursor: inherit; }
+.row.part-row { grid-template-columns: minmax(0, 1fr) auto; min-height: 2.6rem; }
 button.row, label.row { cursor: pointer; }
 .row > span:nth-child(2) { display: grid; line-height: 1.35; overflow-wrap: anywhere; }
 .row .cover { border-radius: .4rem; box-shadow: 0 .1rem .5rem #1414161f; }

@@ -2,6 +2,7 @@ export type News = { /** Dia em que foi ao ar. */ day: string; title: string; te
 
 /** As novidades do app, mostradas em /novidades. A tela inicial conta as que a pessoa ainda não viu. Para contar uma nova, acrescente no começo da lista. A função também entra em features.ts. */
 export const NEWS: News[] = [
+  { day: "2027-01-02", title: "Retrospectiva turbinada", text: "Entraram as suas badges, todos os gêneros, a pilha dos seus livros em centímetros, os dias com livro, o mês a mês, os assuntos, o seu tipo de leitor e um cupom de leitura. Em Escolher as partes, tire o que não quiser mostrar.", href: "/retrospectiva" },
   { day: "2027-01-01", title: "Marque Já li dentro do livro", text: "Toque em Já li na página do livro. Se você leu faz tempo, o app pergunta se essa leitura entra nas métricas. Respondeu não, ele fica como lido sem mexer nas suas badges.", href: "/buscar" },
   { day: "2027-01-01", title: "Badges de casal e de família", text: "Dar um buquê de livros, escrever um poema inspirado em um livro, ler com a avó, mesmo que seja a de um amigo. Tem também mais quatro de doar livro.", href: "/perfil/badges" },
   { day: "2027-01-01", title: "Badges de fé", text: "Ler um livro inteiro da Bíblia, decorar um versículo, fazer o devocional sete dias seguidos. São 15, e as de livros e capítulos contam o que você marca em Bíblia.", href: "/perfil/badges", bible: true },

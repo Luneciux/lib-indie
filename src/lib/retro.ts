@@ -7,8 +7,13 @@ export type RetroBook = {
   author: string;
   coverUrl: string | null;
   genre: string;
+  themes: string[];
+  /** Quantas páginas tem, quando o app já sabe. */
+  pages: number | null;
   score: number | null;
   months: string[];
+  /** Os meses em que terminei de verdade, sem os marcados de uma vez. */
+  dated: string[];
   /** Escondido da família: só entra na imagem se a pessoa escolher. */
   hidden: boolean;
 };
@@ -88,12 +93,14 @@ const mainAuthor = (author: string) => author.split(/[,;]| e /)[0]!.trim();
 export function summarize(books: RetroBook[]) {
   const authors = count(books.map((b) => mainAuthor(b.author)));
   const genres = count(books.map((b) => b.genre));
+  const themes = count(books.flatMap((b) => b.themes));
   const ranked = books.filter((b) => b.score !== null).sort((a, b) => b.score! - a.score!);
   const top = authors[0];
   return {
     books,
     authors: authors.length,
     genres,
+    themes,
     ranked,
     /** Só quando é um autor de quem li mais do que de todos os outros. */
     topAuthor:
@@ -103,3 +110,63 @@ export function summarize(books: RetroBook[]) {
   };
 }
 export type Summary = ReturnType<typeof summarize>;
+
+/** Páginas de um livro que nenhum catálogo soube dizer. */
+export const USUAL_PAGES = 250;
+/** Um livro de 300 páginas tem perto de 2 cm. */
+export const thickness = (pages: number) => Math.max(0.5, pages / 150);
+
+const THINGS: [cm: number, name: string][] = [
+  [9, "uma caneca"], [15, "uma nota de dinheiro"], [18, "um lápis novo"], [22, "uma bola de futebol"], [30, "uma régua"], [45, "um gato sentado"], [75, "uma mesa"], [100, "uma criança de quatro anos"], [170, "uma pessoa"], [210, "uma porta"], [440, "uma girafa"],
+];
+
+/** "quase uma régua", com a coisa mais próxima. Pilha baixa demais não se compara a nada. */
+export function likeThing(cm: number) {
+  const [size, name] = THINGS.reduce((best, t) => (Math.abs(t[0] - cm) < Math.abs(best[0] - cm) ? t : best));
+  if (cm < 7) return null;
+  return cm < size * 0.95 ? `quase ${name}` : cm > size * 1.05 ? `mais que ${name}` : `a altura de ${name}`;
+}
+
+/** Quantos livros terminei em cada mês do ano, só com as datas certas. */
+export function finishedByMonth(books: RetroBook[], year: string) {
+  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+  const columns = months.map((month) => books.filter((b) => b.dated.includes(month)));
+  return { columns, undated: books.filter((b) => !b.dated.some((m) => m.startsWith(year))).length };
+}
+
+/** A maior quantidade de dias seguidos. */
+export function longestRun(days: string[]) {
+  let [best, run, last] = [0, 0, NaN];
+  for (const day of [...new Set(days)].sort()) {
+    const at = Date.parse(day) / 86_400_000;
+    run = at === last + 1 ? run + 1 : 1;
+    last = at;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+export type Bubble = { name: string; n: number; x: number; y: number; r: number };
+
+/** Junta os círculos em volta do maior, sem encostar, e estica tudo até ocupar a área. */
+export function bubbles(items: { name: string; n: number }[], width: number, height: number): Bubble[] {
+  const top = items[0]?.n ?? 1;
+  const gap = 0.05;
+  const placed: Bubble[] = [];
+  for (const { name, n } of items) {
+    // Nenhum fica menor que pouco mais da metade do maior, para o nome caber.
+    const r = Math.max(0.56, Math.sqrt(n / top));
+    let spot = { x: 0, y: 0 };
+    for (let step = 0; placed.some((p) => Math.hypot(p.x - spot.x, p.y - spot.y) < p.r + r + gap); step++) {
+      const [far, turn] = [step * 0.004, step * 0.37];
+      // A área é mais alta que larga.
+      spot = { x: Math.cos(turn) * far * (width / height), y: Math.sin(turn) * far };
+    }
+    placed.push({ name, n, ...spot, r });
+  }
+  const edge = (of: (b: Bubble) => number, pick: (...all: number[]) => number) => pick(...placed.map(of));
+  const [left, right] = [edge((b) => b.x - b.r, Math.min), edge((b) => b.x + b.r, Math.max)];
+  const [up, down] = [edge((b) => b.y - b.r, Math.min), edge((b) => b.y + b.r, Math.max)];
+  const scale = Math.min(width / (right - left), height / (down - up));
+  return placed.map((b) => ({ ...b, x: width / 2 + (b.x - (left + right) / 2) * scale, y: height / 2 + (b.y - (up + down) / 2) * scale, r: b.r * scale }));
+}

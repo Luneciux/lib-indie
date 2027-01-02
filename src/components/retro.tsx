@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { booksIn, firstPeriod, periodName, periodsOf, summarize, type Period, type RetroBook } from "@/lib/retro";
-import { backgroundOf, drawSlide, DURATION, loadArt, LOOKS, slideFile, slidesOf, type Art, type Arts, type Look } from "@/lib/retro-draw";
+import type { ReadDay } from "@/lib/checkins";
+import { slidesOf, type RetroBadges } from "@/lib/retro-slides";
+import { backgroundOf, drawSlide, DURATION, loadArt, LOOKS, slideFile, type Art, type Arts, type Look } from "@/lib/retro-draw";
 import { Cover } from "./cover";
 import { FullStage } from "./full-stage";
 import { RetroVideo } from "./retro-video";
@@ -36,7 +38,7 @@ function useStored<T>(key: string, initial: T) {
 /** Acima disto a conta de páginas gastaria demais o limite grátis dos catálogos. */
 const MAX_COUNTED = 40;
 
-/** Soma as páginas, pedindo aos poucos o que ainda não sei. Só vale com quase todos os livros contados. */
+/** As páginas de cada livro, pedindo aos poucos o que ainda não sei, e a soma, que só vale com quase todos contados. */
 function usePages(books: RetroBook[]) {
   const [known, setKnown] = useState<Record<string, number> | null>(null);
   useEffect(() => {
@@ -47,7 +49,8 @@ function usePages(books: RetroBook[]) {
     }
   }, []);
   const asked = useRef(new Set<string>());
-  const wanted = books.length <= MAX_COUNTED ? books.map((b) => b.id).join() : "";
+  const unknown = books.filter((b) => !b.pages);
+  const wanted = unknown.length <= MAX_COUNTED ? unknown.map((b) => b.id).join() : "";
   useEffect(() => {
     if (!known || !wanted) return;
     const next = wanted.split(",").filter((id) => known[id] === undefined && !asked.current.has(id)).slice(0, 5);
@@ -68,17 +71,34 @@ function usePages(books: RetroBook[]) {
         }),
       );
   }, [known, wanted]);
-  if (!known || !wanted) return null;
-  const counts = books.map((b) => known[b.id] ?? 0).filter(Boolean);
-  return counts.length >= books.length * 0.8 ? counts.reduce((a, b) => a + b, 0) : null;
+  return useMemo(() => {
+    const sizes = Object.fromEntries(books.flatMap((b) => (b.pages || known?.[b.id] ? [[b.id, b.pages || known![b.id]!]] : [])));
+    const counts = Object.values(sizes);
+    return { sizes, pages: counts.length && counts.length >= books.length * 0.8 ? counts.reduce((a, b) => a + b, 0) : null };
+  }, [books, known]);
 }
 
-export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name: string; month: string; /** Quantos estão como lidos sem ninguém dizer quando. */ unsure: number }) {
+type Props = {
+  books: RetroBook[];
+  name: string;
+  month: string;
+  today: string;
+  days: ReadDay[];
+  badges: RetroBadges;
+  /** Quantos estão como lidos sem ninguém dizer quando. */ unsure: number;
+};
+
+/** O Chrome não compartilha mais que isto de uma vez. */
+const MOST_SHARED = 10;
+
+export function Retro({ books, name, month, today, days, badges, unsure }: Props) {
   const periods = useMemo(() => periodsOf(books, month), [books, month]);
   const [period, setPeriod] = useState<Period>(() => firstPeriod(periods, month) ?? "tudo");
   const [look, setLook] = useStored<Look>("retro-visual", "noite");
   /** Só o que a pessoa mudou: livro escondido começa fora, e os outros dentro. */
   const [choices, setChoices] = useStored<Record<string, boolean>>("retro-livros", {});
+  /** As partes que a pessoa tirou. */
+  const [without, setWithout] = useStored<string[]>("retro-partes", []);
   const [index, setIndex] = useState(0);
   const [arts, setArts] = useState<Arts>(new Map());
   const [font, setFont] = useState("");
@@ -93,8 +113,15 @@ export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name
   const candidates = useMemo(() => booksIn(books, period), [books, period]);
   const isIn = (b: RetroBook) => choices[b.id] ?? !b.hidden;
   const chosen = useMemo(() => candidates.filter((b) => choices[b.id] ?? !b.hidden), [candidates, choices]);
-  const pages = usePages(chosen);
-  const slides = useMemo(() => (chosen.length ? slidesOf({ summary: summarize(chosen), period, name, pages }) : []), [chosen, period, name, pages]);
+  const { sizes, pages } = usePages(chosen);
+  const parts = useMemo(
+    () => (chosen.length ? slidesOf({ summary: summarize(chosen), period, name, pages, sizes, days, badges, today }) : []),
+    [chosen, period, name, pages, sizes, days, badges, today],
+  );
+  const slides = useMemo(() => {
+    const kept = parts.filter((s) => !without.includes(s.key));
+    return kept.length ? kept : parts;
+  }, [parts, without]);
   const at = Math.min(index, slides.length - 1);
   const slide = slides[at];
 
@@ -252,21 +279,42 @@ export function Retro({ books, name, month, unsure }: { books: RetroBook[]; name
           ))}
         </ul>
       </Sheet>
+      {parts.length > 1 && (
+        <Sheet title="Partes da retrospectiva" triggerClass="link" trigger={`Escolher as partes (${slides.length} de ${parts.length})`}>
+          <p className="hint">Desmarque a parte que você não quer nas imagens nem no vídeo.</p>
+          <ul className="rows">
+            {parts.map((s) => {
+              const on = slides.includes(s);
+              return (
+                <li key={s.key}>
+                  <label className="row part-row">
+                    <span>
+                      <b>{s.label}</b>
+                    </span>
+                    <input type="checkbox" checked={on} disabled={on && slides.length === 1} onChange={() => setWithout(on ? [...without.filter((k) => k !== s.key), s.key] : without.filter((k) => k !== s.key))} />
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </Sheet>
+      )}
       <Link href="/retrospectiva/livros" className="link">
         Dizer o que li em cada ano
       </Link>
 
-      {slide && <RetroVideo slides={slides} books={chosen} look={look} font={font} name={`retrospectiva-${period}.mp4`} getArts={allArts} onSave={save} />}
+      {slide && <RetroVideo without={without} slides={slides} books={chosen} look={look} font={font} name={`retrospectiva-${period}.mp4`} getArts={allArts} onSave={save} />}
       {slide && (
         <div className="retro-send">
           <button type="button" className="button quiet" disabled={busy || !font} onClick={() => send([at], canShare)}>
             {canShare ? "Compartilhar esta imagem" : "Baixar esta imagem"}
           </button>
-          {canShare && (
-            <button type="button" className="button quiet" disabled={busy || !font} onClick={() => send(all, true)}>
-              Compartilhar as {slides.length}
-            </button>
-          )}
+          {canShare &&
+            Array.from({ length: Math.ceil(slides.length / MOST_SHARED) }, (_, n) => all.slice(n * MOST_SHARED, (n + 1) * MOST_SHARED)).map((some) => (
+              <button key={some[0]} type="button" className="button quiet" disabled={busy || !font} onClick={() => send(some, true)}>
+                {some.length === slides.length ? `Compartilhar as ${slides.length}` : some.length === 1 ? `Compartilhar a ${some[0]! + 1}` : `Compartilhar da ${some[0]! + 1} à ${some.at(-1)! + 1}`}
+              </button>
+            ))}
           <button type="button" className={canShare ? "link" : "button quiet"} disabled={busy || !font} onClick={() => send(all, false)}>
             Baixar as {slides.length}
           </button>
