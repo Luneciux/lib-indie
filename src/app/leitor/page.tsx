@@ -9,7 +9,7 @@ import { getMyReads } from "@/lib/reading";
 import { LOVED } from "@/lib/loved-books";
 import { startCovers } from "@/lib/reader-rows";
 import { readSignal } from "@/lib/suggestions";
-import { getTaste, showsBible } from "@/lib/taste";
+import { getTaste } from "@/lib/taste";
 
 export const metadata = { title: "Perfil de leitor" };
 
@@ -20,12 +20,11 @@ export default async function Leitor({ searchParams }: { searchParams: Promise<{
   const asked = so === "livros" || so === "duelos" ? so : null;
   const user = await requireUser(asked ? `/leitor?so=${asked}` : touched ? `/leitor?ama=${touched}` : "/leitor");
   const db = getDb();
-  const [taste, house, { families }, { items }, bible, reads] = await Promise.all([
+  const [taste, house, { families }, { items }, reads] = await Promise.all([
     getTaste(db, user.id),
     getMyHouse(db, user.id),
     getHousehold(db, user.id),
     getShelfItems(db, user.id),
-    showsBible(db, user.id),
     getMyReads(db, user.id),
   ]);
   const shelf = tally(items.filter((b) => b.isMine && b.genre && b.genre !== "Outros").map((b) => b.genre)).slice(0, 3).map((g) => g.name);
@@ -45,7 +44,7 @@ export default async function Leitor({ searchParams }: { searchParams: Promise<{
           <p className="hint">Isso continua como está, com os seus livros. Só queremos conhecer o seu gosto.</p>
         </section>
       )}
-      <ReaderQuiz first={!taste} only={taste && asked} read={readSignal(items, reads)} near={startCovers(items)} touched={touched} initial={{ ...(taste ?? { genres: shelf, themes: [], authors: [], pace: "", size: "", habit: "", loved: null, picks: null }), christian: bible }} guessed={!taste && shelf.length > 0} />
+      <ReaderQuiz first={!taste} only={taste && asked} read={readSignal(items, reads)} near={startCovers(items)} touched={touched} initial={{ ...(taste ?? { genres: shelf, themes: [], authors: [], pace: "", size: "", habit: "", loved: null, picks: null, christian: null }) }} guessed={!taste && shelf.length > 0} />
     </main>
   );
 }

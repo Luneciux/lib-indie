@@ -5,10 +5,8 @@ import { FeatureGroups } from "@/components/feature-groups";
 import { Mark } from "@/components/mark";
 import { Screen } from "@/components/screen";
 import { formatDay } from "@/lib/dates";
-import { getDb } from "@/db";
 import { idOf, NEWS, newsByDay } from "@/lib/news";
 import { currentUser } from "@/lib/session";
-import { showsBible } from "@/lib/taste";
 
 const TITLE = "Novidades e funções";
 const ABOUT = "O que mudou em cada dia e tudo o que o app faz";
@@ -18,7 +16,6 @@ export const metadata: Metadata = { title: `${TITLE} | Minha estante`, descripti
 /** Aberta para todo mundo. Quem entrou na conta também tem os caminhos para cada função. */
 export default async function Novidades() {
   const user = await currentUser();
-  const bible = !user || (await showsBible(getDb(), user.id));
   const content = (
     <>
       <nav className="segments" aria-label="Partes da página">
@@ -27,7 +24,7 @@ export default async function Novidades() {
       </nav>
       <section className="releases" id="novidades">
         <h2>Novidades</h2>
-        {newsByDay(NEWS.filter((n) => bible || !n.bible)).map(({ day, items }) => (
+        {newsByDay(NEWS).map(({ day, items }) => (
           <section key={day}>
             <h3>{formatDay(day)}</h3>
             <ul>

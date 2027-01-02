@@ -1,6 +1,6 @@
 import { openLibraryCover } from "./covers";
 import { olSearch, sameBook, type OpenLibraryDoc } from "./book-search";
-import { classify } from "./genres";
+import { classify, likedGenres } from "./genres";
 import { formatScore } from "./review-score";
 import type { ShelfItem } from "./shelf-filter";
 import { sameWriter } from "./shelf-groups";
@@ -99,7 +99,7 @@ export function nextReads(items: Item[], reads: MyRead[], taste: Taste | null = 
   // Livro que li e não gostei segura os parecidos.
   const disliked = works.filter((copies) => copies.some((c) => (mine.get(c.id) ?? 100) < BAD)).map((copies) => ({ book: copies[0]!, weight: 1 }));
   disliked.push(...hidden.map((m) => ({ book: markedItem(m, items), weight: MILD })));
-  const reader = taste || reads.length ? buildReader(taste ?? { genres: [], loved: null, picks: null, pace: "" }, readSignal(items, reads)).traits : null;
+  const reader = taste || reads.length ? buildReader({ loved: null, picks: null, pace: "", ...taste, genres: likedGenres(taste) }, readSignal(items, reads)).traits : null;
   const genres = countEach(works.map((w) => w[0]!.genre));
 
   const ranked = works
@@ -124,7 +124,7 @@ export function nextReads(items: Item[], reads: MyRead[], taste: Taste | null = 
       // O que a pessoa contou no perfil de leitor.
       const loved = taste?.authors.find((a) => sameWriter(a, book.author));
       if (loved) reasons.push({ points: 3, why: `De ${book.author}, que você ama` });
-      if (taste?.genres.includes(book.genre)) reasons.push({ points: 1.2, why: `${book.genre}, que você gosta de ler` });
+      if (likedGenres(taste).includes(book.genre)) reasons.push({ points: 1.2, why: `${book.genre}, que você gosta de ler` });
       const theme = book.themes.filter((t) => taste?.themes.includes(t));
       if (theme.length) reasons.push({ points: theme.length * 0.6, why: `Fala de ${theme[0]!.toLowerCase()}, como você gosta` });
       const traits = inSelection(book)?.traits ?? GENRE_TRAITS[book.genre];
@@ -258,7 +258,7 @@ export async function toBuy(items: Item[], reads: MyRead[], page = 0, day = Math
   const works = [...groupWorks(items), ...[...loved, ...wanted].filter((l) => !items.some((x) => sameBook(x, l))).map((l) => [l])];
   reads = [...reads, ...[...loved, ...wanted].map((l) => ({ bookId: l.id, score: 90 }))];
   const authors = withTaste(favorites(works, reads, (b) => b.author.split(",")[0]!.trim(), sameWriter), taste?.authors ?? [], sameWriter);
-  const genres = withTaste(favorites(works, reads, (b) => (SUBJECTS[b.genre] ? b.genre : ""), (a, b) => a === b), (taste?.genres ?? []).filter((g) => SUBJECTS[g]), (a, b) => a === b);
+  const genres = withTaste(favorites(works, reads, (b) => (SUBJECTS[b.genre] ? b.genre : ""), (a, b) => a === b), likedGenres(taste).filter((g) => SUBJECTS[g]), (a, b) => a === b);
   const quoted = (text: string) => `"${text.replace(/["\\]/g, " ")}"`;
   const turn = <T>(all: T[]) => all.map((_, i) => all[(i + day) % all.length]!);
   const fresh = (docs: OpenLibraryDoc[]) => inPortuguese(docs).filter((b) => !gone.some((x) => sameBook(x, b)));

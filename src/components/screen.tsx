@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { getDb } from "@/db";
 import { currentUser } from "@/lib/session";
 import { isSolo } from "@/lib/setup";
-import { showsBible } from "@/lib/taste";
 import { isAdmin, recordVisit } from "@/lib/usage";
 import { Bell } from "./bell";
 import { InstallSteps } from "./install-app";
@@ -32,7 +31,7 @@ type Props = {
 
 async function AppMenu() {
   const user = await currentUser();
-  const [admin, solo, bible] = user ? await Promise.all([isAdmin(getDb(), user.id), isSolo(getDb(), user.id), showsBible(getDb(), user.id)]) : [false, false, false];
+  const [admin, solo] = user ? await Promise.all([isAdmin(getDb(), user.id), isSolo(getDb(), user.id)]) : [false, false];
   return (
     <Sheet
       title="Menu"
@@ -45,7 +44,7 @@ async function AppMenu() {
         ...(solo ? [{ label: "Família e casa", hint: "Dividir a estante com quem mora com você ou é da família", href: "/familia" }] : [{ label: "Minhas listas", href: "/listas" }]),
         { label: "Descobrir livros", hint: "Guarde em Quero ler o que você ainda não tem", href: "/descobrir" },
         { label: "Planos e metas", hint: "Trilhas, livros, capítulos e quiz: o que ler por dia", href: "/planos" },
-        ...(bible ? [{ label: "Bíblia", hint: "Os capítulos que você já leu", href: "/biblia" }] : []),
+        { label: "Bíblia", hint: "Os capítulos que você já leu", href: "/biblia" },
         { label: "Retrospectiva", hint: "O que você leu, pronto para os stories", href: "/retrospectiva" },
         { label: "Histórico de empréstimos", href: "/emprestados/historico" },
         { label: "Importar por foto", href: "/foto" },

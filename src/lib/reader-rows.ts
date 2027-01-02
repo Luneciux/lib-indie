@@ -1,4 +1,5 @@
 import { sameBook } from "./book-search";
+import { likedGenres } from "./genres";
 import type { Db } from "@/db";
 import { getMarks, type Mark } from "./book-taste";
 import { LOVED, likeness } from "./loved-books";
@@ -55,7 +56,7 @@ function prepare({ items, reads, taste, marks, wishes, houseId }: RowsInput) {
   const read = new Set(reads.map((r) => r.bookId));
   const hidden = marks.filter((m) => !m.more);
   const no = hidden.map((m) => withStyle(markedItem(m, items)));
-  const reader = buildReader({ genres: taste?.genres ?? [], loved: taste?.loved ?? null, picks: taste?.picks ?? null, pace: taste?.pace ?? "" }, readSignal(items, reads));
+  const reader = buildReader({ genres: likedGenres(taste), loved: taste?.loved ?? null, picks: taste?.picks ?? null, pace: taste?.pace ?? "" }, readSignal(items, reads));
   const works = groupWorks(items);
   const loved = LOVED.filter((b) => taste?.loved?.includes(b.id));
   const flags = (b: { title: string; author: string }) => ({ wanted: wishes.some((w) => sameWork(w, b)), more: marks.some((m) => m.more && sameWork(m, b)) });
@@ -152,7 +153,7 @@ export function readerRows(input: RowsInput, day = Math.floor(Date.now() / 86_40
       const close = mine.map((m) => ({ m, points: ready.near(m, book) })).filter((x) => x.points >= NEAR).sort((a, b) => b.points - a.points).slice(0, 3);
       return close[0] ? { points: close.reduce((sum, c) => sum + c.points, 0), why: ready.writers(close[0].m.author, book.author) ? `Do mesmo autor de ${close[0].m.title}` : `Parecido com ${close[0].m.title}` } : null;
     }));
-  const told = [...new Set([...ready.loved.map((b) => b.style), ...(taste?.genres ?? [])])];
+  const told = [...new Set([...ready.loved.map((b) => b.style), ...likedGenres(taste)])];
   const counts = new Map<string, number>();
   for (const b of mine) if (b.genre && b.genre !== "Outros") counts.set(b.genre, (counts.get(b.genre) ?? 0) + 1);
   const kinds = told.length ? told : [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g]) => g);

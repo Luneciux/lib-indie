@@ -5,7 +5,6 @@ import { NewsButton } from "./news-button";
 type Tool = { label: string; href: string; tone: string; icon: string };
 
 const BIBLE: Tool = { label: "Bíblia", href: "/biblia", tone: "lilac", icon: "M12 6.5C10 5 7 4.5 4 5v13.5c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 9v7M9.5 11.5h5" };
-const PHOTO: Tool = { label: "Foto da estante", href: "/foto", tone: "lilac", icon: "M4 8.5h3.5L9 6h6l1.5 2.5H20V19H4zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6" };
 export const TOOLS: Tool[] = [
   { label: "Planos", href: "/planos", tone: "pink", icon: "M5 5.5h14V20H5zM5 10h14M9 3.5v4M15 3.5v4M9 15l2 2 4-4" },
   { label: "Disputas", href: "/leitura#disputas", tone: "coral", icon: "M7.5 4h9v6a4.5 4.5 0 0 1-9 0zM7.5 6H4c0 3 1.5 4.5 3.8 4.8M16.5 6H20c0 3-1.5 4.5-3.8 4.8M12 14.5V18M8.5 20h7" },
@@ -19,12 +18,12 @@ export const TOOLS: Tool[] = [
   { label: "Amigos", href: "/amigos", tone: "lilac", icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.5a6.5 6.5 0 0 1 3.5 5.5" },
 ];
 
-/** Um quadradinho para cada função, na tela inicial. A Bíblia só aparece para quem usa. */
-export const Tools = ({ bible }: { bible: boolean }) => (
+/** Um quadradinho para cada função, na tela inicial. */
+export const Tools = () => (
   <section className="tools-box">
     <h2>Ferramentas</h2>
     <ul>
-      {[...TOOLS.slice(0, 5), bible ? BIBLE : PHOTO, ...TOOLS.slice(5)].map((t) => (
+      {[...TOOLS.slice(0, 5), BIBLE, ...TOOLS.slice(5)].map((t) => (
         <li key={t.href} style={{ "--tone": `var(--${t.tone})` } as CSSProperties}>
           <Link href={t.href}>
             <i>
@@ -37,6 +36,6 @@ export const Tools = ({ bible }: { bible: boolean }) => (
         </li>
       ))}
     </ul>
-    <NewsButton bible={bible} />
+    <NewsButton />
   </section>
 );

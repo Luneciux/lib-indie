@@ -368,7 +368,7 @@ export const readerProfile = pgTable("reader_profile", {
   loved: text("loved").array(),
   /** O que ela escolheu nos duelos de capas, como "vencedor>perdedor" (reader-traits.ts). Null: ainda não jogou. */
   picks: text("picks").array(),
-  /** Marcou cristianismo: abre a leitura bíblica. Null: não respondeu. */
+  /** Marcou cristianismo entre os gêneros. Null: não respondeu. */
   christian: boolean("christian"),
   updatedAt: now("updated_at"),
 });

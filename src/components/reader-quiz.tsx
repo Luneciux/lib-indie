@@ -160,18 +160,13 @@ export function ReaderQuiz({ initial, first, guessed, read, near = [], touched =
     </>
   );
 
-  /** Cristianismo é uma opção como as outras, mas fica guardado à parte: ele abre a leitura bíblica. */
+  /** Cristianismo é uma opção como as outras, mas fica guardado à parte. Nas sugestões, pesa como Religião. */
   const styles = (
     <>
       {many("Gêneros", STYLES, christian ? [...genres, CHRISTIAN] : genres, (next) => {
         setChristian(next.includes(CHRISTIAN));
         setGenres(next.filter((g) => g !== CHRISTIAN));
       })}
-      {christian && (
-        <p className="hint" role="status">
-          Com Cristianismo marcado, a leitura da Bíblia aparece no app. A sua família e os seus amigos veem os capítulos que você marcar como lidos no dia.
-        </p>
-      )}
     </>
   );
 

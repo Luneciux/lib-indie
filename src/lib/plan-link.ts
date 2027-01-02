@@ -6,7 +6,7 @@ import { addDays, EVERY_DAY } from "./plan-days";
 import { CLASSIC, type ClassicId } from "./ready-plans";
 import { copyPlan, createRoadmap, getRoadmaps, isOver } from "./roadmaps";
 import { getSetup, setSolo } from "./setup";
-import { getTaste, setChristian } from "./taste";
+import { getTaste, skipTaste } from "./taste";
 
 // O plano que chega por um link, para quem talvez nunca tenha aberto o app.
 
@@ -33,7 +33,7 @@ export async function getOpenPlan(db: Db, userId: string, id: ClassicId) {
 async function skipSteps(db: Db, userId: string, bible: boolean) {
   const [setup, taste] = await Promise.all([getSetup(db, userId), getTaste(db, userId)]);
   if (!setup.ready && setup.alone) await setSolo(db, userId, true);
-  if (bible && !taste) await setChristian(db, userId, true);
+  if (bible && !taste) await skipTaste(db, userId);
 }
 
 export async function startOpenPlan(db: Db, userId: string, code: string, days: number) {

@@ -4,16 +4,14 @@ import { DEFAULT_RULES, RULES, type Rules } from "@/lib/rules";
 import { ActionForm } from "./action-form";
 
 type Props = {
-  /** Quem cria usa a leitura bíblica. */
-  bible: boolean;
   /** Quem ainda dá para chamar. */
   people: { id: string; name: string }[];
   current?: { id: string; name: string; rules: Rules; startsOn: string; endsOn: string };
 };
 
 /** Cria uma disputa ou muda a que já existe. */
-export function ChallengeForm({ people, current, bible }: Props) {
-  const start: Rules = current?.rules ?? (bible ? { ...DEFAULT_RULES, biblia: 5 } : DEFAULT_RULES);
+export function ChallengeForm({ people, current }: Props) {
+  const start: Rules = current?.rules ?? { ...DEFAULT_RULES, biblia: 5 };
   // Em disputa antiga a Bíblia conta como os outros capítulos, e salvar não muda isso.
   const rules: Rules = { ...start, biblia: start.biblia ?? (current ? start.capitulo : undefined) };
   return (
@@ -30,7 +28,7 @@ export function ChallengeForm({ people, current, bible }: Props) {
       <fieldset className="invitees rule-list">
         <legend>O que vale ponto, e quanto</legend>
         <p className="hint">Pode ser menos de 1, como 0,25 por página.</p>
-        {RULES.filter((r) => r.id !== "biblia" || bible || rules.biblia).map((r) => {
+        {RULES.map((r) => {
           const points = rules[r.id] || undefined;
           return (
             <div key={r.id}>

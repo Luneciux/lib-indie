@@ -14,7 +14,6 @@ export default async function EditarPlano({ params }: { params: Promise<{ id: st
   return (
     <Screen block back={`/planos/${id}`} title="Mudar o plano">
       <PlanMaker
-        bible={plan.bibleBooks.length > 0}
         mode={plan.pace === null ? "biblia" : plan.bibleBooks.length ? "juntos" : "livros"}
         start={plan.startsOn}
         today={plan.today}

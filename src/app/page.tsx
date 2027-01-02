@@ -44,7 +44,7 @@ import { getMyReads, getReadingNow, getReadShelf, readingOf, toReview } from "@/
 import { currentUser } from "@/lib/session";
 import { getSetup } from "@/lib/setup";
 import { getMarks } from "@/lib/book-taste";
-import { getTaste, showsBible } from "@/lib/taste";
+import { getTaste } from "@/lib/taste";
 import { groupCopies, tally } from "@/lib/shelf-filter";
 import { getShelfItems } from "@/lib/shelf-items";
 import { getPlanDays, savePlanDays } from "@/lib/plan-progress";
@@ -63,7 +63,7 @@ export default async function Home() {
 }
 
 async function Shelf({ user }: { user: { id: string; name: string } }) {
-  const [setup, taste, bible] = await Promise.all([getSetup(getDb(), user.id), getTaste(getDb(), user.id), showsBible(getDb(), user.id)]);
+  const [setup, taste] = await Promise.all([getSetup(getDb(), user.id), getTaste(getDb(), user.id)]);
   if (!setup.ready) redirect("/casa");
   // Uma vez para cada conta, também as que já existiam.
   if (!taste) redirect("/leitor");
@@ -98,7 +98,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
         <BookChanges changes={changes} brief />
         <PlansToday plans={plans} />
         {taste.loved === null ? <LovedInvite /> : taste.picks === null && <DuelInvite />}
-        <NewsButton bible={bible} />
+        <NewsButton />
         <InstallCard />
         <Link href="/foto" className="button main">
           Importar por foto
@@ -170,7 +170,7 @@ async function Shelf({ user }: { user: { id: string; name: string } }) {
       {taste.loved === null ? <LovedInvite /> : taste.picks === null && <DuelInvite />}
       {/* A pilha do ano está guardada, a pedido, até ser repensada. Para voltar, descomente aqui e no import, e em { retro, memory }.
       {pile && <YearPile pile={pile} />} */}
-      <Tools bible={bible} />
+      <Tools />
       <InstallCard />
       <Link href="/buscar" className="button main">
         Ver todos os livros

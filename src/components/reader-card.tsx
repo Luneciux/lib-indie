@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getDb } from "@/db";
+import { likedGenres } from "@/lib/genres";
 import { FIRST_COVERS, LOVED } from "@/lib/loved-books";
 import { getRowsInput, readerRows } from "@/lib/reader-rows";
 import { buildReader } from "@/lib/reader-type";
@@ -15,8 +16,8 @@ export async function ReaderCard({ userId }: { userId: string }) {
   const { items, reads, taste, marks, wishes } = input;
   const read = readSignal(items, reads);
   const loved = LOVED.filter((b) => taste?.loved?.includes(b.id));
-  const likes = [...(taste?.genres ?? []), ...(taste?.themes ?? []), ...(taste?.authors ?? [])];
-  const reader = buildReader({ genres: taste?.genres ?? [], loved: taste?.loved ?? null, picks: taste?.picks ?? null, pace: taste?.pace ?? "" }, read);
+  const likes = [...(taste?.genres ?? []), ...(taste?.christian ? ["Cristianismo"] : []), ...(taste?.themes ?? []), ...(taste?.authors ?? [])];
+  const reader = buildReader({ genres: likedGenres(taste), loved: taste?.loved ?? null, picks: taste?.picks ?? null, pace: taste?.pace ?? "" }, read);
   const empty = reader.empty && likes.length === 0;
   const rows = readerRows(input);
   const starts = empty && rows.length === 0;
